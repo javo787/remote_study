@@ -1,0 +1,21 @@
+import type { ReactNode } from "react";
+import { AppShell } from "@/components/layout/AppShell";
+import { logoutAction } from "@/features/auth/actions";
+import { verifySession } from "@/server/auth";
+import { resolveLocale } from "@/server/locale";
+
+/** Private shell: every route below needs a valid session. Role checks live in the area layouts. */
+/** Session-dependent: never prerender (a prerendered redirect would be served to everyone). */
+export const dynamic = "force-dynamic";
+
+export default async function PortalLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
+  const locale = await resolveLocale(params);
+  const user = await verifySession(locale);
+  return (
+    <div className="lms-portal">
+      <AppShell user={user} locale={locale} logoutAction={logoutAction.bind(null, locale)}>
+        {children}
+      </AppShell>
+    </div>
+  );
+}

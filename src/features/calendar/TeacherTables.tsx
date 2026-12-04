@@ -1,0 +1,103 @@
+import { Badge, STATUS_TONE } from "@/components/ui/Badge";
+import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
+import { formatDateTime } from "@/lib/date";
+import { fmt, getDictionary } from "@/lib/i18n";
+import type { listTeacherAssignments, listTeacherSessions } from "@/server/dal/calendar.dal";
+import type { Locale } from "@/types";
+import { CancelSessionButton, CloseAssignmentButton } from "./TeacherControls";
+
+type Sessions = Awaited<ReturnType<typeof listTeacherSessions>>;
+type Assignments = Awaited<ReturnType<typeof listTeacherAssignments>>;
+
+function StatusBadge({ status, locale }: { status: string; locale: Locale }) {
+  const t = getDictionary(locale);
+  return (
+    <Badge tone={STATUS_TONE[status] ?? "neutral"} dot>
+      {t.status[status as keyof typeof t.status] ?? status}
+    </Badge>
+  );
+}
+
+export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale: Locale }) {
+  const t = getDictionary(locale);
+  const tt = t.teacher.schedule.table;
+  return (
+    <TableShell>
+      <Table>
+        <THead>
+          <tr>
+            <TH>{tt.session}</TH>
+            <TH>{tt.starts}</TH>
+            <TH>{tt.duration}</TH>
+            <TH>{tt.room}</TH>
+            <TH>{tt.status}</TH>
+            <TH>
+              <span className="sr-only">{tt.actions}</span>
+            </TH>
+          </tr>
+        </THead>
+        <tbody>
+          {sessions.length === 0 && <TableEmpty colSpan={6}>{t.teacher.schedule.empty}</TableEmpty>}
+          {sessions.map((s) => (
+            <TR key={s.id}>
+              <TD>
+                <p className="font-semibold text-ink">{s.title}</p>
+                <p className="text-xs text-muted">{s.courseTitle}</p>
+              </TD>
+              <TD className="whitespace-nowrap">{formatDateTime(s.startsAt, locale)}</TD>
+              <TD>{fmt(t.common.minutes, { n: s.durationMin })}</TD>
+              <TD>{s.room}</TD>
+              <TD>
+                <StatusBadge status={s.status} locale={locale} />
+              </TD>
+              <TD className="text-end">{s.status === "scheduled" && <CancelSessionButton id={s.id} />}</TD>
+            </TR>
+          ))}
+        </tbody>
+      </Table>
+    </TableShell>
+  );
+}
+
+export function AssignmentsTable({ assignments, locale }: { assignments: Assignments; locale: Locale }) {
+  const t = getDictionary(locale);
+  const tt = t.teacher.assignments.table;
+  return (
+    <TableShell>
+      <Table>
+        <THead>
+          <tr>
+            <TH>{tt.assignment}</TH>
+            <TH>{tt.due}</TH>
+            <TH>{tt.submissions}</TH>
+            <TH>{tt.graded}</TH>
+            <TH>{tt.status}</TH>
+            <TH>
+              <span className="sr-only">{tt.actions}</span>
+            </TH>
+          </tr>
+        </THead>
+        <tbody>
+          {assignments.length === 0 && <TableEmpty colSpan={6}>{t.teacher.assignments.empty}</TableEmpty>}
+          {assignments.map((a) => (
+            <TR key={a.id}>
+              <TD>
+                <p className="font-semibold text-ink">{a.title}</p>
+                <p className="text-xs text-muted">{a.courseTitle}</p>
+              </TD>
+              <TD className="whitespace-nowrap">{formatDateTime(a.dueAt, locale)}</TD>
+              <TD className="tabular-nums">{a.submissions}</TD>
+              <TD className="tabular-nums">
+                {a.graded}/{a.submissions}
+              </TD>
+              <TD>
+                <StatusBadge status={a.status} locale={locale} />
+              </TD>
+              <TD className="text-end">{a.status === "open" && <CloseAssignmentButton id={a.id} />}</TD>
+            </TR>
+          ))}
+        </tbody>
+      </Table>
+    </TableShell>
+  );
+}

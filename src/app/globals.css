@@ -1,0 +1,433 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Design tokens
+   --------------------------------------------------------------------------
+   Two scopes share the same variable names so every component can be used in
+   both places:
+     .lms-public  → marketing site + auth   (cream, accent #ff6a3d)
+     .lms-portal  → student / teacher / admin shell (neutral, accent #ff8a00)
+   Dark mode = `.dark` on <html> (next-themes). The portal sidebar is always dark,
+   so it carries its own `.dark` class and picks up the dark tokens locally.
+   ========================================================================== */
+
+:root {
+  --font-sans: "Inter Variable", "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --shell-sidebar: 248px;
+  --shell-sidebar-collapsed: 84px;
+  --shell-header: 70px;
+  --shell-inset: 0.5rem;
+  --shell-radius: 22px;
+  --content-max: 1600px;
+  --card-radius: 24px;
+  --sidebar-bg-angle: 135deg;
+}
+
+[lang="ar"] {
+  --font-sans: "IBM Plex Sans Arabic", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+[dir="rtl"] {
+  --sidebar-bg-angle: 225deg;
+}
+
+/* ---------- Portal · light ------------------------------------------------ */
+.lms-portal {
+  --page: #f7f8fb;
+  --background: #f5f7f8;
+  --surface: #ffffff;
+  --surface-raised: #f2f4f5;
+  --surface-hover: #f1f3f4;
+  --control-bg: #f7f9fb;
+  --input-bg: #f5f7f8;
+  --text: #0a0a0a;
+  --text-secondary: #40433f;
+  --text-muted: #6b7075;
+  --border: #e5e7eb;
+  --border-table: #edf2f7;
+
+  --primary: #ff8a00;
+  --primary-strong: #e67a00;
+  --primary-2: #ff6a3d;
+  --on-primary: #1a0f00;
+  --accent-text: #a34a00;
+  --accent-dim: #ff8a0024;
+  --accent-glow: transparent;
+  --accent-glow-soft: transparent;
+  --selected-bg: #f5f5f5;
+
+  --ok: #4d7c0f;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --info: #1d4ed8;
+
+  --st-ok-bg: #e8f4cf;
+  --st-ok-fg: #4d7c0f;
+  --st-warn-bg: #fdf0cf;
+  --st-warn-fg: #a16207;
+  --st-info-bg: #dce8fd;
+  --st-info-fg: #1d4ed8;
+  --st-bad-bg: #fde2e2;
+  --st-bad-fg: #b91c1c;
+  --st-neutral-bg: #eceff1;
+  --st-neutral-fg: #4b5563;
+
+  --chart-grid: #e5e7eb;
+  --shell-ring: #e3e6ea;
+  --shell-shadow: 0 30px 60px -30px rgb(16 24 40 / 0.18);
+
+  --card-sheen: linear-gradient(transparent, transparent);
+  --card-glare-top: linear-gradient(transparent, transparent);
+  --card-glare-bottom: linear-gradient(transparent, transparent);
+  --card-gradient: linear-gradient(180deg, #ffffff 0%, #fafbfa 100%);
+  --card-rim: linear-gradient(
+    var(--card-rim-angle),
+    #00000016 0%,
+    #00000012 10%,
+    #0000000e 22%,
+    #0000000a 36%,
+    #00000008 52%,
+    #00000007 68%,
+    #0000000a 82%,
+    #0000000d 92%,
+    #0000000f 100%
+  );
+  --card-rim-angle: 140deg;
+  --card-edge-glow: none;
+}
+
+/* ---------- Portal · dark ------------------------------------------------- */
+.dark .lms-portal,
+.lms-portal.dark,
+.lms-portal .dark {
+  --page: #000000;
+  --background: #050506;
+  --surface: #0e1011;
+  --surface-raised: #121415;
+  --surface-hover: #181a1c;
+  --control-bg: #262626;
+  --input-bg: #191919;
+  --text: #ffffff;
+  --text-secondary: #d5d8d7;
+  --text-muted: #8e8e8e;
+  --border: #ffffff1a;
+  --border-table: #ffffff12;
+
+  --primary: #ff8a00;
+  --primary-strong: #ff9d00;
+  --accent-text: #ff8a00;
+  --accent-dim: #ff8a0029;
+  --accent-glow: #ff8a0073;
+  --accent-glow-soft: #ff8a0033;
+  --selected-bg: #f0f0f02e;
+
+  --ok: #cddc39;
+  --warn: #f0b64a;
+  --bad: #ff7a7a;
+  --info: #6ea8ff;
+
+  --st-ok-bg: #cddc3924;
+  --st-ok-fg: #d4e157;
+  --st-warn-bg: #f0b64a24;
+  --st-warn-fg: #f0b64a;
+  --st-info-bg: #3b82f62e;
+  --st-info-fg: #7db4ff;
+  --st-bad-bg: #ff5a5a24;
+  --st-bad-fg: #ff8a8a;
+  --st-neutral-bg: #ffffff14;
+  --st-neutral-fg: #b8bbbe;
+
+  --chart-grid: #ffffff14;
+  --shell-ring: #ffffff1f;
+  --shell-shadow: none;
+
+  --card-sheen: linear-gradient(
+    var(--card-sheen-angle),
+    #ffffff24 0%,
+    #ffffff12 12%,
+    #ffffff08 28%,
+    #ffffff03 38%,
+    transparent 50%
+  );
+  --card-sheen-angle: 128deg;
+  --card-glare-top: radial-gradient(48% 52% at 100% 0%, #c8cdd21f 0%, #c8cdd20b 45%, transparent 72%);
+  --card-glare-bottom: radial-gradient(52% 56% at 100% 100%, #c8cdd21c 0%, #c8cdd20a 45%, transparent 72%);
+  --card-gradient: linear-gradient(180deg, #08090a 0%, #010102 40%, #000000 100%);
+  --card-rim: linear-gradient(
+    var(--card-rim-angle),
+    #ffffff66 0%,
+    #ffffff42 12%,
+    #ffffff2e 26%,
+    #ffffff24 42%,
+    #ffffff1f 58%,
+    #ffffff1f 72%,
+    #ffffff24 84%,
+    #ffffff2b 100%
+  );
+  --card-rim-angle: 140deg;
+  --card-edge-glow: inset 0 0 46px #c8cdd20d, inset 0 0 13px #c8cdd20a;
+}
+
+/* Sidebar is permanently dark. In light mode its cards use a lifted graphite gradient. */
+.lms-portal .dashboard-sidebar {
+  --card-gradient: linear-gradient(180deg, #2a2c2f 0%, #24262a 40%, #202224 100%);
+  background-image: linear-gradient(
+    var(--sidebar-bg-angle),
+    #202224 0%,
+    #202224 10%,
+    #34373a 12.5%,
+    #202224 15%,
+    #202224 100%
+  );
+  box-shadow: inset 0 0 36px #c8cdd208;
+}
+.dark .lms-portal .dashboard-sidebar {
+  --card-gradient: linear-gradient(180deg, #08090a 0%, #010102 40%, #000000 100%);
+  background-image: linear-gradient(
+    var(--sidebar-bg-angle),
+    #000 0%,
+    #000 10%,
+    #c8cdd21f 12.5%,
+    #000 15%,
+    #000 100%
+  );
+}
+
+/* ---------- Public · light ------------------------------------------------ */
+.lms-public {
+  --page: #ffffff;
+  --background: #fdf8f4;
+  --surface: #ffffff;
+  --surface-raised: #fff9f5;
+  --surface-hover: #fff4ee;
+  --control-bg: #ffffff;
+  --input-bg: #ffffff;
+  --text: #111827;
+  --text-secondary: #374151;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+  --border-table: #edf2f7;
+
+  --primary: #ff6a3d;
+  --primary-strong: #e5562b;
+  --on-primary: #ffffff;
+  --accent-text: #c2410c;
+  --accent-dim: #ff6a3d1f;
+  --accent-glow: transparent;
+  --accent-glow-soft: transparent;
+  --selected-bg: #fff1ec;
+  --navy: #0f0f42;
+  --navy-2: #0e1633;
+  --peach: #fff1ec;
+  --cream: #fdf8f4;
+  --cream-2: #fffaf3;
+
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --info: #4f46e5;
+
+  --card-sheen: linear-gradient(transparent, transparent);
+  --card-glare-top: linear-gradient(transparent, transparent);
+  --card-glare-bottom: linear-gradient(transparent, transparent);
+  --card-gradient: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  --card-rim: linear-gradient(140deg, #ff6a3d14, #ff6a3d08);
+  --card-edge-glow: none;
+}
+
+/* ---------- Public · dark ------------------------------------------------- */
+.dark .lms-public,
+.lms-public.dark {
+  --page: #070b14;
+  --background: #090e1a;
+  --surface: #161c29;
+  --surface-raised: #1b2231;
+  --surface-hover: #1f2738;
+  --control-bg: #161c29;
+  --input-bg: #121827;
+  --text: #f3f4f6;
+  --text-secondary: #d1d5db;
+  --text-muted: #9aa3b2;
+  --border: #262e3d;
+  --border-table: #262e3d;
+
+  --accent-text: #ff8a5c;
+  --accent-dim: #ff6a3d2e;
+  --selected-bg: #ff6a3d2e;
+  --navy: #0b0b2e;
+  --navy-2: #0a1128;
+  --peach: #2a1a16;
+  --cream: #090e1a;
+  --cream-2: #0b1120;
+
+  --card-gradient: linear-gradient(180deg, #1a2130 0%, #161c29 100%);
+  --card-rim: linear-gradient(140deg, #ffffff1f, #ffffff0a);
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--page-body, #f7f8fb);
+  color: #111827;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+html.dark body {
+  background: #000;
+  color: #f3f4f6;
+}
+
+::selection {
+  background: #ff8a0040;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary, #ff8a00);
+  outline-offset: 2px;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   Components
+   ========================================================================== */
+
+@layer components {
+  /* Rim card: 5 stacked backgrounds, the last one is clipped to the 1px border box
+     so the gradient reads as a lit edge. */
+  .rim-card {
+    position: relative;
+    border: 1px solid transparent;
+    border-radius: var(--card-radius);
+    color: var(--text);
+    background-image: var(--card-sheen), var(--card-glare-top), var(--card-glare-bottom), var(--card-gradient),
+      var(--card-rim);
+    background-origin: padding-box, padding-box, padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+    box-shadow: var(--card-edge-glow);
+  }
+
+  /* Accent wash used on hover rows and active nav pills */
+  .sheen-hover {
+    transition: background-color 0.2s ease;
+  }
+  .sheen-hover:hover {
+    background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(currentColor 1px, transparent 1.2px);
+    background-size: 14px 14px;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .flip-rtl {
+    @apply rtl:-scale-x-100;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-gradient-brand {
+    background: linear-gradient(135deg, #ff6a3d, #ffb02e);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* ==========================================================================
+   Portal shell
+   ========================================================================== */
+
+.shell-frame {
+  position: fixed;
+  inset: var(--shell-inset);
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  border: 1px solid var(--shell-ring);
+  background: var(--background);
+  box-shadow: var(--shell-shadow);
+}
+
+@media (max-width: 1023px) {
+  .shell-frame {
+    inset: 0;
+    border-radius: 0;
+    border: 0;
+  }
+}
+
+.dashboard-sidebar {
+  width: var(--shell-sidebar);
+  transition: width 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.shell-frame[data-collapsed="true"] .dashboard-sidebar {
+  width: var(--shell-sidebar-collapsed);
+}
+
+@media (max-width: 1023px) {
+  .dashboard-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 40;
+    width: min(86vw, 300px) !important;
+    transform: translateX(-102%);
+  }
+  [dir="rtl"] .dashboard-sidebar {
+    transform: translateX(102%);
+  }
+  .shell-frame[data-mobile-open="true"] .dashboard-sidebar {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

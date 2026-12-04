@@ -1,0 +1,145 @@
+import type { Role } from "@/types";
+
+export type NavIcon =
+  | "overview"
+  | "courses"
+  | "calendar"
+  | "saved"
+  | "certificates"
+  | "messages"
+  | "settings"
+  | "schedule"
+  | "assignments"
+  | "students"
+  | "analytics"
+  | "reviews"
+  | "users"
+  | "approvals"
+  | "finance";
+
+export interface NavItem {
+  id: string;
+  /** Key inside dictionary.nav.items */
+  label: string;
+  /** Path without locale prefix */
+  href: string;
+  icon: NavIcon;
+  /** Path prefixes that should also mark this item active */
+  match?: string[];
+  /** Match only the exact href (used for overview links) */
+  exact?: boolean;
+}
+
+export interface NavGroup {
+  id: string;
+  /** Key inside dictionary.nav.groups */
+  label: string;
+  items: NavItem[];
+}
+
+export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
+  student: [
+    {
+      id: "main",
+      label: "main",
+      items: [{ id: "overview", label: "overview", href: "/dashboard", icon: "overview", exact: true }],
+    },
+    {
+      id: "learning",
+      label: "learning",
+      items: [
+        {
+          id: "courses",
+          label: "myCourses",
+          href: "/dashboard/courses/live",
+          icon: "courses",
+          match: ["/dashboard/courses"],
+        },
+        { id: "calendar", label: "calendar", href: "/dashboard/calendar", icon: "calendar" },
+        { id: "saved", label: "saved", href: "/dashboard/saved", icon: "saved" },
+        { id: "certificates", label: "certificates", href: "/dashboard/certificates", icon: "certificates" },
+        { id: "messages", label: "messages", href: "/dashboard/messages", icon: "messages" },
+      ],
+    },
+    {
+      id: "account",
+      label: "account",
+      items: [{ id: "settings", label: "settings", href: "/dashboard/settings", icon: "settings" }],
+    },
+  ],
+  teacher: [
+    {
+      id: "main",
+      label: "main",
+      items: [{ id: "overview", label: "overview", href: "/teacher", icon: "overview", exact: true }],
+    },
+    {
+      id: "teaching",
+      label: "teaching",
+      items: [
+        { id: "courses", label: "courses", href: "/teacher/courses", icon: "courses" },
+        { id: "schedule", label: "schedule", href: "/teacher/schedule", icon: "schedule" },
+        { id: "assignments", label: "assignments", href: "/teacher/assignments", icon: "assignments" },
+        { id: "messages", label: "messages", href: "/teacher/messages", icon: "messages" },
+      ],
+    },
+    {
+      id: "people",
+      label: "people",
+      items: [{ id: "students", label: "students", href: "/teacher/students", icon: "students" }],
+    },
+    {
+      id: "insights",
+      label: "insights",
+      items: [
+        { id: "analytics", label: "analytics", href: "/teacher/analytics", icon: "analytics" },
+        { id: "reviews", label: "reviews", href: "/teacher/reviews", icon: "reviews" },
+      ],
+    },
+    {
+      id: "account",
+      label: "account",
+      items: [{ id: "settings", label: "settings", href: "/teacher/settings", icon: "settings" }],
+    },
+  ],
+  admin: [
+    {
+      id: "main",
+      label: "main",
+      items: [{ id: "overview", label: "overview", href: "/admin", icon: "overview", exact: true }],
+    },
+    {
+      id: "people",
+      label: "people",
+      items: [{ id: "users", label: "users", href: "/admin/users", icon: "users" }],
+    },
+    {
+      id: "catalog",
+      label: "catalog",
+      items: [
+        { id: "courses", label: "courses", href: "/admin/courses", icon: "courses", exact: true },
+        { id: "approvals", label: "approvals", href: "/admin/courses/approvals", icon: "approvals" },
+      ],
+    },
+    {
+      id: "finance",
+      label: "finance",
+      items: [
+        { id: "finance", label: "finance", href: "/admin/finance", icon: "finance" },
+        { id: "certificates", label: "certificates", href: "/admin/certificates", icon: "certificates" },
+      ],
+    },
+    {
+      id: "account",
+      label: "administration",
+      items: [{ id: "settings", label: "settings", href: "/admin/settings", icon: "settings" }],
+    },
+  ],
+};
+
+/** Public header links (path without locale). */
+export const PUBLIC_NAV = [
+  { id: "home", href: "/" },
+  { id: "courses", href: "/courses" },
+  { id: "instructors", href: "/instructors" },
+] as const;

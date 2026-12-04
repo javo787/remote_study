@@ -1,0 +1,116 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import NextAuth, { type NextAuthConfig } from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import { z } from "zod";
+import { can, homeForRole, type Permission } from "@/lib/rbac";
+import { withLocale } from "@/lib/i18n";
+import type { Locale, Role } from "@/types";
+import { db } from "@/server/db";
+import type { UserRecord } from "@/server/db/schema";
+import { verifyPassword } from "@/server/password";
+import { ForbiddenError, UnauthorizedError } from "@/server/errors";
+
+const credentialsSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1),
+});
+
+const secret =
+  process.env.AUTH_SECRET ??
+  // Local development only. Production must set AUTH_SECRET (see .env.example).
+  (process.env.NODE_ENV !== "production" ? "learnio-dev-secret-do-not-use-in-production" : undefined);
+
+export const authConfig: NextAuthConfig = {
+  secret,
+  trustHost: true,
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
+  pages: { signIn: "/auth/login" },
+  providers: [
+    Credentials({
+      credentials: { email: {}, password: {} },
+      async authorize(raw) {
+        const parsed = credentialsSchema.safeParse(raw);
+        if (!parsed.success) return null;
+        const user = db.users.find((u) => u.email.toLowerCase() === parsed.data.email);
+        if (!user || user.status !== "active") return null;
+        if (!verifyPassword(parsed.data.password, user.passwordHash)) return null;
+        return { id: user.id, name: user.name, email: user.email, role: user.role };
+      },
+    }),
+  ],
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) {
+        token.uid = user.id;
+        token.role = user.role;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      if (token.uid) session.user.id = token.uid;
+      if (token.role) session.user.role = token.role;
+      return session;
+    },
+  },
+};
+
+export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);
+
+/* -------------------------------------------------------------------------- */
+/* Session helpers                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** What the UI is allowed to know about the signed-in user. Never includes the password hash. */
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  hue: number;
+  headline?: string;
+}
+
+function toSessionUser(u: UserRecord): SessionUser {
+  return { id: u.id, name: u.name, email: u.email, role: u.role, hue: u.hue, headline: u.headline };
+}
+
+/**
+ * The signed-in user, re-read from the data store on every request so a role change or
+ * suspension takes effect immediately instead of waiting for the JWT to expire.
+ */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const session = await auth();
+  const id = session?.user?.id;
+  if (!id) return null;
+  const user = db.users.find((u) => u.id === id);
+  if (!user || user.status !== "active") return null;
+  return toSessionUser(user);
+});
+
+/** For layouts/pages: redirects to the login page when there is no valid session. */
+export const verifySession = cache(async (locale: Locale): Promise<SessionUser> => {
+  const user = await getCurrentUser();
+  if (!user) redirect(withLocale(locale, "/auth/login"));
+  return user;
+});
+
+/** For layouts/pages: sends users without the right role to their own home. */
+export async function requireRole(roles: readonly Role[], locale: Locale): Promise<SessionUser> {
+  const user = await verifySession(locale);
+  if (!roles.includes(user.role)) redirect(withLocale(locale, homeForRole(user.role)));
+  return user;
+}
+
+export function hasPermission(user: Pick<SessionUser, "role"> | null | undefined, permission: Permission): boolean {
+  return can(user?.role, permission);
+}
+
+/** For the DAL and Server Actions: throws instead of redirecting. */
+export async function assertPermission(permission: Permission): Promise<SessionUser> {
+  const user = await getCurrentUser();
+  if (!user) throw new UnauthorizedError();
+  if (!can(user.role, permission)) throw new ForbiddenError();
+  return user;
+}

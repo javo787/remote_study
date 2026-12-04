@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { RimCard } from "@/components/ui/RimCard";
+import { COUNTRIES } from "@/features/users/countries";
+import { ProfileForm } from "@/features/users/ProfileForm";
+import { getDictionary } from "@/lib/i18n";
+import { getProfile } from "@/server/dal/users.dal";
+import { resolveLocale } from "@/server/locale";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const locale = await resolveLocale(params);
+  return { title: getDictionary(locale).settings.title };
+}
+
+export default async function StudentSettingsPage() {
+  const profile = await getProfile();
+  return (
+    <RimCard pad="lg" className="max-w-3xl">
+      <ProfileForm profile={profile} countries={[...COUNTRIES]} showTeacherFields={false} />
+    </RimCard>
+  );
+}

@@ -1,0 +1,37 @@
+import {
+  Award,
+  BadgeCheck,
+  Bookmark,
+  BookOpen,
+  CalendarDays,
+  ChartColumn,
+  ClipboardList,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquare,
+  Settings,
+  Star,
+  Users,
+  Wallet,
+  CalendarClock,
+  type LucideIcon,
+} from "lucide-react";
+import type { NavIcon } from "@/config/navigation";
+
+export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
+  overview: LayoutDashboard,
+  courses: BookOpen,
+  calendar: CalendarDays,
+  saved: Bookmark,
+  certificates: Award,
+  messages: MessageSquare,
+  settings: Settings,
+  schedule: CalendarClock,
+  assignments: ClipboardList,
+  students: GraduationCap,
+  analytics: ChartColumn,
+  reviews: Star,
+  users: Users,
+  approvals: BadgeCheck,
+  finance: Wallet,
+};
