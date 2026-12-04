@@ -12,7 +12,6 @@ const INTL_LOCALE: Record<Locale, string> = {
   ru: "ru-RU",
   tg: "tg-TJ",
   uz: "uz-UZ",
-  ar: "ar",
 };
 
 function intlLocale(locale: Locale): string {

@@ -56,9 +56,7 @@ const MUTED = rgb(0.42, 0.45, 0.5);
 const BRAND = rgb(1, 0.416, 0.239);
 
 export async function buildCertificatePdf(cert: CertificateDto, locale: Locale): Promise<Uint8Array> {
-  // The PDF is drawn left-to-right without text shaping, so Arabic falls back to English labels.
-  const labelLocale: Locale = locale === "ar" ? "en" : locale;
-  const t = getDictionary(labelLocale);
+  const t = getDictionary(locale);
   const c = t.certificates;
 
   const doc = await PDFDocument.create();
@@ -117,7 +115,7 @@ export async function buildCertificatePdf(cert: CertificateDto, locale: Locale):
   page.drawLine({ start: { x: colX[0]!, y: baseY + 24 }, end: { x: colX[0]! + 160, y: baseY + 24 }, thickness: 0.8, color: MUTED });
   page.drawLine({ start: { x: colX[1]!, y: baseY + 24 }, end: { x: colX[1]! + 140, y: baseY + 24 }, thickness: 0.8, color: MUTED });
   page.drawLine({ start: { x: colX[2]!, y: baseY + 24 }, end: { x: colX[2]! + 160, y: baseY + 24 }, thickness: 0.8, color: MUTED });
-  await text(fmt(c.issuedOn, { date: formatDate(cert.issuedAt, labelLocale) }), { x: colX[0], y: baseY + 6, size: 10.5, align: "left", maxWidth: 170 });
+  await text(fmt(c.issuedOn, { date: formatDate(cert.issuedAt, locale) }), { x: colX[0], y: baseY + 6, size: 10.5, align: "left", maxWidth: 170 });
   await text(cert.instructor.name, { x: colX[1], y: baseY + 30, size: 12, weight: 600, align: "left", maxWidth: 150 });
   await text(c.signature, { x: colX[1], y: baseY + 6, size: 10.5, color: MUTED, align: "left", maxWidth: 150 });
   await text(`${c.code}: ${cert.code}`, { x: colX[2], y: baseY + 6, size: 10.5, align: "left", maxWidth: 190 });

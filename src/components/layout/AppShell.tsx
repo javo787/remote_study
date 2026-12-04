@@ -3,7 +3,7 @@ import { NAV_BY_ROLE } from "@/config/navigation";
 import { getDictionary, fmt } from "@/lib/i18n";
 import type { SessionUser } from "@/server/auth";
 import { getStudentOverview } from "@/server/dal/analytics.dal";
-import { listConversations } from "@/server/dal/messages.dal";
+import { countUnread } from "@/server/dal/messages.dal";
 import type { Locale } from "@/types";
 import { LearningTrendWidget } from "./LearningTrendWidget";
 import { ShellFrame } from "./ShellFrame";
@@ -23,11 +23,10 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const t = getDictionary(locale);
-  const [overview, conversations] = await Promise.all([
+  const [overview, unread] = await Promise.all([
     user.role === "student" ? getStudentOverview() : Promise.resolve(null),
-    user.role === "admin" ? Promise.resolve([]) : listConversations(),
+    user.role === "admin" ? Promise.resolve(0) : countUnread(),
   ]);
-  const unread = conversations.reduce((n, c) => n + c.unread, 0);
   const weekTotal = overview ? overview.trend.reduce((a, b) => a + b, 0) : 0;
 
   return (

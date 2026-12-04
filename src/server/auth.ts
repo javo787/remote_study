@@ -7,7 +7,7 @@ import { z } from "zod";
 import { can, homeForRole, type Permission } from "@/lib/rbac";
 import { withLocale } from "@/lib/i18n";
 import type { Locale, Role } from "@/types";
-import { db } from "@/server/db";
+import { getStore } from "@/server/db";
 import type { UserRecord } from "@/server/db/schema";
 import { verifyPassword } from "@/server/password";
 import { ForbiddenError, UnauthorizedError } from "@/server/errors";
@@ -33,7 +33,8 @@ export const authConfig: NextAuthConfig = {
       async authorize(raw) {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
-        const user = db.users.find((u) => u.email.toLowerCase() === parsed.data.email);
+        const { users } = await getStore();
+        const user = await users.findOne({ email: parsed.data.email.toLowerCase() });
         if (!user || user.status !== "active") return null;
         if (!verifyPassword(parsed.data.password, user.passwordHash)) return null;
         return { id: user.id, name: user.name, email: user.email, role: user.role };
@@ -84,7 +85,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
-  const user = db.users.find((u) => u.id === id);
+  const { users } = await getStore();
+  const user = (await users.findOne({ id }, { fields: ["id", "name", "email", "role", "hue", "headline", "status"] })) as UserRecord | null;
   if (!user || user.status !== "active") return null;
   return toSessionUser(user);
 });

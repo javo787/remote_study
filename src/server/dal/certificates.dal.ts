@@ -1,9 +1,9 @@
 import "server-only";
 import { assertPermission, getCurrentUser } from "@/server/auth";
-import { db } from "@/server/db";
+import { getStore } from "@/server/db";
+import type { CertificateRecord } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
-import { lessonCount } from "@/server/db/schema";
-import { toPerson, userById, progressOf, type PersonDto } from "./dto";
+import { loadUsers, toPerson, progressOf, type PersonDto } from "./dto";
 
 export interface CertificateDto {
   id: string;
@@ -15,59 +15,74 @@ export interface CertificateDto {
   instructor: PersonDto;
 }
 
-function toDto(c: (typeof db.certificates)[number]): CertificateDto {
-  const course = db.courses.find((x) => x.id === c.courseId)!;
-  const minutes = course.modules.reduce((n, m) => n + m.lessons.reduce((k, l) => k + l.durationMin, 0), 0);
-  return {
-    id: c.id,
-    code: c.code,
-    status: c.status,
-    issuedAt: c.issuedAt,
-    course: { id: course.id, title: course.title, hours: Math.max(1, Math.round(minutes / 60)) },
-    student: toPerson(userById(c.studentId)),
-    instructor: toPerson(userById(course.instructorId)),
-  };
+/** Certificate rows → DTOs; courses and people are resolved with one `$in` query each. */
+async function toDtos(recs: CertificateRecord[]): Promise<CertificateDto[]> {
+  if (!recs.length) return [];
+  const { courses } = await getStore();
+  const docs = await courses.find({ id: { $in: [...new Set(recs.map((r) => r.courseId))] } }, { fields: ["id", "title", "instructorId", "minutes"] });
+  const byId = new Map(docs.map((c) => [c.id, c]));
+  const people = await loadUsers([...recs.map((r) => r.studentId), ...docs.map((c) => c.instructorId)]);
+  return recs.flatMap((r) => {
+    const course = byId.get(r.courseId);
+    const student = people.get(r.studentId);
+    const instructor = course && people.get(course.instructorId);
+    if (!course || !student || !instructor) return [];
+    return [{
+      id: r.id,
+      code: r.code,
+      status: r.status,
+      issuedAt: r.issuedAt,
+      course: { id: course.id, title: course.title, hours: Math.max(1, Math.round(course.minutes / 60)) },
+      student: toPerson(student),
+      instructor: toPerson(instructor),
+    }];
+  });
 }
 
 export async function listMyCertificates(): Promise<CertificateDto[]> {
   const user = await assertPermission("certificate:view-own");
-  return db.certificates
-    .filter((c) => c.studentId === user.id && c.status === "issued")
-    .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
-    .map(toDto);
+  const { certificates } = await getStore();
+  return toDtos(await certificates.find({ studentId: user.id, status: "issued" }, { sort: { issuedAt: -1 } }));
 }
 
 export async function listCertificatesInProgress() {
   const user = await assertPermission("certificate:view-own");
-  return db.enrollments
-    .filter((e) => e.studentId === user.id && !e.completedAt)
-    .map((e) => {
-      const c = db.courses.find((x) => x.id === e.courseId)!;
-      return { courseId: c.id, title: c.title, progress: progressOf(e.lessonsDone, lessonCount(c)) };
+  const { enrollments, courses } = await getStore();
+  const open = await enrollments.find({ studentId: user.id, completedAt: { $exists: false } }, { fields: ["courseId", "lessonsDone"] });
+  if (!open.length) return [];
+  const docs = await courses.find({ id: { $in: open.map((e) => e.courseId) } }, { fields: ["id", "title", "lessonsCount"] });
+  const byId = new Map(docs.map((c) => [c.id, c]));
+  return open
+    .flatMap((e) => {
+      const c = byId.get(e.courseId);
+      return c ? [{ courseId: c.id, title: c.title, progress: progressOf(e.lessonsDone, c.lessonsCount) }] : [];
     })
     .sort((a, b) => b.progress - a.progress);
 }
 
 export async function listAllCertificates(): Promise<CertificateDto[]> {
   await assertPermission("certificate:issue");
-  return db.certificates.map(toDto).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+  const { certificates } = await getStore();
+  return toDtos(await certificates.find({}, { sort: { issuedAt: -1 } }));
 }
 
 export async function setCertificateStatus(id: string, status: "issued" | "revoked") {
   await assertPermission(status === "revoked" ? "certificate:revoke" : "certificate:issue");
-  const c = db.certificates.find((x) => x.id === id);
-  if (!c) throw new NotFoundError();
-  c.status = status;
+  const { certificates } = await getStore();
+  if (!(await certificates.update({ id }, { $set: { status } }))) throw new NotFoundError();
 }
 
 /** Owner or admin only. Revoked certificates are not downloadable by the owner. */
 export async function getCertificateForDownload(id: string): Promise<CertificateDto> {
   const user = await getCurrentUser();
   if (!user) throw new ForbiddenError();
-  const rec = db.certificates.find((c) => c.id === id);
+  const { certificates } = await getStore();
+  const rec = await certificates.findOne({ id });
   if (!rec) throw new NotFoundError();
   const isOwner = rec.studentId === user.id;
   if (!isOwner && user.role !== "admin") throw new ForbiddenError();
   if (rec.status === "revoked" && user.role !== "admin") throw new ForbiddenError();
-  return toDto(rec);
+  const [dto] = await toDtos([rec]);
+  if (!dto) throw new NotFoundError();
+  return dto;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { assertPermission } from "@/server/auth";
+import { getStore } from "@/server/db";
 import type { Locale } from "@/types";
 
 export interface PlatformSettings {
@@ -9,16 +10,19 @@ export interface PlatformSettings {
   defaultLocale: Locale;
 }
 
-// In-memory like the rest of the demo data store (see server/db). NOTE: not yet applied elsewhere.
-const g = globalThis as unknown as { __learnioSettings?: PlatformSettings };
-g.__learnioSettings ??= { name: "Learnio", supportEmail: "support@learnio.dev", commission: 30, defaultLocale: "en" };
+const DEFAULTS: PlatformSettings = { name: "Learnio", supportEmail: "support@learnio.dev", commission: 30, defaultLocale: "en" };
 
+// NOTE: stored, but not yet applied elsewhere in the app.
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   await assertPermission("settings:platform");
-  return { ...g.__learnioSettings! };
+  const { settings } = await getStore();
+  const row = await settings.findOne({ id: "platform" });
+  return row ? { name: row.name, supportEmail: row.supportEmail, commission: row.commission, defaultLocale: row.defaultLocale } : { ...DEFAULTS };
 }
 
 export async function updatePlatformSettings(input: PlatformSettings) {
   await assertPermission("settings:platform");
-  g.__learnioSettings = { ...input };
+  const { settings } = await getStore();
+  const changed = await settings.update({ id: "platform" }, { $set: { ...input } });
+  if (!changed) await settings.insert({ id: "platform", ...input });
 }

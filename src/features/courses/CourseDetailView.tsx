@@ -9,6 +9,7 @@ import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
+import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { LessonView, StudentCourseDetail } from "@/server/dal/courses.dal";
@@ -58,15 +59,19 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
           <RimCard pad="none" className="overflow-hidden">
-            <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-video">
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-center text-white">
-                <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/90 text-brand shadow-lg">
-                  <Play className="size-7 translate-x-0.5 fill-current rtl:-translate-x-0.5 rtl:-scale-x-100" aria-hidden="true" />
-                </span>
-                <p className="px-6 text-sm font-medium">{detail.nextLesson ? detail.nextLesson.title : c.videoPlaceholder}</p>
-                <p className="text-xs text-white/80">{c.videoPlaceholder}</p>
-              </div>
-            </CourseCover>
+            {detail.nextLesson?.youtubeId ? (
+              <LessonPlayer id={detail.nextLesson.youtubeId} title={detail.nextLesson.title} />
+            ) : (
+              <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-video">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-center text-white">
+                  <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/90 text-brand shadow-lg">
+                    <Play className="size-7 translate-x-0.5 fill-current rtl:-translate-x-0.5 rtl:-scale-x-100" aria-hidden="true" />
+                  </span>
+                  <p className="px-6 text-sm font-medium">{detail.nextLesson ? detail.nextLesson.title : c.videoPlaceholder}</p>
+                  <p className="text-xs text-white/80">{c.videoPlaceholder}</p>
+                </div>
+              </CourseCover>
+            )}
             <div className="p-5 sm:p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="brand">{course.categoryName}</Badge>

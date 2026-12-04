@@ -1,18 +1,44 @@
 import "server-only";
-import type { Db } from "./schema";
-import { createSeed } from "./seed";
+import { randomBytes } from "node:crypto";
+import { openMemoryStore } from "./memory";
+import { openMongoStore } from "./mongo";
+import { seedIfEmpty } from "./seed-store";
+import type { Store } from "./types";
+
+export type { Col, Filter, Store } from "./types";
+export { patch } from "./types";
 
 /**
- * In-memory store seeded with demo data. Kept on globalThis so Next.js dev HMR does not
- * reset mutations on every edit. Replace this module with a real client (Prisma / Drizzle /
- * Mongoose) — the DAL is the only consumer.
+ * The data store. With `MONGODB_URI` set it is MongoDB (Atlas); without it an in-memory twin is
+ * used so the app still runs locally. Opened once per process and cached on globalThis.
  */
-const g = globalThis as unknown as { __learnioDb?: Db };
+const g = globalThis as unknown as { __learnioStore?: Promise<Store> };
 
-export const db: Db = (g.__learnioDb ??= createSeed());
+async function open(): Promise<Store> {
+  const uri = process.env.MONGODB_URI;
+  let store: Store;
+  if (uri) {
+    store = await openMongoStore(uri);
+  } else {
+    if (process.env.NODE_ENV === "production") {
+      console.warn("[learnio] MONGODB_URI is not set — using the in-memory store. Data is lost on restart.");
+    }
+    store = openMemoryStore();
+  }
+  if (process.env.SEED_DEMO !== "false") await seedIfEmpty(store);
+  return store;
+}
 
-let counter = 0;
+export function getStore(): Promise<Store> {
+  if (!g.__learnioStore) {
+    g.__learnioStore = open().catch((err) => {
+      g.__learnioStore = undefined; // retry on the next request
+      throw err;
+    });
+  }
+  return g.__learnioStore;
+}
+
 export function newId(prefix: string): string {
-  counter += 1;
-  return `${prefix}-${Date.now().toString(36)}${counter.toString(36)}`;
+  return `${prefix}-${randomBytes(6).toString("hex")}`;
 }

@@ -1,34 +1,27 @@
-import type { Direction, Locale } from "@/types";
+import type { Locale } from "@/types";
 import { en, type DeepPartial, type Dictionary } from "./dictionaries/en";
 import { ru } from "./dictionaries/ru";
 import { tg } from "./dictionaries/tg";
 import { uz } from "./dictionaries/uz";
-import { ar } from "./dictionaries/ar";
 
 export type { Dictionary };
 
-export const LOCALES = ["en", "ru", "tg", "uz", "ar"] as const satisfies readonly Locale[];
+export const LOCALES = ["en", "ru", "tg", "uz"] as const satisfies readonly Locale[];
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE = "NEXT_LOCALE";
-export const RTL_LOCALES: readonly Locale[] = ["ar"];
 
 export const LOCALE_META: Record<Locale, { code: string; native: string; short: string }> = {
   en: { code: "en", native: "English", short: "EN" },
   ru: { code: "ru", native: "Русский", short: "RU" },
   tg: { code: "tg", native: "Тоҷикӣ", short: "TJ" },
   uz: { code: "uz", native: "Oʻzbekcha", short: "UZ" },
-  ar: { code: "ar", native: "العربية", short: "AR" },
 };
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 }
 
-export function getDir(locale: Locale): Direction {
-  return RTL_LOCALES.includes(locale) ? "rtl" : "ltr";
-}
-
-const partials: Record<Locale, DeepPartial<Dictionary>> = { en, ru, tg, uz, ar };
+const partials: Record<Locale, DeepPartial<Dictionary>> = { en, ru, tg, uz };
 
 function merge<T>(base: T, over: unknown): T {
   if (!over) return base;

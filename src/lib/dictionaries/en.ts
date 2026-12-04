@@ -544,6 +544,7 @@ export const en = {
       removeLesson: "Remove lesson",
       moduleTitle: "Module title",
       lessonTitle: "Lesson title",
+      videoUrl: "Video link (YouTube, unlisted)",
       minutes: "Min",
       kind: "Kind",
       saveDraft: "Save as draft",

@@ -43,3 +43,6 @@ export function weeklyDelta(instants: string[], now = Date.now()): { current: nu
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Case-insensitive "contains" filter value for Mongo `$regex`. */
+export const containsRegex = (q: string) => ({ $regex: q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" });

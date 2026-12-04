@@ -25,5 +25,5 @@ export const platformSettingsSchema = z.object({
   name: z.string().trim().min(2, "nameShort").max(60),
   supportEmail: z.string().trim().min(1, "required").email("invalidEmail"),
   commission: z.coerce.number({ message: "numberInvalid" }).min(0, "numberInvalid").max(100, "numberInvalid"),
-  defaultLocale: z.enum(["en", "ru", "tg", "uz", "ar"]),
+  defaultLocale: z.enum(["en", "ru", "tg", "uz"]),
 });

@@ -1,6 +1,47 @@
 import "server-only";
-import { lessonCount, courseMinutes, type Category, type Course, type UserRecord } from "@/server/db/schema";
-import { db } from "@/server/db";
+import { cache } from "react";
+import { getStore } from "@/server/db";
+import type { Category, Course, CourseRecord, UserRecord } from "@/server/db/schema";
+
+/** A user as the DAL may expose it: never carries the password hash. */
+export type PublicUser = Omit<UserRecord, "passwordHash">;
+/** A course without its heavy `modules` array — counters are denormalised on the document. */
+export type CourseCard = Omit<CourseRecord, "modules">;
+
+/** Projections: explicit include-lists keep secrets and large arrays off the wire. */
+export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "headline", "bio", "categoryId", "rating", "reviewsCount"] as const;
+export const COURSE_CARD_FIELDS = [
+  "id", "title", "summary", "categoryId", "format", "status", "level", "instructorId", "price", "compareAtPrice",
+  "rating", "reviewsCount", "studentsCount", "badge", "hue", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes",
+] as const;
+
+/** Users by id in one `$in` query. */
+export async function loadUsers(ids: Iterable<string>): Promise<Map<string, PublicUser>> {
+  const list = [...new Set(ids)];
+  if (!list.length) return new Map();
+  const { users } = await getStore();
+  const rows = (await users.find({ id: { $in: list } }, { fields: USER_FIELDS })) as unknown as PublicUser[];
+  return new Map(rows.map((u) => [u.id, u]));
+}
+
+/** Seven tiny documents — loaded once per request. */
+export const loadCategories = cache(async (): Promise<Map<string, Category>> => {
+  const { categories } = await getStore();
+  return new Map((await categories.find()).map((c) => [c.id, c]));
+});
+
+export interface Lookup {
+  users: Map<string, PublicUser>;
+  categories: Map<string, Category>;
+}
+
+/** Everything `toCourseDto` needs for a batch of courses (plus any extra user ids), in two queries. */
+export async function lookupFor(courses: Iterable<Pick<CourseCard, "instructorId">>, extraUserIds: Iterable<string> = []): Promise<Lookup> {
+  const ids = new Set<string>(extraUserIds);
+  for (const c of courses) ids.add(c.instructorId);
+  const [users, categories] = await Promise.all([loadUsers(ids), loadCategories()]);
+  return { users, categories };
+}
 
 export interface PersonDto {
   id: string;
@@ -48,9 +89,9 @@ export interface CourseDto {
   instructor: PersonDto;
 }
 
-export const toPerson = (u: UserRecord): PersonDto => ({ id: u.id, name: u.name, hue: u.hue, headline: u.headline });
+export const toPerson = (u: Pick<UserRecord, "id" | "name" | "hue" | "headline">): PersonDto => ({ id: u.id, name: u.name, hue: u.hue, headline: u.headline });
 
-export function toUserDto(u: UserRecord): UserDto {
+export function toUserDto(u: PublicUser): UserDto {
   return {
     id: u.id,
     name: u.name,
@@ -70,14 +111,8 @@ export function toUserDto(u: UserRecord): UserDto {
   };
 }
 
-export function userById(id: string): UserRecord {
-  const u = db.users.find((x) => x.id === id);
-  if (!u) throw new Error(`Unknown user ${id}`);
-  return u;
-}
-
-export function toCourseDto(c: Course): CourseDto {
-  const cat = db.categories.find((x) => x.id === c.categoryId);
+export function toCourseDto(c: CourseCard, lk: Lookup): CourseDto {
+  const cat = lk.categories.get(c.categoryId);
   return {
     id: c.id,
     title: c.title,
@@ -95,12 +130,12 @@ export function toCourseDto(c: Course): CourseDto {
     studentsCount: c.studentsCount,
     badge: c.badge,
     hue: c.hue,
-    lessons: lessonCount(c),
-    minutes: courseMinutes(c),
+    lessons: c.lessonsCount,
+    minutes: c.minutes,
     createdAt: c.createdAt,
     submittedAt: c.submittedAt,
     rejectionReason: c.rejectionReason,
-    instructor: toPerson(userById(c.instructorId)),
+    instructor: toPerson(lk.users.get(c.instructorId) ?? { id: c.instructorId, name: "—", hue: 0 }),
   };
 }
 

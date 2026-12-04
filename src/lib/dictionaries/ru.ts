@@ -509,6 +509,7 @@ export const ru: DeepPartial<Dictionary> = {
       removeLesson: "Удалить урок",
       moduleTitle: "Название модуля",
       lessonTitle: "Название урока",
+      videoUrl: "Ссылка на видео (YouTube, по ссылке)",
       minutes: "Мин",
       kind: "Тип",
       saveDraft: "Сохранить черновик",

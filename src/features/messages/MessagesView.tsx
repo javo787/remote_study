@@ -25,7 +25,7 @@ export async function MessagesView({
   const t = getDictionary(locale);
   const q = searchParams.q?.trim() || undefined;
   const tab = searchParams.tab === "unread" ? "unread" : "all";
-  const all = await listConversations(q);
+  const all = await listConversations(q, searchParams.c);
   const list = tab === "unread" ? all.filter((c) => c.unread > 0) : all;
   const active = all.find((c) => c.id === searchParams.c);
   const unreadTotal = all.reduce((n, c) => n + c.unread, 0);

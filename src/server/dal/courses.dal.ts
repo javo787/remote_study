@@ -1,10 +1,11 @@
 import "server-only";
 import { assertPermission, getCurrentUser } from "@/server/auth";
-import { db, newId } from "@/server/db";
-import type { Course, CourseFormat, CourseStatus, LessonKind, Module } from "@/server/db/schema";
-import { lessonCount } from "@/server/db/schema";
+import { cached, invalidate } from "@/server/cache";
+import { getStore, newId, patch } from "@/server/db";
+import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, LessonKind, Module } from "@/server/db/schema";
+import { courseMinutes, lessonCount } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
-import { toCourseDto, toPerson, userById, progressOf, type CourseDto, type PersonDto } from "./dto";
+import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -67,44 +68,61 @@ const matches = (haystack: string[], q?: string) => {
 };
 
 /* -------------------------------------------------------------------------- */
+/* Loading helpers                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Course cards (no `modules`) matching a Mongo filter. */
+async function cardsWhere(filter: Record<string, unknown>, sort?: Record<string, 1 | -1>): Promise<CourseCard[]> {
+  const { courses } = await getStore();
+  return (await courses.find(filter, { fields: COURSE_CARD_FIELDS, sort })) as unknown as CourseCard[];
+}
+
+/** Cards → DTOs with instructor/category resolved in two extra queries for the whole batch. */
+async function toDtos(cards: CourseCard[]): Promise<CourseDto[]> {
+  const lk = await lookupFor(cards);
+  return cards.map((c) => toCourseDto(c, lk));
+}
+
+const fullCourse = async (id: string) => (await getStore()).courses.findOne({ id });
+
+/* -------------------------------------------------------------------------- */
 /* Public catalogue (no auth)                                                 */
 /* -------------------------------------------------------------------------- */
 
 export async function listCategories() {
-  return db.categories.map((c) => ({ ...c }));
+  return cached("public:categories", 300, async () => (await getStore()).categories.find());
 }
 
 export async function listPublicCourses(opts: { category?: string; format?: CourseFormat; q?: string; limit?: number } = {}) {
-  const rows = db.courses
-    .filter((c) => c.status === "published")
-    .filter((c) => !opts.category || c.categoryId === opts.category)
-    .filter((c) => !opts.format || c.format === opts.format)
-    .filter((c) => matches([c.title, c.summary, userById(c.instructorId).name], opts.q))
-    .sort((a, b) => b.studentsCount - a.studentsCount)
-    .slice(0, opts.limit ?? 100);
-  return rows.map(toCourseDto);
+  return cached(`public:courses:${JSON.stringify(opts)}`, 60, () => loadPublicCourses(opts));
+}
+
+async function loadPublicCourses(opts: { category?: string; format?: CourseFormat; q?: string; limit?: number }) {
+  const cards = await cardsWhere({ status: "published", ...(opts.category ? { categoryId: opts.category } : {}), ...(opts.format ? { format: opts.format } : {}) }, { studentsCount: -1 });
+  const lk = await lookupFor(cards);
+  return cards
+    .filter((c) => matches([c.title, c.summary, lk.users.get(c.instructorId)?.name ?? ""], opts.q))
+    .slice(0, opts.limit ?? 100)
+    .map((c) => toCourseDto(c, lk));
 }
 
 export async function publicCatalogStats() {
-  const published = db.courses.filter((c) => c.status === "published");
-  return {
-    courses: published.length,
-    instructors: db.users.filter((u) => u.role === "teacher").length,
-    students: db.users.filter((u) => u.role === "student").length,
-  };
+  return cached("public:stats", 60, async () => {
+    const { courses, users } = await getStore();
+    const [c, instructors, students] = await Promise.all([courses.count({ status: "published" }), users.count({ role: "teacher" }), users.count({ role: "student" })]);
+    return { courses: c, instructors, students };
+  });
 }
 
 /* -------------------------------------------------------------------------- */
 /* Student                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function toEnrolled(e: (typeof db.enrollments)[number]): EnrolledCourseDto | null {
-  const course = db.courses.find((c) => c.id === e.courseId);
-  if (!course) return null;
+function toEnrolled(e: Enrollment, course: CourseRecord, dto: CourseDto): EnrolledCourseDto {
   const lessons = course.modules.flatMap((m) => m.lessons);
-  const total = lessons.length;
+  const total = course.lessonsCount;
   return {
-    ...toCourseDto(course),
+    ...dto,
     enrollmentId: e.id,
     progress: progressOf(e.lessonsDone, total),
     lessonsDone: e.lessonsDone,
@@ -117,10 +135,18 @@ function toEnrolled(e: (typeof db.enrollments)[number]): EnrolledCourseDto | nul
 
 export async function getStudentCourses(opts: { format?: CourseFormat; q?: string; status?: string; instructor?: string } = {}) {
   const user = await assertPermission("course:view-enrolled");
-  return db.enrollments
-    .filter((e) => e.studentId === user.id)
-    .map(toEnrolled)
-    .filter((c): c is EnrolledCourseDto => !!c)
+  const { enrollments, courses } = await getStore();
+  const mine = await enrollments.find({ studentId: user.id });
+  if (!mine.length) return [];
+  // Full documents here: the "next lesson" title needs the lesson list of the student's own courses.
+  const docs = await courses.find({ id: { $in: mine.map((e) => e.courseId) } });
+  const lk = await lookupFor(docs);
+  const byId = new Map(docs.map((c) => [c.id, c]));
+  return mine
+    .flatMap((e) => {
+      const c = byId.get(e.courseId);
+      return c ? [toEnrolled(e, c, toCourseDto(c, lk))] : [];
+    })
     .filter((c) => !opts.format || c.format === opts.format)
     .filter((c) => !opts.status || c.state === opts.status)
     .filter((c) => !opts.instructor || c.instructor.id === opts.instructor)
@@ -146,6 +172,7 @@ export interface LessonView {
   done: boolean;
   current: boolean;
   preview?: boolean;
+  youtubeId?: string;
 }
 
 export interface StudentCourseDetail {
@@ -164,8 +191,8 @@ export interface StudentCourseDetail {
 
 export async function getStudentCourse(courseId: string): Promise<StudentCourseDetail> {
   const user = await assertPermission("course:view-enrolled");
-  const enrollment = db.enrollments.find((e) => e.courseId === courseId && e.studentId === user.id);
-  const course = db.courses.find((c) => c.id === courseId);
+  const { enrollments, sessions: sessionCol, certificates } = await getStore();
+  const [enrollment, course] = await Promise.all([enrollments.findOne({ courseId, studentId: user.id }), fullCourse(courseId)]);
   if (!enrollment || !course) throw new NotFoundError();
 
   let index = 0;
@@ -175,13 +202,18 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
     minutes: m.lessons.reduce((n, l) => n + l.durationMin, 0),
     lessons: m.lessons.map((l): LessonView => {
       const i = index++;
-      return { id: l.id, title: l.title, kind: l.kind, durationMin: l.durationMin, preview: l.preview, done: i < enrollment.lessonsDone, current: i === enrollment.lessonsDone };
+      return { id: l.id, title: l.title, kind: l.kind, durationMin: l.durationMin, preview: l.preview, youtubeId: l.youtubeId, done: i < enrollment.lessonsDone, current: i === enrollment.lessonsDone };
     }),
   }));
-  const total = lessonCount(course);
+  const total = course.lessonsCount;
   const now = Date.now();
+  const [upcoming, cert, lk] = await Promise.all([
+    sessionCol.find({ courseId, status: "scheduled" }),
+    certificates.findOne({ courseId, studentId: user.id, status: "issued" }, { fields: ["id"] }),
+    lookupFor([course]),
+  ]);
   return {
-    course: toCourseDto(course),
+    course: toCourseDto(course, lk),
     summary: course.summary,
     progress: progressOf(enrollment.lessonsDone, total),
     lessonsDone: enrollment.lessonsDone,
@@ -190,39 +222,36 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
     completedAt: enrollment.completedAt,
     modules,
     nextLesson: modules.flatMap((m) => m.lessons).find((l) => l.current),
-    sessions: db.sessions
-      .filter((s) => s.courseId === courseId && s.status === "scheduled" && new Date(s.startsAt).getTime() > now - 3600_000)
+    sessions: upcoming
+      .filter((s) => new Date(s.startsAt).getTime() > now - 3600_000)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .slice(0, 4)
       .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, durationMin: s.durationMin, status: s.status })),
-    certificateId: db.certificates.find((c) => c.courseId === courseId && c.studentId === user.id && c.status === "issued")?.id,
+    certificateId: cert?.id,
   };
 }
 
 export async function listSavedCourses() {
   const user = await assertPermission("course:save");
-  return db.saved
-    .filter((s) => s.studentId === user.id)
-    .map((s) => db.courses.find((c) => c.id === s.courseId))
-    .filter((c): c is Course => !!c && c.status === "published")
-    .map(toCourseDto);
+  const { saved } = await getStore();
+  const ids = (await saved.find({ studentId: user.id }, { fields: ["courseId"] })).map((s) => s.courseId);
+  if (!ids.length) return [];
+  return toDtos(await cardsWhere({ id: { $in: ids }, status: "published" }));
 }
 
 export async function getSavedIds(): Promise<string[]> {
   const user = await getCurrentUser();
   if (!user) return [];
-  return db.saved.filter((s) => s.studentId === user.id).map((s) => s.courseId);
+  const { saved } = await getStore();
+  return (await saved.find({ studentId: user.id }, { fields: ["courseId"] })).map((s) => s.courseId);
 }
 
 export async function toggleSaved(courseId: string): Promise<boolean> {
   const user = await assertPermission("course:save");
-  if (!db.courses.some((c) => c.id === courseId && c.status === "published")) throw new NotFoundError();
-  const i = db.saved.findIndex((s) => s.studentId === user.id && s.courseId === courseId);
-  if (i >= 0) {
-    db.saved.splice(i, 1);
-    return false;
-  }
-  db.saved.push({ studentId: user.id, courseId });
+  const { courses, saved } = await getStore();
+  if (!(await courses.count({ id: courseId, status: "published" }))) throw new NotFoundError();
+  if (await saved.remove({ studentId: user.id, courseId })) return false;
+  await saved.insert({ studentId: user.id, courseId });
   return true;
 }
 
@@ -236,44 +265,54 @@ export async function listMyInstructors(): Promise<PersonDto[]> {
 /* Teacher / admin (scoped by ownership)                                      */
 /* -------------------------------------------------------------------------- */
 
-function revenueOf(courseId: string): number {
-  return db.transactions.filter((t) => t.courseId === courseId && t.status === "paid").reduce((n, t) => n + t.amount, 0);
+/** Revenue / enrolment / completion counters for a batch of courses (two queries, tiny projections). */
+async function statsFor(cards: CourseCard[]) {
+  const ids = cards.map((c) => c.id);
+  const { enrollments, transactions } = await getStore();
+  const [enr, paid] = ids.length
+    ? await Promise.all([
+        enrollments.find({ courseId: { $in: ids } }, { fields: ["courseId", "lessonsDone"] }),
+        transactions.find({ courseId: { $in: ids }, status: "paid" }, { fields: ["courseId", "amount"] }),
+      ])
+    : [[], []];
+  const revenue = new Map<string, number>();
+  for (const t of paid) revenue.set(t.courseId, (revenue.get(t.courseId) ?? 0) + t.amount);
+  const enrolled = new Map<string, number>();
+  const completed = new Map<string, number>();
+  const total = new Map(cards.map((c) => [c.id, c.lessonsCount]));
+  for (const e of enr) {
+    enrolled.set(e.courseId, (enrolled.get(e.courseId) ?? 0) + 1);
+    const t = total.get(e.courseId) ?? 0;
+    if (t > 0 && e.lessonsDone >= t) completed.set(e.courseId, (completed.get(e.courseId) ?? 0) + 1);
+  }
+  return (c: CourseCard) => ({ revenue: revenue.get(c.id) ?? 0, enrolledCount: Math.max(enrolled.get(c.id) ?? 0, c.studentsCount), completedCount: completed.get(c.id) ?? 0 });
 }
 
-function toManaged(c: Course): ManagedCourseDto {
-  const enr = db.enrollments.filter((e) => e.courseId === c.id);
-  const total = lessonCount(c);
-  return {
-    ...toCourseDto(c),
-    revenue: revenueOf(c.id),
-    enrolledCount: Math.max(enr.length, c.studentsCount),
-    completedCount: enr.filter((e) => total > 0 && e.lessonsDone >= total).length,
-  };
+async function toManagedList(cards: CourseCard[]): Promise<ManagedCourseDto[]> {
+  const [dtos, stat] = await Promise.all([toDtos(cards), statsFor(cards)]);
+  return cards.map((c, i) => ({ ...dtos[i]!, ...stat(c) }));
 }
 
 /** Teachers see only their own courses; admins see everything. */
 async function scopedCourses() {
   const user = await assertPermission("course:edit-own");
-  const all = user.role === "admin";
-  return { user, courses: db.courses.filter((c) => all || c.instructorId === user.id) };
+  return { user, scope: user.role === "admin" ? {} : { instructorId: user.id } };
 }
 
 export async function listManagedCourses(f: CourseFilters = {}): Promise<ManagedCourseDto[]> {
-  const { courses } = await scopedCourses();
-  return courses
-    .filter((c) => !f.status || c.status === f.status)
-    .filter((c) => !f.category || c.categoryId === f.category)
-    .filter((c) => !f.format || c.format === f.format)
-    .filter((c) => matches([c.title, c.summary], f.q))
-    .sort((a, b) => (f.order === "oldest" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)))
-    .map(toManaged);
+  const { scope } = await scopedCourses();
+  const cards = await cardsWhere(
+    { ...scope, ...(f.status ? { status: f.status } : {}), ...(f.category ? { categoryId: f.category } : {}), ...(f.format ? { format: f.format } : {}) },
+    { createdAt: f.order === "oldest" ? 1 : -1 },
+  );
+  return toManagedList(cards.filter((c) => matches([c.title, c.summary], f.q)));
 }
 
-async function ownedCourse(courseId: string): Promise<Course> {
-  const { user, courses } = await scopedCourses();
-  const course = db.courses.find((c) => c.id === courseId);
+async function ownedCourse(courseId: string): Promise<CourseRecord> {
+  const { user } = await scopedCourses();
+  const course = await fullCourse(courseId);
   if (!course) throw new NotFoundError();
-  if (user.role !== "admin" && !courses.some((c) => c.id === courseId)) throw new ForbiddenError();
+  if (user.role !== "admin" && course.instructorId !== user.id) throw new ForbiddenError();
   return course;
 }
 
@@ -283,46 +322,55 @@ export interface ManagedCourseDetail extends ManagedCourseDto {
 
 export async function getManagedCourse(courseId: string): Promise<ManagedCourseDetail> {
   const c = await ownedCourse(courseId);
-  return { ...toManaged(c), modules: c.modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, kind: l.kind, durationMin: l.durationMin })) })) };
+  const [managed] = await toManagedList([c]);
+  return { ...managed!, modules: c.modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, kind: l.kind, durationMin: l.durationMin })) })) };
 }
 
-function toRoster(e: (typeof db.enrollments)[number]): RosterEntryDto | null {
-  const c = db.courses.find((x) => x.id === e.courseId);
-  const s = db.users.find((u) => u.id === e.studentId);
-  if (!c || !s) return null;
-  const total = lessonCount(c);
-  return {
-    enrollmentId: e.id,
-    student: { ...toPerson(s), email: s.email },
-    courseId: c.id,
-    courseTitle: c.title,
-    lessons: total,
-    lessonsDone: e.lessonsDone,
-    progress: progressOf(e.lessonsDone, total),
-    state: stateOf(e.lessonsDone, total),
-    enrolledAt: e.enrolledAt,
-  };
+/** Enrolments → roster rows (students and courses resolved with `$in` lookups). */
+async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
+  if (!enrollments.length) return [];
+  const cards = await cardsWhere({ id: { $in: [...new Set(enrollments.map((e) => e.courseId))] } });
+  const courses = new Map(cards.map((c) => [c.id, c]));
+  const students = await loadUsers(enrollments.map((e) => e.studentId));
+  return enrollments.flatMap((e) => {
+    const c = courses.get(e.courseId);
+    const s = students.get(e.studentId);
+    if (!c || !s) return [];
+    return [{
+      enrollmentId: e.id,
+      student: { ...toPerson(s), email: s.email },
+      courseId: c.id,
+      courseTitle: c.title,
+      lessons: c.lessonsCount,
+      lessonsDone: e.lessonsDone,
+      progress: progressOf(e.lessonsDone, c.lessonsCount),
+      state: stateOf(e.lessonsDone, c.lessonsCount),
+      enrolledAt: e.enrolledAt,
+    }];
+  });
 }
 
 export async function listCourseRoster(courseId: string): Promise<RosterEntryDto[]> {
   await assertPermission("course:view-students");
   await ownedCourse(courseId);
-  return db.enrollments
-    .filter((e) => e.courseId === courseId)
-    .map(toRoster)
-    .filter((r): r is RosterEntryDto => !!r)
-    .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+  const { enrollments } = await getStore();
+  return (await toRosters(await enrollments.find({ courseId }))).sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+}
+
+/** Ids of the courses the current user may manage, optionally narrowed to one course. */
+async function scopedCourseIds(only?: string): Promise<string[]> {
+  const { scope } = await scopedCourses();
+  const { courses } = await getStore();
+  const ids = (await courses.find(scope, { fields: ["id"] })).map((c) => c.id);
+  return only ? ids.filter((id) => id === only) : ids;
 }
 
 export async function listManagedEnrollments(f: { q?: string; status?: string; courseId?: string } = {}): Promise<RosterEntryDto[]> {
   await assertPermission("course:view-students");
-  const { courses } = await scopedCourses();
-  const ids = new Set(courses.map((c) => c.id));
-  return db.enrollments
-    .filter((e) => ids.has(e.courseId))
-    .filter((e) => !f.courseId || e.courseId === f.courseId)
-    .map(toRoster)
-    .filter((r): r is RosterEntryDto => !!r)
+  const ids = await scopedCourseIds(f.courseId);
+  if (!ids.length) return [];
+  const { enrollments } = await getStore();
+  return (await toRosters(await enrollments.find({ courseId: { $in: ids } })))
     .filter((r) => !f.status || r.state === f.status)
     .filter((r) => matches([r.student.name, r.student.email, r.courseTitle], f.q))
     .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
@@ -330,24 +378,19 @@ export async function listManagedEnrollments(f: { q?: string; status?: string; c
 
 export async function listManagedReviews(f: { q?: string; status?: string; rating?: number; courseId?: string } = {}): Promise<ReviewDto[]> {
   await assertPermission("review:view-own");
-  const { courses } = await scopedCourses();
-  const ids = new Set(courses.map((c) => c.id));
-  return db.reviews
-    .filter((r) => ids.has(r.courseId))
-    .filter((r) => !f.courseId || r.courseId === f.courseId)
-    .filter((r) => !f.status || r.status === f.status)
-    .filter((r) => !f.rating || r.rating === f.rating)
-    .map((r) => ({
-      id: r.id,
-      courseId: r.courseId,
-      courseTitle: db.courses.find((c) => c.id === r.courseId)?.title ?? "",
-      student: toPerson(userById(r.studentId)),
-      rating: r.rating,
-      title: r.title,
-      text: r.text,
-      status: r.status,
-      createdAt: r.createdAt,
-    }))
+  const ids = await scopedCourseIds(f.courseId);
+  if (!ids.length) return [];
+  const { reviews } = await getStore();
+  const rows = await reviews.find({ courseId: { $in: ids }, ...(f.status ? { status: f.status } : {}), ...(f.rating ? { rating: f.rating } : {}) });
+  const [cards, students] = await Promise.all([cardsWhere({ id: { $in: [...new Set(rows.map((r) => r.courseId))] } }), loadUsers(rows.map((r) => r.studentId))]);
+  const titles = new Map(cards.map((c) => [c.id, c.title]));
+  return rows
+    .flatMap((r) => {
+      const s = students.get(r.studentId);
+      return s
+        ? [{ id: r.id, courseId: r.courseId, courseTitle: titles.get(r.courseId) ?? "", student: toPerson(s), rating: r.rating, title: r.title, text: r.text, status: r.status, createdAt: r.createdAt }]
+        : [];
+    })
     .filter((r) => matches([r.student.name, r.title, r.text, r.courseTitle], f.q))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -360,18 +403,20 @@ export interface NewCourseInput {
   level: Course["level"];
   price: number;
   compareAtPrice?: number;
-  modules: Array<{ title: string; lessons: Array<{ title: string; durationMin: number; kind: LessonKind }> }>;
+  modules: Array<{ title: string; lessons: Array<{ title: string; durationMin: number; kind: LessonKind; video?: string }> }>;
 }
 
 export async function createCourse(input: NewCourseInput, submit: boolean): Promise<string> {
   const user = await assertPermission("course:create");
+  const { courses } = await getStore();
   const id = newId("c");
   const modules: Module[] = input.modules.map((m, mi) => ({
     id: `${id}-m${mi + 1}`,
     title: m.title,
-    lessons: m.lessons.map((l, li) => ({ id: `${id}-m${mi + 1}-l${li + 1}`, title: l.title, kind: l.kind, durationMin: l.durationMin })),
+    lessons: m.lessons.map((l, li) => ({ id: `${id}-m${mi + 1}-l${li + 1}`, title: l.title, kind: l.kind, durationMin: l.durationMin, youtubeId: l.kind === "video" ? l.video : undefined })),
   }));
-  db.courses.unshift({
+  const now = new Date().toISOString();
+  await courses.insert({
     id,
     title: input.title,
     summary: input.summary,
@@ -387,8 +432,10 @@ export async function createCourse(input: NewCourseInput, submit: boolean): Prom
     studentsCount: 0,
     hue: Math.floor(Math.random() * 360),
     modules,
-    createdAt: new Date().toISOString(),
-    submittedAt: submit ? new Date().toISOString() : undefined,
+    lessonsCount: lessonCount({ modules }),
+    minutes: courseMinutes({ modules }),
+    createdAt: now,
+    submittedAt: submit ? now : undefined,
   });
   return id;
 }
@@ -399,30 +446,30 @@ export async function createCourse(input: NewCourseInput, submit: boolean): Prom
 
 export async function listApprovalQueue() {
   await assertPermission("course:approve");
-  return db.courses
-    .filter((c) => c.status === "pending")
-    .sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? ""))
-    .map((c) => ({
-      ...toCourseDto(c),
-      moduleCount: c.modules.length,
-      modules: c.modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.length })),
-    }));
+  const { courses } = await getStore();
+  const pending = await courses.find({ status: "pending" }, { sort: { submittedAt: 1 } });
+  const lk = await lookupFor(pending);
+  return pending.map((c) => ({
+    ...toCourseDto(c, lk),
+    moduleCount: c.modules.length,
+    modules: c.modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.length })),
+  }));
 }
 
 export async function decideCourse(courseId: string, decision: "approve" | "reject", reason?: string) {
   await assertPermission("course:approve");
-  const c = db.courses.find((x) => x.id === courseId);
+  const { courses } = await getStore();
+  const c = await courses.findOne({ id: courseId }, { fields: ["id", "badge"] });
   if (!c) throw new NotFoundError();
-  if (decision === "approve") {
-    c.status = "published";
-    c.rejectionReason = undefined;
-    c.badge = c.badge ?? "new";
-  } else {
-    c.status = "rejected";
-    c.rejectionReason = reason?.trim() || undefined;
-  }
+  await courses.update(
+    { id: courseId },
+    decision === "approve"
+      ? patch({ status: "published", rejectionReason: undefined, badge: c.badge ?? "new" })
+      : patch({ status: "rejected", rejectionReason: reason?.trim() || undefined }),
+  );
+  await invalidate("public:");
 }
 
 export async function listInstructorCourses(instructorId: string) {
-  return db.courses.filter((c) => c.instructorId === instructorId && c.status === "published").map(toCourseDto);
+  return toDtos(await cardsWhere({ instructorId, status: "published" }));
 }

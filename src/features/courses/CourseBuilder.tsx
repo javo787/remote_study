@@ -17,6 +17,7 @@ interface LessonDraft {
   title: string;
   durationMin: string;
   kind: (typeof LESSON_KINDS)[number];
+  video: string;
 }
 interface ModuleDraft {
   key: number;
@@ -34,8 +35,8 @@ export function CourseBuilder({ categories }: { categories: Array<{ id: string; 
 
   const seq = useRef(1);
   const nextKey = () => seq.current++;
-  const blankLesson = (): LessonDraft => ({ key: nextKey(), title: "", durationMin: "10", kind: "video" });
-  const [modules, setModules] = useState<ModuleDraft[]>(() => [{ key: 0, title: "", lessons: [{ key: nextKey(), title: "", durationMin: "10", kind: "video" }] }]);
+  const blankLesson = (): LessonDraft => ({ key: nextKey(), title: "", durationMin: "10", kind: "video", video: "" });
+  const [modules, setModules] = useState<ModuleDraft[]>(() => [{ key: 0, title: "", lessons: [{ key: nextKey(), title: "", durationMin: "10", kind: "video", video: "" }] }]);
 
   const patchModule = (mi: number, patch: Partial<ModuleDraft>) => setModules((ms) => ms.map((m, i) => (i === mi ? { ...m, ...patch } : m)));
   const patchLesson = (mi: number, li: number, patch: Partial<LessonDraft>) =>
@@ -45,7 +46,7 @@ export function CourseBuilder({ categories }: { categories: Array<{ id: string; 
     const code = failed?.fieldErrors?.[key]?.[0];
     return code ? (t.auth.errors[code as keyof typeof t.auth.errors] ?? code) : undefined;
   };
-  const curriculum = JSON.stringify(modules.map((m) => ({ title: m.title, lessons: m.lessons.map((l) => ({ title: l.title, durationMin: Number(l.durationMin), kind: l.kind })) })));
+  const curriculum = JSON.stringify(modules.map((m) => ({ title: m.title, lessons: m.lessons.map((l) => ({ title: l.title, durationMin: Number(l.durationMin), kind: l.kind, video: l.kind === "video" ? l.video : "" })) })));
   const curriculumError = fe("curriculum");
 
   return (
@@ -134,6 +135,13 @@ export function CourseBuilder({ categories }: { categories: Array<{ id: string; 
                     <Button variant="ghost" size="icon" aria-label={n.removeLesson} disabled={m.lessons.length === 1} onClick={() => patchModule(mi, { lessons: m.lessons.filter((_, j) => j !== li) })}>
                       <Trash2 className="size-4" />
                     </Button>
+                    {l.kind === "video" && (
+                      <div className="sm:col-span-full">
+                        <Field label={n.videoUrl} htmlFor={`v-${l.key}`} error={fe(`curriculum.${mi}.lessons.${li}.video`)}>
+                          <Input id={`v-${l.key}`} type="url" inputMode="url" placeholder="https://youtu.be/…" value={l.video} onChange={(e) => patchLesson(mi, li, { video: e.target.value })} invalid={!!fe(`curriculum.${mi}.lessons.${li}.video`)} />
+                        </Field>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

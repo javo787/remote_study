@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseYouTubeId } from "@/lib/media";
 
 // Messages are dictionary keys under `auth.errors` — the UI translates them.
 export const LESSON_KINDS = ["video", "reading", "quiz", "live"] as const;
@@ -15,6 +16,14 @@ const lessonSchema = z.object({
   title: z.string().trim().min(2, "nameShort").max(120, "nameShort"),
   durationMin: z.number("numberInvalid").int("numberInvalid").min(1, "numberInvalid").max(600, "numberInvalid"),
   kind: z.enum(LESSON_KINDS, "invalid"),
+  /** Optional YouTube link or id; stored as the bare id. */
+  video: z
+    .string()
+    .trim()
+    .max(200, "invalid")
+    .optional()
+    .refine((v) => !v || !!parseYouTubeId(v), "invalid")
+    .transform((v) => parseYouTubeId(v)),
 });
 
 const moduleSchema = z.object({

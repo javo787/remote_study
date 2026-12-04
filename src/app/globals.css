@@ -14,7 +14,7 @@
    ========================================================================== */
 
 :root {
-  --font-sans: "Inter Variable", "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, -apple-system,
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --shell-sidebar: 248px;
   --shell-sidebar-collapsed: 84px;
@@ -24,14 +24,6 @@
   --content-max: 1600px;
   --card-radius: 24px;
   --sidebar-bg-angle: 135deg;
-}
-
-[lang="ar"] {
-  --font-sans: "IBM Plex Sans Arabic", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
-}
-
-[dir="rtl"] {
-  --sidebar-bg-angle: 225deg;
 }
 
 /* ---------- Portal · light ------------------------------------------------ */
@@ -412,9 +404,6 @@ html.dark body {
     z-index: 40;
     width: min(86vw, 300px) !important;
     transform: translateX(-102%);
-  }
-  [dir="rtl"] .dashboard-sidebar {
-    transform: translateX(102%);
   }
   .shell-frame[data-mobile-open="true"] .dashboard-sidebar {
     transform: translateX(0);

@@ -1,10 +1,13 @@
 import "server-only";
+import { addDays } from "@/lib/date";
 import { assertPermission, getCurrentUser } from "@/server/auth";
-import { db, newId } from "@/server/db";
+import { cached, invalidate } from "@/server/cache";
+import { getStore, newId, patch } from "@/server/db";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 import { hashPassword, verifyPassword } from "@/server/password";
 import type { Role } from "@/types";
-import { toUserDto, type UserDto } from "./dto";
+import { containsRegex } from "./_util";
+import { USER_FIELDS, toUserDto, type PublicUser, type UserDto } from "./dto";
 
 export interface UserFilters {
   q?: string;
@@ -15,20 +18,32 @@ export interface UserFilters {
   to?: string;
 }
 
+const loadUser = async (id: string) => {
+  const { users } = await getStore();
+  return (await users.findOne({ id }, { fields: USER_FIELDS })) as unknown as PublicUser | null;
+};
+
 /* Public */
 
 export async function listInstructors(opts: { category?: string; limit?: number } = {}) {
-  return db.users
-    .filter((u) => u.role === "teacher" && u.status === "active" && u.id !== "u-admin")
-    .filter((u) => !opts.category || u.categoryId === opts.category)
-    .map((u) => ({
-      ...toUserDto(u),
-      email: "", // never expose contact details on the public site
-      phone: undefined,
-      courses: db.courses.filter((c) => c.instructorId === u.id && c.status === "published").length,
-    }))
-    .sort((a, b) => (b.reviewsCount ?? 0) - (a.reviewsCount ?? 0))
-    .slice(0, opts.limit ?? 100);
+  return cached(`public:instructors:${JSON.stringify(opts)}`, 60, () => loadInstructors(opts));
+}
+
+async function loadInstructors(opts: { category?: string; limit?: number }) {
+  const { users, courses } = await getStore();
+  const teachers = (await users.find(
+    { role: "teacher", status: "active", id: { $ne: "u-admin" }, ...(opts.category ? { categoryId: opts.category } : {}) },
+    { fields: USER_FIELDS, sort: { reviewsCount: -1 }, limit: opts.limit ?? 100 },
+  )) as unknown as PublicUser[];
+  const published = await courses.find({ instructorId: { $in: teachers.map((t) => t.id) }, status: "published" }, { fields: ["instructorId"] });
+  const counts = new Map<string, number>();
+  for (const c of published) counts.set(c.instructorId, (counts.get(c.instructorId) ?? 0) + 1);
+  return teachers.map((u) => ({
+    ...toUserDto(u),
+    email: "", // never expose contact details on the public site
+    phone: undefined,
+    courses: counts.get(u.id) ?? 0,
+  }));
 }
 
 /* Self */
@@ -36,55 +51,66 @@ export async function listInstructors(opts: { category?: string; limit?: number 
 export async function getProfile(): Promise<UserDto> {
   const user = await getCurrentUser();
   if (!user) throw new UnauthorizedError();
-  const rec = db.users.find((u) => u.id === user.id)!;
+  const rec = await loadUser(user.id);
+  if (!rec) throw new UnauthorizedError();
   return toUserDto(rec);
 }
 
 export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string }) {
   const user = await assertPermission("profile:edit-own");
-  const rec = db.users.find((u) => u.id === user.id)!;
+  const { users } = await getStore();
   const email = input.email.toLowerCase();
-  if (db.users.some((u) => u.id !== rec.id && u.email.toLowerCase() === email)) throw new ForbiddenError("email-taken");
-  rec.name = input.name;
-  rec.email = email;
-  rec.phone = input.phone || undefined;
-  rec.country = input.country || undefined;
-  if (rec.role !== "student") {
-    rec.headline = input.headline || undefined;
-    rec.bio = input.bio || undefined;
-  }
+  if (await users.findOne({ email, id: { $ne: user.id } }, { fields: ["id"] })) throw new ForbiddenError("email-taken");
+  await users.update(
+    { id: user.id },
+    patch({
+      name: input.name,
+      email,
+      phone: input.phone || undefined,
+      country: input.country || undefined,
+      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined } : {}),
+    }),
+  );  await invalidate("public:instructors"); // the public instructors page shows name / headline
 }
 
 export async function changePassword(current: string, next: string): Promise<boolean> {
   const user = await assertPermission("profile:edit-own");
-  const rec = db.users.find((u) => u.id === user.id)!;
-  if (!verifyPassword(current, rec.passwordHash)) return false;
-  rec.passwordHash = hashPassword(next);
+  const { users } = await getStore();
+  const rec = await users.findOne({ id: user.id }, { fields: ["id", "passwordHash"] });
+  if (!rec || !verifyPassword(current, rec.passwordHash)) return false;
+  await users.update({ id: user.id }, patch({ passwordHash: hashPassword(next) }));
   return true;
 }
 
 /* Registration & lookup used by auth actions (no session yet) */
 
-export function findUserByEmail(email: string) {
-  const e = email.trim().toLowerCase();
-  const u = db.users.find((x) => x.email.toLowerCase() === e);
+export async function findUserByEmail(email: string) {
+  const { users } = await getStore();
+  const u = await users.findOne({ email: email.trim().toLowerCase() }, { fields: ["id", "role", "status"] });
   return u ? { id: u.id, role: u.role, status: u.status } : null;
 }
 
-export function registerUser(input: { name: string; email: string; password: string; role: "student" | "teacher" }): boolean {
+export async function registerUser(input: { name: string; email: string; password: string; role: "student" | "teacher" }): Promise<boolean> {
+  const { users } = await getStore();
   const email = input.email.trim().toLowerCase();
-  if (db.users.some((u) => u.email.toLowerCase() === email)) return false;
-  db.users.push({
-    id: newId("u"),
-    name: input.name,
-    email,
-    role: input.role,
-    passwordHash: hashPassword(input.password),
-    verified: false,
-    status: "active",
-    joinedAt: new Date().toISOString(),
-    hue: Math.floor(Math.random() * 360),
-  });
+  if (await users.findOne({ email }, { fields: ["id"] })) return false;
+  try {
+    await users.insert({
+      id: newId("u"),
+      name: input.name,
+      email,
+      role: input.role,
+      passwordHash: hashPassword(input.password),
+      verified: false,
+      status: "active",
+      joinedAt: new Date().toISOString(),
+      hue: Math.floor(Math.random() * 360),
+    });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return false; // lost a race against another sign-up
+    throw err;
+  }
+  await invalidate("public:stats");
   return true;
 }
 
@@ -92,53 +118,64 @@ export function registerUser(input: { name: string; email: string; password: str
 
 export async function listUsers(f: UserFilters = {}): Promise<UserDto[]> {
   await assertPermission("user:view");
-  const q = f.q?.trim().toLowerCase();
-  return db.users
-    .filter((u) => !f.role || u.role === f.role)
-    .filter((u) => !f.status || u.status === f.status)
-    .filter((u) => !f.country || u.country === f.country)
-    .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-    .filter((u) => !f.from || u.joinedAt.slice(0, 10) >= f.from)
-    .filter((u) => !f.to || u.joinedAt.slice(0, 10) <= f.to)
-    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
-    .map(toUserDto);
+  const { users } = await getStore();
+  const q = f.q?.trim();
+  const rows = (await users.find(
+    {
+      ...(f.role ? { role: f.role } : {}),
+      ...(f.status ? { status: f.status } : {}),
+      ...(f.country ? { country: f.country } : {}),
+      ...(q ? { $or: [{ name: containsRegex(q) }, { email: containsRegex(q) }] } : {}),
+      ...(f.from || f.to ? { joinedAt: { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lt: addDays(f.to, 1) } : {}) } } : {}),
+    },
+    { fields: USER_FIELDS, sort: { joinedAt: -1 } },
+  )) as unknown as PublicUser[];
+  return rows.map(toUserDto);
 }
 
 export async function listCountries(): Promise<string[]> {
   await assertPermission("user:view");
-  return [...new Set(db.users.map((u) => u.country).filter((c): c is string => !!c))].sort();
+  const { users } = await getStore();
+  return ((await users.distinct("country")) as string[]).filter(Boolean).sort();
 }
 
 export async function getUserDetail(id: string) {
   await assertPermission("user:view");
-  const u = db.users.find((x) => x.id === id);
+  const u = await loadUser(id);
   if (!u) throw new NotFoundError();
-  const enrolled = db.enrollments.filter((e) => e.studentId === id);
+  const { enrollments, courses, certificates, transactions } = await getStore();
+  const enrolled = await enrollments.find({ studentId: id }, { fields: ["courseId", "lessonsDone"] });
+  const [enrolledCourses, teaching, certs, paid] = await Promise.all([
+    courses.find({ id: { $in: enrolled.map((e) => e.courseId) } }, { fields: ["id", "title", "lessonsCount"] }),
+    courses.find({ instructorId: id }, { fields: ["id", "title", "status"] }),
+    certificates.count({ studentId: id }),
+    transactions.find({ studentId: id, status: "paid" }, { fields: ["amount"] }),
+  ]);
+  const byId = new Map(enrolledCourses.map((c) => [c.id, c]));
   return {
     user: toUserDto(u),
-    enrolled: enrolled.map((e) => {
-      const c = db.courses.find((x) => x.id === e.courseId)!;
-      const total = c.modules.reduce((n, m) => n + m.lessons.length, 0);
-      return { id: c.id, title: c.title, progress: total ? Math.round((e.lessonsDone / total) * 100) : 0 };
+    enrolled: enrolled.flatMap((e) => {
+      const c = byId.get(e.courseId);
+      return c ? [{ id: c.id, title: c.title, progress: c.lessonsCount ? Math.round((e.lessonsDone / c.lessonsCount) * 100) : 0 }] : [];
     }),
-    teaching: db.courses.filter((c) => c.instructorId === id).map((c) => ({ id: c.id, title: c.title, status: c.status })),
-    certificates: db.certificates.filter((c) => c.studentId === id).length,
-    spent: db.transactions.filter((t) => t.studentId === id && t.status === "paid").reduce((n, t) => n + t.amount, 0),
+    teaching: teaching.map((c) => ({ id: c.id, title: c.title, status: c.status })),
+    certificates: certs,
+    spent: paid.reduce((n, t) => n + t.amount, 0),
   };
 }
 
 export async function setUserRole(id: string, role: Role) {
   const admin = await assertPermission("user:manage");
   if (admin.id === id) throw new ForbiddenError("self");
-  const u = db.users.find((x) => x.id === id);
-  if (!u) throw new NotFoundError();
-  u.role = role;
+  const { users } = await getStore();
+  if (!(await users.update({ id }, patch({ role })))) throw new NotFoundError();
+  await invalidate("public:");
 }
 
 export async function setUserStatus(id: string, status: "active" | "suspended") {
   const admin = await assertPermission("user:manage");
   if (admin.id === id) throw new ForbiddenError("self");
-  const u = db.users.find((x) => x.id === id);
-  if (!u) throw new NotFoundError();
-  u.status = status;
+  const { users } = await getStore();
+  if (!(await users.update({ id }, patch({ status })))) throw new NotFoundError();
+  await invalidate("public:");
 }

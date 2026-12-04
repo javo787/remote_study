@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { parseYouTubeId } from "@/lib/media";
 import { redirect } from "next/navigation";
 import { fieldErrors, formValues } from "@/lib/form";
 import { withLocale } from "@/lib/i18n";
@@ -78,12 +79,12 @@ function parseDraftModules(curriculum: unknown[]): NewCourseInput["modules"] {
     const lessons = Array.isArray(mod.lessons) ? mod.lessons : [];
     const kept: NewCourseInput["modules"][number]["lessons"] = [];
     for (const l of lessons) {
-      const lesson = l as { title?: unknown; durationMin?: unknown; kind?: unknown };
+      const lesson = l as { title?: unknown; durationMin?: unknown; kind?: unknown; video?: unknown };
       const lt = typeof lesson.title === "string" ? lesson.title.trim() : "";
       const minutes = Number(lesson.durationMin);
       const kind = lesson.kind;
       if (lt && Number.isFinite(minutes) && minutes >= 1 && (kind === "video" || kind === "reading" || kind === "quiz" || kind === "live")) {
-        kept.push({ title: lt.slice(0, 120), durationMin: Math.min(600, Math.round(minutes)), kind });
+        kept.push({ title: lt.slice(0, 120), durationMin: Math.min(600, Math.round(minutes)), kind, video: typeof lesson.video === "string" ? parseYouTubeId(lesson.video) : undefined });
       }
     }
     if (title && kept.length > 0) out.push({ title: title.slice(0, 120), lessons: kept });

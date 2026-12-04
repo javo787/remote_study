@@ -1,8 +1,8 @@
-import type { Role } from "@/types";
+import type { Locale, Role } from "@/types";
 
 /**
- * Domain model. This file is the single place to translate into Prisma / Drizzle /
- * Mongoose later — the DAL (../dal) is the only code that touches these records.
+ * Domain model. `Db` is the shape the demo seed generator produces; `Records` (below) is what is
+ * persisted. The DAL (../dal) is the only code that touches the store.
  */
 
 export type CourseStatus = "draft" | "pending" | "published" | "archived" | "rejected";
@@ -44,6 +44,8 @@ export interface Lesson {
   durationMin: number;
   kind: LessonKind;
   preview?: boolean;
+  /** YouTube (unlisted) video id for `video` lessons. */
+  youtubeId?: string;
 }
 
 export interface Module {
@@ -197,6 +199,60 @@ export interface Db {
   conversations: Conversation[];
   saved: SavedCourse[];
   lessonLog: LessonLogEntry[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Persisted shapes (what actually lives in MongoDB)                           */
+/* -------------------------------------------------------------------------- */
+
+/** Course + counters denormalised at write time so list queries can skip the heavy `modules` array. */
+export type CourseRecord = Course & { lessonsCount: number; minutes: number };
+
+/** Chat messages live in their own collection (an embedded array would grow without bound). */
+export interface MessageRecord extends Message {
+  conversationId: string;
+}
+
+/** Conversation header with denormalised preview fields (no embedded messages). */
+export interface ConversationRecord {
+  id: string;
+  studentId: string;
+  teacherId: string;
+  courseId: string;
+  lastText: string;
+  lastAt: string;
+}
+
+/** `expireAt` feeds a TTL index so the activity log cleans itself up (Atlas M0 has only 512 MB). */
+export type LessonLogRecord = LessonLogEntry & { expireAt: Date };
+
+export interface SettingsRecord {
+  /** Always "platform" — a single-document collection. */
+  id: "platform";
+  name: string;
+  supportEmail: string;
+  commission: number;
+  defaultLocale: Locale;
+}
+
+/** Collection name → record type. The single source of truth for the data store. */
+export interface Records {
+  users: UserRecord;
+  categories: Category;
+  courses: CourseRecord;
+  enrollments: Enrollment;
+  sessions: LiveSession;
+  assignments: Assignment;
+  submissions: Submission;
+  reviews: Review;
+  certificates: CertificateRecord;
+  transactions: Transaction;
+  payouts: Payout;
+  conversations: ConversationRecord;
+  messages: MessageRecord;
+  saved: SavedCourse;
+  lessonLog: LessonLogRecord;
+  settings: SettingsRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>

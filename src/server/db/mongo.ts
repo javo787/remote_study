@@ -1,0 +1,87 @@
+import "server-only";
+import type { Collection, Db, Document } from "mongodb";
+import { getMongoDb } from "./connect";
+import type { Records } from "./schema";
+import type { Change, Col, Filter, FindOptions, Store } from "./types";
+
+const NAMES: ReadonlyArray<keyof Records> = [
+  "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
+  "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
+];
+
+/** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
+const project = (fields?: readonly string[]) => ({ _id: 0, ...Object.fromEntries((fields ?? []).map((f) => [f, 1])) }) as Document;
+
+class MongoCol<T> implements Col<T> {
+  constructor(private readonly c: Collection<Document>) {}
+
+  async find(filter: Filter = {}, o: FindOptions = {}): Promise<T[]> {
+    let cur = this.c.find(filter, { projection: project(o.fields) });
+    if (o.sort) cur = cur.sort(o.sort);
+    if (o.skip) cur = cur.skip(o.skip);
+    if (o.limit) cur = cur.limit(o.limit);
+    return (await cur.toArray()) as unknown as T[];
+  }
+
+  async findOne(filter: Filter, o: Pick<FindOptions, "fields"> = {}): Promise<T | null> {
+    return (await this.c.findOne(filter, { projection: project(o.fields) })) as unknown as T | null;
+  }
+
+  count(filter: Filter = {}) {
+    return this.c.countDocuments(filter);
+  }
+
+  async insert(...docs: T[]) {
+    if (docs.length) await this.c.insertMany(docs.map((d) => ({ ...(d as object) })) as Document[], { ordered: false });
+  }
+
+  async update(filter: Filter, change: Change, o: { many?: boolean } = {}) {
+    if (!change.$set && !change.$unset) return 0;
+    const res = o.many ? await this.c.updateMany(filter, change) : await this.c.updateOne(filter, change);
+    return res.matchedCount;
+  }
+
+  async remove(filter: Filter, o: { many?: boolean } = {}) {
+    const res = o.many ? await this.c.deleteMany(filter) : await this.c.deleteOne(filter);
+    return res.deletedCount;
+  }
+
+  async distinct<K extends keyof T & string>(field: K, filter: Filter = {}) {
+    return (await this.c.distinct(field, filter)) as Array<T[K]>;
+  }
+}
+
+/** Indexes follow the access paths used by the DAL. TTL keeps the activity log inside Atlas M0's 512 MB. */
+export async function ensureIndexes(db: Db) {
+  const idx = (name: keyof Records, spec: Record<string, 1 | -1>, opts: { unique?: boolean; expireAfterSeconds?: number } = {}) =>
+    db.collection(name).createIndex(spec, opts);
+  await Promise.all([
+    ...NAMES.filter((n) => n !== "saved").map((n) => idx(n, { id: 1 }, { unique: true })),
+    idx("users", { email: 1 }, { unique: true }),
+    idx("users", { role: 1, joinedAt: -1 }),
+    idx("courses", { status: 1, categoryId: 1 }),
+    idx("courses", { instructorId: 1, status: 1 }),
+    idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
+    idx("enrollments", { courseId: 1 }),
+    idx("sessions", { courseId: 1, startsAt: 1 }),
+    idx("assignments", { courseId: 1, dueAt: 1 }),
+    idx("submissions", { assignmentId: 1, studentId: 1 }),
+    idx("reviews", { courseId: 1, createdAt: -1 }),
+    idx("certificates", { studentId: 1, issuedAt: -1 }),
+    idx("certificates", { code: 1 }, { unique: true }),
+    idx("transactions", { courseId: 1, status: 1 }),
+    idx("transactions", { createdAt: -1 }),
+    idx("conversations", { studentId: 1 }),
+    idx("conversations", { teacherId: 1 }),
+    idx("messages", { conversationId: 1, sentAt: 1 }),
+    idx("saved", { studentId: 1, courseId: 1 }, { unique: true }),
+    idx("lessonLog", { studentId: 1, at: -1 }),
+    idx("lessonLog", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+  ]);
+}
+
+export async function openMongoStore(uri: string): Promise<Store> {
+  const db = await getMongoDb(uri);
+  await ensureIndexes(db);
+  return Object.fromEntries(NAMES.map((n) => [n, new MongoCol(db.collection(n))])) as unknown as Store;
+}

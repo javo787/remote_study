@@ -16,7 +16,7 @@ export async function loginAction(locale: Locale, next: string | undefined, _pre
   const parsed = loginSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values: { email: values.email ?? "" } };
 
-  const known = findUserByEmail(parsed.data.email);
+  const known = await findUserByEmail(parsed.data.email);
   if (known?.status === "suspended") return { ok: false, error: "suspended", values: { email: parsed.data.email } };
 
   const redirectTo = safeNext(next, locale) ?? withLocale(locale, homeForRole(known?.role ?? "student"));
@@ -36,7 +36,7 @@ export async function registerAction(locale: Locale, _prev: State, formData: For
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values: echo };
 
   const { firstName, lastName, email, password, role } = parsed.data;
-  const created = registerUser({ name: `${firstName} ${lastName}`, email, password, role });
+  const created = await registerUser({ name: `${firstName} ${lastName}`, email, password, role });
   if (!created) return { ok: false, error: "exists", fieldErrors: { email: ["exists"] }, values: echo };
 
   try {
