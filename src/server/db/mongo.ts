@@ -7,6 +7,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
+  "notifications", "pushTokens",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -53,12 +54,14 @@ class MongoCol<T> implements Col<T> {
 
 /** Indexes follow the access paths used by the DAL. TTL keeps the activity log inside Atlas M0's 512 MB. */
 export async function ensureIndexes(db: Db) {
-  const idx = (name: keyof Records, spec: Record<string, 1 | -1>, opts: { unique?: boolean; expireAfterSeconds?: number } = {}) =>
+  const idx = (name: keyof Records, spec: Record<string, 1 | -1>, opts: { unique?: boolean; expireAfterSeconds?: number; partialFilterExpression?: Document } = {}) =>
     db.collection(name).createIndex(spec, opts);
   await Promise.all([
     ...NAMES.filter((n) => n !== "saved").map((n) => idx(n, { id: 1 }, { unique: true })),
     idx("users", { email: 1 }, { unique: true }),
     idx("users", { role: 1, joinedAt: -1 }),
+    // Unique only where set — accounts without Firebase have no uid.
+    idx("users", { firebaseUid: 1 }, { unique: true, partialFilterExpression: { firebaseUid: { $type: "string" } } }),
     idx("courses", { status: 1, categoryId: 1 }),
     idx("courses", { instructorId: 1, status: 1 }),
     idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
@@ -77,6 +80,11 @@ export async function ensureIndexes(db: Db) {
     idx("saved", { studentId: 1, courseId: 1 }, { unique: true }),
     idx("lessonLog", { studentId: 1, at: -1 }),
     idx("lessonLog", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+    idx("notifications", { userId: 1, createdAt: -1 }),
+    idx("notifications", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+    idx("pushTokens", { token: 1 }, { unique: true }),
+    idx("pushTokens", { userId: 1 }),
+    idx("pushTokens", { expireAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

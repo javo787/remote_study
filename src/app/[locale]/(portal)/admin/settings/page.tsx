@@ -4,7 +4,8 @@ import { RimCard } from "@/components/ui/RimCard";
 import { COUNTRIES } from "@/features/users/countries";
 import { PlatformSettingsForm } from "@/features/users/PlatformSettingsForm";
 import { ProfileForm } from "@/features/users/ProfileForm";
-import { SecurityForm } from "@/features/users/SecurityForm";
+import { localAuthEnabled } from "@/server/firebase-config";
+import { SecuritySection } from "@/features/users/SecuritySection";
 import { getDictionary } from "@/lib/i18n";
 import { getPlatformSettings } from "@/server/dal/settings.dal";
 import { getProfile } from "@/server/dal/users.dal";
@@ -27,10 +28,10 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
           <PlatformSettingsForm settings={settings} />
         </RimCard>
         <RimCard pad="lg">
-          <ProfileForm profile={profile} countries={[...COUNTRIES]} showTeacherFields />
+          <ProfileForm emailLocked={!localAuthEnabled()} profile={profile} countries={[...COUNTRIES]} showTeacherFields />
         </RimCard>
         <RimCard pad="lg">
-          <SecurityForm />
+          <SecuritySection />
         </RimCard>
       </div>
     </>

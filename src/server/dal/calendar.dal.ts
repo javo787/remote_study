@@ -3,6 +3,7 @@ import { addDays, dayKey, todayKey } from "@/lib/date";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { notifyUsers } from "@/server/notify";
 
 export interface CalendarEventDto {
   id: string;
@@ -147,6 +148,14 @@ export async function createSession(input: { courseId: string; title: string; st
   if (!ids.has(input.courseId)) throw new ForbiddenError();
   const { sessions } = await getStore();
   await sessions.insert({ id: newId("s"), courseId: input.courseId, title: input.title, startsAt: input.startsAt, durationMin: input.durationMin, room: "In the app", status: "scheduled" });
+  await notifyEnrolled(input.courseId, "session-new", input.title);
+}
+
+/** Lets every enrolled student know about something new in the course. */
+async function notifyEnrolled(courseId: string, kind: "session-new" | "assignment-new", title: string) {
+  const { enrollments } = await getStore();
+  const [rows, titles] = await Promise.all([enrollments.find({ courseId }, { fields: ["studentId"] }), titlesFor([courseId])]);
+  notifyUsers(rows.map((e) => e.studentId), { kind, params: { course: titles.get(courseId) ?? "", title }, url: "/dashboard/calendar" });
 }
 
 export async function cancelSession(id: string) {
@@ -181,6 +190,7 @@ export async function createAssignment(input: { courseId: string; title: string;
   if (!ids.has(input.courseId)) throw new ForbiddenError();
   const { assignments } = await getStore();
   await assignments.insert({ id: newId("a"), courseId: input.courseId, title: input.title, dueAt: input.dueAt, maxScore: input.maxScore, status: "open" });
+  await notifyEnrolled(input.courseId, "assignment-new", input.title);
 }
 
 export async function closeAssignment(id: string) {

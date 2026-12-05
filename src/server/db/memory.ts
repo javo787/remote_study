@@ -6,6 +6,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
+  "notifications", "pushTokens",
 ];
 
 type Row = Record<string, unknown>;
@@ -30,7 +31,8 @@ const pick = (row: Row, fields?: readonly string[]): Row => {
  */
 /** Unique keys, mirroring the unique indexes created in mongo.ts. */
 const UNIQUE: Partial<Record<keyof Records, string[][]>> = {
-  users: [["id"], ["email"]],
+  users: [["id"], ["email"], ["firebaseUid"]],
+  pushTokens: [["id"], ["token"]],
   enrollments: [["id"], ["studentId", "courseId"]],
   certificates: [["id"], ["code"]],
   saved: [["studentId", "courseId"]],

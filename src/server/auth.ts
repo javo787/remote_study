@@ -9,12 +9,20 @@ import { withLocale } from "@/lib/i18n";
 import type { Locale, Role } from "@/types";
 import { getStore } from "@/server/db";
 import type { UserRecord } from "@/server/db/schema";
+import { localAuthEnabled } from "@/server/firebase-config";
+import { resolveFirebaseSignIn } from "@/server/firebase-auth";
 import { verifyPassword } from "@/server/password";
 import { ForbiddenError, UnauthorizedError } from "@/server/errors";
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
+});
+
+const firebaseSchema = z.object({
+  idToken: z.string().min(20).max(8000),
+  role: z.enum(["student", "teacher"]).optional().catch(undefined),
+  name: z.string().max(200).optional().catch(undefined),
 });
 
 const secret =
@@ -28,18 +36,35 @@ export const authConfig: NextAuthConfig = {
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   pages: { signIn: "/auth/login" },
   providers: [
-    Credentials({
-      credentials: { email: {}, password: {} },
-      async authorize(raw) {
-        const parsed = credentialsSchema.safeParse(raw);
-        if (!parsed.success) return null;
-        const { users } = await getStore();
-        const user = await users.findOne({ email: parsed.data.email.toLowerCase() });
-        if (!user || user.status !== "active") return null;
-        if (!verifyPassword(parsed.data.password, user.passwordHash)) return null;
-        return { id: user.id, name: user.name, email: user.email, role: user.role };
-      },
-    }),
+    // Exactly one way in: Firebase when it is configured, the local password store otherwise.
+    ...(localAuthEnabled()
+      ? [
+          Credentials({
+            credentials: { email: {}, password: {} },
+            async authorize(raw) {
+              const parsed = credentialsSchema.safeParse(raw);
+              if (!parsed.success) return null;
+              const { users } = await getStore();
+              const user = await users.findOne({ email: parsed.data.email.toLowerCase() });
+              if (!user || user.status !== "active") return null;
+              if (!verifyPassword(parsed.data.password, user.passwordHash)) return null;
+              return { id: user.id, name: user.name, email: user.email, role: user.role };
+            },
+          }),
+        ]
+      : [
+          Credentials({
+            id: "firebase",
+            name: "Firebase",
+            credentials: { idToken: {}, role: {}, name: {} },
+            async authorize(raw) {
+              const parsed = firebaseSchema.safeParse(raw);
+              if (!parsed.success) return null;
+              const result = await resolveFirebaseSignIn(parsed.data);
+              return result.ok ? result.user : null;
+            },
+          }),
+        ]),
   ],
   callbacks: {
     jwt({ token, user }) {

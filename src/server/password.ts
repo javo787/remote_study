@@ -7,7 +7,9 @@ export function hashPassword(password: string, salt = randomBytes(16).toString("
   return `${salt}:${hash}`;
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+/** False for accounts with no local password (Firebase accounts). */
+export function verifyPassword(password: string, stored: string | undefined): boolean {
+  if (!stored) return false;
   const [salt, hash] = stored.split(":");
   if (!salt || !hash) return false;
   const candidate = scryptSync(password, salt, 32);

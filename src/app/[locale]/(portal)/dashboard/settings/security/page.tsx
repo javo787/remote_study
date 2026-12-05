@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RimCard } from "@/components/ui/RimCard";
-import { SecurityForm } from "@/features/users/SecurityForm";
+import { SecuritySection } from "@/features/users/SecuritySection";
 import { getDictionary } from "@/lib/i18n";
 import { resolveLocale } from "@/server/locale";
 
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default function StudentSecurityPage() {
   return (
     <RimCard pad="lg" className="max-w-3xl">
-      <SecurityForm />
+      <SecuritySection />
     </RimCard>
   );
 }

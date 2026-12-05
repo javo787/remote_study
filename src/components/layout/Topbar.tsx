@@ -1,12 +1,14 @@
 "use client";
 
-import { Bell, Bookmark, LogOut, PanelLeft, Settings, Store } from "lucide-react";
+import { Bookmark, LogOut, PanelLeft, Settings, Store } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Dropdown, DropdownLabel, DropdownSeparator, dropdownItemClass } from "@/components/ui/Dropdown";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { cn } from "@/lib/cn";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
+import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { HOME_BY_ROLE } from "@/lib/rbac";
 import { withLocale } from "@/lib/i18n";
 import type { Role } from "@/types";
@@ -19,16 +21,17 @@ const CIRCLE = "relative inline-flex size-10 items-center justify-center rounded
 export function Topbar({
   user,
   unread,
+  firebase,
   logoutAction,
 }: {
-  user: { name: string; email: string; hue: number; role: Role };
+  user: { id: string; name: string; email: string; hue: number; role: Role };
   unread: number;
+  firebase: FirebaseWebConfig | null;
   logoutAction: () => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const { toggleCollapsed, setMobileOpen } = useShell();
   const home = HOME_BY_ROLE[user.role];
-  const messagesHref = withLocale(locale, user.role === "teacher" ? "/teacher/messages" : "/dashboard/messages");
 
   return (
     <header className="flex h-[var(--shell-header)] shrink-0 items-center gap-2 border-b border-line/70 px-4 sm:gap-3 sm:px-6">
@@ -50,16 +53,7 @@ export function Topbar({
             <Bookmark />
           </Link>
         )}
-        {user.role !== "admin" && (
-          <Link href={messagesHref} className={CIRCLE} aria-label={t.topbar.notifications} title={t.topbar.notifications}>
-            <Bell />
-            {unread > 0 && (
-              <span className="absolute -end-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-4 text-[var(--on-primary)]">
-                {unread}
-              </span>
-            )}
-          </Link>
-        )}
+        {user.role !== "admin" && <NotificationBell userId={user.id} initialUnread={unread} firebase={firebase} className={CIRCLE} />}
 
         <Dropdown
           label={user.name}

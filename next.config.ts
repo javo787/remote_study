@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (ignored on Vercel).
   output: "standalone",
   // Keep native/heavy server libraries out of the bundler.
-  serverExternalPackages: ["pdf-lib", "@pdf-lib/fontkit", "mongodb", "ioredis"],
+  serverExternalPackages: ["pdf-lib", "@pdf-lib/fontkit", "mongodb", "ioredis", "firebase-admin"],
   // The PDF route reads Inter font files from disk at runtime.
   outputFileTracingIncludes: { "/api/certificates/[id]/pdf": ["./node_modules/@fontsource/inter/files/*.woff"] },
   images: {

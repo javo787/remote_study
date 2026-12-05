@@ -3,7 +3,9 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { COUNTRIES } from "@/features/users/countries";
 import { ProfileForm } from "@/features/users/ProfileForm";
-import { SecurityForm } from "@/features/users/SecurityForm";
+import { localAuthEnabled } from "@/server/firebase-config";
+import { PushSection } from "@/features/notifications/PushSection";
+import { SecuritySection } from "@/features/users/SecuritySection";
 import { getDictionary } from "@/lib/i18n";
 import { getProfile } from "@/server/dal/users.dal";
 import { resolveLocale } from "@/server/locale";
@@ -22,11 +24,12 @@ export default async function TeacherSettingsPage({ params }: { params: Promise<
       <PageHeader title={t.teacher.settings.title} subtitle={t.teacher.settings.subtitle} />
       <div className="grid max-w-5xl gap-6">
         <RimCard pad="lg">
-          <ProfileForm profile={profile} countries={[...COUNTRIES]} showTeacherFields />
+          <ProfileForm emailLocked={!localAuthEnabled()} profile={profile} countries={[...COUNTRIES]} showTeacherFields />
         </RimCard>
         <RimCard pad="lg">
-          <SecurityForm />
+          <SecuritySection />
         </RimCard>
+        <PushSection />
       </div>
     </>
   );

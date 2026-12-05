@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthSplitCard } from "@/features/auth/AuthSplitCard";
 import { LoginForm } from "@/features/auth/LoginForm";
+import { FirebaseLoginForm } from "@/features/auth/firebase/FirebaseLoginForm";
 import { getDictionary, withLocale } from "@/lib/i18n";
 import { homeForRole } from "@/lib/rbac";
 import { DEMO_PASSWORD } from "@/server/db/seed";
 import { getCurrentUser } from "@/server/auth";
+import { getFirebaseWebConfig } from "@/server/firebase-config";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -19,6 +21,7 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   const user = await getCurrentUser();
   if (user) redirect(withLocale(locale, homeForRole(user.role)));
   const t = getDictionary(locale);
+  const firebase = await getFirebaseWebConfig();
 
   // Demo accounts are a development convenience; disabled when DEMO_ACCOUNTS=off.
   const demo =
@@ -35,7 +38,7 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
 
   return (
     <AuthSplitCard logoHref={withLocale(locale, "/")} sideTitle={t.auth.sideTitle} sideBody={t.auth.sideBody}>
-      <LoginForm next={next} demo={demo} />
+      {firebase ? <FirebaseLoginForm config={firebase} next={next} /> : <LoginForm next={next} demo={demo} />}
     </AuthSplitCard>
   );
 }

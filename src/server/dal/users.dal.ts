@@ -4,6 +4,7 @@ import { assertPermission, getCurrentUser } from "@/server/auth";
 import { cached, invalidate } from "@/server/cache";
 import { getStore, newId, patch } from "@/server/db";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
+import { localAuthEnabled } from "@/server/firebase-config";
 import { hashPassword, verifyPassword } from "@/server/password";
 import type { Role } from "@/types";
 import { containsRegex } from "./_util";
@@ -59,13 +60,14 @@ export async function getProfile(): Promise<UserDto> {
 export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string }) {
   const user = await assertPermission("profile:edit-own");
   const { users } = await getStore();
-  const email = input.email.toLowerCase();
-  if (await users.findOne({ email, id: { $ne: user.id } }, { fields: ["id"] })) throw new ForbiddenError("email-taken");
+  // With Firebase the email is the account's identity there, so it cannot be edited here.
+  const email = localAuthEnabled() ? input.email.toLowerCase() : undefined;
+  if (email && (await users.findOne({ email, id: { $ne: user.id } }, { fields: ["id"] }))) throw new ForbiddenError("email-taken");
   await users.update(
     { id: user.id },
     patch({
       name: input.name,
-      email,
+      ...(email ? { email } : {}),
       phone: input.phone || undefined,
       country: input.country || undefined,
       ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined } : {}),

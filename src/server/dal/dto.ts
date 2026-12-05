@@ -4,7 +4,7 @@ import { getStore } from "@/server/db";
 import type { Category, Course, CourseRecord, UserRecord } from "@/server/db/schema";
 
 /** A user as the DAL may expose it: never carries the password hash. */
-export type PublicUser = Omit<UserRecord, "passwordHash">;
+export type PublicUser = Omit<UserRecord, "passwordHash" | "firebaseUid">;
 /** A course without its heavy `modules` array — counters are denormalised on the document. */
 export type CourseCard = Omit<CourseRecord, "modules">;
 

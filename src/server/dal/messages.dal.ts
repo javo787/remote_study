@@ -2,6 +2,7 @@ import "server-only";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { notifyUsers } from "@/server/notify";
 import { loadUsers, toPerson, type PersonDto } from "./dto";
 
 export interface ConversationDto {
@@ -69,6 +70,13 @@ export async function sendMessage(conversationId: string, text: string) {
   const sentAt = new Date().toISOString();
   await messages.insert({ id: newId("m"), conversationId, fromId: user.id, text, sentAt, read: false });
   await conversations.update({ id: conversationId }, { $set: { lastText: text, lastAt: sentAt } });
+
+  const toTeacher = conv.studentId === user.id;
+  notifyUsers([toTeacher ? conv.teacherId : conv.studentId], {
+    kind: "message",
+    params: { name: user.name, text: text.length > 90 ? `${text.slice(0, 89)}…` : text },
+    url: `${toTeacher ? "/teacher" : "/dashboard"}/messages?c=${conversationId}`,
+  });
 }
 
 export async function markConversationRead(conversationId: string) {

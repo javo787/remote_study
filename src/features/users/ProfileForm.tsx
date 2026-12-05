@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/ui/SubmitButton";
 import type { UserDto } from "@/server/dal/dto";
 import { updateProfileAction } from "./actions";
 
-export function ProfileForm({ profile, countries, showTeacherFields }: { profile: UserDto; countries: string[]; showTeacherFields: boolean }) {
+export function ProfileForm({ profile, countries, showTeacherFields, emailLocked = false }: { profile: UserDto; countries: string[]; showTeacherFields: boolean; emailLocked?: boolean }) {
   const { t } = useI18n();
   const p = t.settings.profile;
   const [state, action] = useActionState(updateProfileAction, null);
@@ -47,7 +47,7 @@ export function ProfileForm({ profile, countries, showTeacherFields }: { profile
           <Input id="lastName" name="lastName" icon={<User />} autoComplete="family-name" placeholder={p.lastNamePlaceholder} defaultValue={v?.lastName ?? last} invalid={!!fe("lastName")} />
         </Field>
         <Field label={p.email} htmlFor="email" error={fe("email")} required>
-          <Input id="email" name="email" type="email" icon={<Mail />} autoComplete="email" placeholder={p.emailPlaceholder} defaultValue={v?.email ?? profile.email} invalid={!!fe("email")} />
+          <Input id="email" name="email" type="email" icon={<Mail />} autoComplete="email" placeholder={p.emailPlaceholder} defaultValue={v?.email ?? profile.email} invalid={!!fe("email")} readOnly={emailLocked} className={emailLocked ? "cursor-not-allowed opacity-70" : undefined} />
         </Field>
         <Field label={p.phone} htmlFor="phone" error={fe("phone")}>
           <Input id="phone" name="phone" type="tel" icon={<Phone />} autoComplete="tel" placeholder={p.phonePlaceholder} defaultValue={v?.phone ?? profile.phone ?? ""} invalid={!!fe("phone")} />

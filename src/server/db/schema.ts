@@ -22,7 +22,10 @@ export interface UserRecord {
   name: string;
   email: string;
   role: Role;
-  passwordHash: string;
+  /** Local scrypt hash. Absent for accounts that sign in through Firebase. */
+  passwordHash?: string;
+  /** Firebase Auth uid — set the first time the account signs in through Firebase. */
+  firebaseUid?: string;
   phone?: string;
   country?: string;
   verified: boolean;
@@ -235,6 +238,34 @@ export interface SettingsRecord {
   defaultLocale: Locale;
 }
 
+export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new";
+
+/**
+ * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
+ * and `url` is a locale-less path ("/dashboard/messages"). `expireAt` feeds a TTL index.
+ */
+export interface NotificationRecord {
+  id: string;
+  userId: string;
+  kind: NotificationKind;
+  params: Record<string, string>;
+  url: string;
+  createdAt: string;
+  read: boolean;
+  expireAt: Date;
+}
+
+/** One FCM registration token per browser. `locale` lets the server word pushes in the user's language. */
+export interface PushTokenRecord {
+  id: string;
+  userId: string;
+  token: string;
+  locale: Locale;
+  createdAt: string;
+  /** Refreshed on every registration; TTL removes tokens of browsers that never come back. */
+  expireAt: Date;
+}
+
 /** Collection name → record type. The single source of truth for the data store. */
 export interface Records {
   users: UserRecord;
@@ -253,6 +284,8 @@ export interface Records {
   saved: SavedCourse;
   lessonLog: LessonLogRecord;
   settings: SettingsRecord;
+  notifications: NotificationRecord;
+  pushTokens: PushTokenRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>

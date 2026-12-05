@@ -4,6 +4,7 @@ import { cached, invalidate } from "@/server/cache";
 import { getStore, newId, patch } from "@/server/db";
 import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, LessonKind, Module } from "@/server/db/schema";
 import { courseMinutes, lessonCount } from "@/server/db/schema";
+import { notifyUsers } from "@/server/notify";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
@@ -459,7 +460,7 @@ export async function listApprovalQueue() {
 export async function decideCourse(courseId: string, decision: "approve" | "reject", reason?: string) {
   await assertPermission("course:approve");
   const { courses } = await getStore();
-  const c = await courses.findOne({ id: courseId }, { fields: ["id", "badge"] });
+  const c = await courses.findOne({ id: courseId }, { fields: ["id", "badge", "title", "instructorId"] });
   if (!c) throw new NotFoundError();
   await courses.update(
     { id: courseId },
@@ -468,6 +469,7 @@ export async function decideCourse(courseId: string, decision: "approve" | "reje
       : patch({ status: "rejected", rejectionReason: reason?.trim() || undefined }),
   );
   await invalidate("public:");
+  notifyUsers([c.instructorId], { kind: decision === "approve" ? "course-approved" : "course-rejected", params: { course: c.title }, url: "/teacher/courses" });
 }
 
 export async function listInstructorCourses(instructorId: string) {
