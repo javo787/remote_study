@@ -10,11 +10,13 @@ import { formatCurrency, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { getUserDetail } from "@/server/dal/users.dal";
 import type { Locale } from "@/types";
+import { UserUsageCard } from "@/features/usage/UserUsageCard";
+import type { UserUsage } from "@/server/dal/usage.dal";
 import { UserAccountControls } from "./UserRowActions";
 
 type Detail = Awaited<ReturnType<typeof getUserDetail>>;
 
-export function UserDetailView({ detail, locale, isSelf }: { detail: Detail; locale: Locale; isSelf: boolean }) {
+export function UserDetailView({ detail, usage, locale, isSelf }: { detail: Detail; usage: UserUsage; locale: Locale; isSelf: boolean }) {
   const t = getDictionary(locale);
   const d = t.admin.userDetail;
   const { user } = detail;
@@ -75,6 +77,8 @@ export function UserDetailView({ detail, locale, isSelf }: { detail: Detail; loc
             <KpiStatCard label={d.certificates} value={detail.certificates} icon={<Award />} />
             <KpiStatCard label={d.spent} value={formatCurrency(detail.spent, locale)} icon={<DollarSign />} />
           </div>
+
+          <UserUsageCard usage={usage} locale={locale} />
 
           <RimCard>
             <SectionTitle title={d.enrolled} />

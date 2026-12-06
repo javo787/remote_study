@@ -48,7 +48,7 @@ export function ActivityChart({
     setActive(Math.round(ratio * (n - 1)));
   }
 
-  const labelEvery = n > 10 ? 2 : 1;
+  const labelEvery = Math.max(1, Math.ceil(n / 8)); // at most ~8 labels so a 30- or 90-day axis stays readable
   const fmt = (v: number) => `${prefix}${Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(1)}${suffix}`;
 
   return (

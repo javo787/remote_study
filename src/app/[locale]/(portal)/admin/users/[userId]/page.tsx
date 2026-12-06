@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { UserDetailView } from "@/features/users/UserDetailView";
 import { getDictionary } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
+import { getUserUsage } from "@/server/dal/usage.dal";
 import { getUserDetail } from "@/server/dal/users.dal";
 import { NotFoundError } from "@/server/errors";
 import { resolveLocale } from "@/server/locale";
@@ -27,5 +28,6 @@ export default async function AdminUserPage({ params }: { params: Promise<{ loca
   const { userId } = await params;
   const locale = await resolveLocale(params);
   const [me, detail] = await Promise.all([verifySession(locale), load(userId)]);
-  return <UserDetailView detail={detail} locale={locale} isSelf={me.id === userId} />;
+  const usage = await getUserUsage(userId, 30);
+  return <UserDetailView detail={detail} usage={usage} locale={locale} isSelf={me.id === userId} />;
 }

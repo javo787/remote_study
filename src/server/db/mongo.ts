@@ -7,7 +7,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens",
+  "notifications", "pushTokens", "activity",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -85,6 +85,9 @@ export async function ensureIndexes(db: Db) {
     idx("pushTokens", { token: 1 }, { unique: true }),
     idx("pushTokens", { userId: 1 }),
     idx("pushTokens", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+    idx("activity", { day: 1, userId: 1 }),
+    idx("activity", { userId: 1, startedAt: -1 }),
+    idx("activity", { expireAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

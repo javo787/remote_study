@@ -106,7 +106,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     {
       id: "main",
       label: "main",
-      items: [{ id: "overview", label: "overview", href: "/admin", icon: "overview", exact: true }],
+      items: [
+        { id: "overview", label: "overview", href: "/admin", icon: "overview", exact: true },
+        { id: "analytics", label: "analytics", href: "/admin/analytics", icon: "analytics" },
+      ],
     },
     {
       id: "people",

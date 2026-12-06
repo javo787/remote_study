@@ -1,5 +1,6 @@
 import "server-only";
 import { courseMinutes, lessonCount, type Db, type MessageRecord } from "./schema";
+import { demoActivity } from "./seed-activity";
 import type { Col, Store } from "./types";
 
 const isDuplicate = (err: unknown) => (err as { code?: number; writeErrors?: Array<{ code?: number }> })?.code === 11000
@@ -28,6 +29,7 @@ function toRecords(seed: Db) {
     conversations,
     messages,
     lessonLog: seed.lessonLog.map((l) => ({ ...l, expireAt: new Date(new Date(l.at).getTime() + retentionMs) })),
+    activity: demoActivity(seed),
     settings: [{ id: "platform" as const, name: "Learnio", supportEmail: "support@learnio.dev", commission: 30, defaultLocale: "en" as const }],
   };
 }
@@ -51,6 +53,7 @@ export async function seedIfEmpty(store: Store) {
   await put(store.messages, r.messages);
   await put(store.saved, r.saved);
   await put(store.lessonLog, r.lessonLog);
+  await put(store.activity, r.activity);
   await put(store.settings, r.settings);
   await put(store.users, r.users);
 }

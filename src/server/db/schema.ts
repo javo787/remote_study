@@ -238,6 +238,26 @@ export interface SettingsRecord {
   defaultLocale: Locale;
 }
 
+/**
+ * One row per browser tab per day: how long a person was actively using the portal, and where.
+ * Written by the heartbeat route; seconds are measured by the server, never reported by the client.
+ * `areas` / `courses` map a section ("dashboard/courses") or a course id to seconds. `expireAt` feeds a TTL index.
+ */
+export interface ActivityRecord {
+  id: string;
+  userId: string;
+  role: Role;
+  day: string;
+  startedAt: string;
+  lastSeenAt: string;
+  seconds: number;
+  areas: Record<string, number>;
+  courses: Record<string, number>;
+  device: "mobile" | "desktop";
+  locale: Locale;
+  expireAt: Date;
+}
+
 export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new";
 
 /**
@@ -286,6 +306,7 @@ export interface Records {
   settings: SettingsRecord;
   notifications: NotificationRecord;
   pushTokens: PushTokenRecord;
+  activity: ActivityRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>
