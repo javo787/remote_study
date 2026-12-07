@@ -2,52 +2,96 @@ import "server-only";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
+import { PDFDocument, rgb, type Color, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatDate } from "@/lib/date";
 import { fmt, getDictionary } from "@/lib/i18n";
 import type { CertificateDto } from "@/server/dal/certificates.dal";
 import type { Locale } from "@/types";
 
-/** Inter ships as one file per script; a string is drawn with the first file that covers all of it. */
+/**
+ * Inter ships as one file per script (latin, latin-ext, cyrillic, cyrillic-ext). Tajik mixes three of them in a
+ * single sentence (Cyrillic letters, ҳ/қ/ӣ from cyrillic-ext, digits from latin), so every character is drawn
+ * with the first file that has it and a string becomes a few consecutive runs.
+ */
 const SUBSETS = ["latin", "latin-ext", "cyrillic", "cyrillic-ext"] as const;
+type Subset = (typeof SUBSETS)[number];
 type Weight = 400 | 600 | 700;
 
 const fontDir = path.join(process.cwd(), "node_modules", "@fontsource", "inter", "files");
 const fileBytes = new Map<string, Promise<Buffer>>();
-const load = (subset: string, weight: Weight) => {
+const load = (subset: Subset, weight: Weight) => {
   const name = `inter-${subset}-${weight}-normal.woff`;
   let p = fileBytes.get(name);
   if (!p) fileBytes.set(name, (p = readFile(path.join(fontDir, name))));
   return p;
 };
 
+/** Code points each file really contains (parsed once per process, not per document). */
+const charsets = new Map<string, Promise<Set<number>>>();
+const charset = (subset: Subset, weight: Weight) => {
+  const key = `${subset}-${weight}`;
+  let p = charsets.get(key);
+  if (!p) charsets.set(key, (p = load(subset, weight).then((bytes) => new Set<number>(fontkit.create(bytes).characterSet))));
+  return p;
+};
+
+interface Face {
+  width(text: string, size: number): number;
+  draw(page: PDFPage, text: string, x: number, y: number, size: number, color: Color): void;
+}
+
 class Fonts {
-  private cache = new Map<string, PDFFont>();
+  private embedded = new Map<string, Promise<PDFFont>>();
   constructor(private doc: PDFDocument) {}
 
-  private async get(subset: (typeof SUBSETS)[number], weight: Weight) {
+  private embed(subset: Subset, weight: Weight) {
     const key = `${subset}-${weight}`;
-    let f = this.cache.get(key);
-    if (!f) {
-      f = await this.doc.embedFont(await load(subset, weight), { subset: true });
-      this.cache.set(key, f);
-    }
+    let f = this.embedded.get(key);
+    if (!f) this.embedded.set(key, (f = load(subset, weight).then((bytes) => this.doc.embedFont(bytes, { subset: true }))));
     return f;
   }
 
-  /** Font that covers `text`; characters no subset has are replaced with "?" rather than crashing. */
-  async pick(text: string, weight: Weight): Promise<{ font: PDFFont; text: string }> {
-    const wanted = [...text].filter((c) => c.trim());
-    let best: { font: PDFFont; missing: number } | null = null;
-    for (const subset of SUBSETS) {
-      const font = await this.get(subset, weight);
-      const have = new Set(font.getCharacterSet());
-      const missing = wanted.filter((c) => !have.has(c.codePointAt(0)!)).length;
-      if (missing === 0) return { font, text };
-      if (!best || missing < best.missing) best = { font, missing };
-    }
-    const have = new Set(best!.font.getCharacterSet());
-    return { font: best!.font, text: [...text].map((c) => (!c.trim() || have.has(c.codePointAt(0)!) ? c : "?")).join("") };
+  /**
+   * A face for `text` at one weight. Only the files its characters need are embedded; the returned helpers
+   * work on any substring of `text` (the caller wraps lines), and characters no file has are drawn as "?".
+   */
+  async forText(text: string, weight: Weight): Promise<Face> {
+    const sets = await Promise.all(SUBSETS.map(async (subset) => ({ subset, have: await charset(subset, weight) })));
+    const has = (subset: Subset, cp: number) => sets.find((x) => x.subset === subset)!.have.has(cp);
+    const home = (cp: number) => sets.find((x) => x.have.has(cp))?.subset;
+
+    const needed = new Set<Subset>();
+    for (const ch of text) needed.add(home(ch.codePointAt(0)!) ?? "latin");
+    const fonts = new Map<Subset, PDFFont>();
+    for (const subset of needed) fonts.set(subset, await this.embed(subset, weight));
+
+    // Stay in the current file while it covers the next character, so spaces don't split every word into its own run.
+    const runs = (str: string) => {
+      const out: Array<{ subset: Subset; text: string }> = [];
+      let cur: Subset | null = null;
+      for (const ch of str) {
+        const cp = ch.codePointAt(0)!;
+        let subset: Subset | undefined = cur && has(cur, cp) ? cur : home(cp);
+        let c = ch;
+        if (!subset) [subset, c] = ["latin", "?"];
+        const last = out[out.length - 1];
+        if (last && last.subset === subset) last.text += c;
+        else out.push({ subset, text: c });
+        cur = subset;
+      }
+      return out.map((r) => ({ font: fonts.get(r.subset)!, text: r.text }));
+    };
+
+    return {
+      width: (str, size) => runs(str).reduce((n, r) => n + r.font.widthOfTextAtSize(r.text, size), 0),
+      draw(page, str, x, y, size, color) {
+        let cx = x;
+        for (const r of runs(str)) {
+          page.drawText(r.text, { x: cx, y, size, font: r.font, color });
+          cx += r.font.widthOfTextAtSize(r.text, size);
+        }
+      },
+    };
   }
 }
 
@@ -74,17 +118,17 @@ export async function buildCertificatePdf(cert: CertificateDto, locale: Locale):
   page.drawRectangle({ x: 30, y: 30, width: W - 60, height: H - 60, borderColor: rgb(1, 0.78, 0.66), borderWidth: 0.8 });
 
   const text = async (raw: string, opts: { y: number; size: number; weight?: Weight; color?: ReturnType<typeof rgb>; maxWidth?: number; x?: number; align?: "center" | "left"; lineGap?: number }) => {
-    const { font, text: safe } = await fonts.pick(raw, opts.weight ?? 400);
+    const face = await fonts.forText(raw, opts.weight ?? 400);
     let size = opts.size;
     const max = opts.maxWidth ?? W - 160;
     // Shrink long single lines (names) before resorting to wrapping.
-    while (size > 14 && font.widthOfTextAtSize(safe, size) > max && opts.align !== "left") size -= 1;
-    const words = safe.split(/\s+/);
+    while (size > 14 && face.width(raw, size) > max && opts.align !== "left") size -= 1;
+    const words = raw.split(/\s+/);
     const lines: string[] = [];
     let line = "";
     for (const w of words) {
       const next = line ? `${line} ${w}` : w;
-      if (font.widthOfTextAtSize(next, size) > max && line) {
+      if (face.width(next, size) > max && line) {
         lines.push(line);
         line = w;
       } else line = next;
@@ -92,8 +136,8 @@ export async function buildCertificatePdf(cert: CertificateDto, locale: Locale):
     if (line) lines.push(line);
     const gap = opts.lineGap ?? size * 1.25;
     lines.forEach((l, i) => {
-      const width = font.widthOfTextAtSize(l, size);
-      page.drawText(l, { x: opts.align === "left" ? (opts.x ?? 0) : (W - width) / 2, y: opts.y - i * gap, size, font, color: opts.color ?? INK });
+      const width = face.width(l, size);
+      face.draw(page, l, opts.align === "left" ? (opts.x ?? 0) : (W - width) / 2, opts.y - i * gap, size, opts.color ?? INK);
     });
     return opts.y - (lines.length - 1) * gap;
   };

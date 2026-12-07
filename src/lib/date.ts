@@ -137,6 +137,7 @@ export function formatCurrency(n: number, locale: Locale, currency = "USD"): str
   return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency,
+    currencyDisplay: "narrowSymbol", // "$", not "US$" (uz)
     maximumFractionDigits: n % 1 === 0 ? 0 : 2,
   }).format(n);
 }

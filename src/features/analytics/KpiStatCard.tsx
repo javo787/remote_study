@@ -29,7 +29,7 @@ export function KpiStatCard({
     <RimCard className={cn("flex items-start justify-between gap-3", className)}>
       <div className="min-w-0">
         <p className="text-[13px] font-medium text-muted">{label}</p>
-        <p className="mt-2 truncate text-[28px] font-bold leading-none tracking-tight text-ink tabular-nums">{value}</p>
+        <p className="mt-2 line-clamp-2 text-[28px] font-bold leading-[1.1] tracking-tight text-ink tabular-nums">{value}</p>
         {deltaPct != null ? (
           <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
             <span
