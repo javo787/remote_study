@@ -30,9 +30,9 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
       : {
           password: DEMO_PASSWORD,
           accounts: [
-            { role: "student" as const, email: "student@learnio.dev" },
-            { role: "teacher" as const, email: "teacher@learnio.dev" },
-            { role: "admin" as const, email: "admin@learnio.dev" },
+            { role: "student" as const, email: "student@anvil.test" },
+            { role: "teacher" as const, email: "teacher@anvil.test" },
+            { role: "admin" as const, email: "admin@anvil.test" },
           ],
         };
 

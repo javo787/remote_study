@@ -30,7 +30,7 @@ function toRecords(seed: Db) {
     messages,
     lessonLog: seed.lessonLog.map((l) => ({ ...l, expireAt: new Date(new Date(l.at).getTime() + retentionMs) })),
     activity: demoActivity(seed),
-    settings: [{ id: "platform" as const, name: "Learnio", supportEmail: "support@learnio.dev", commission: 30, defaultLocale: "en" as const }],
+    settings: [{ id: "platform" as const, name: "Anvil Academy", supportEmail: "support@anvil.test", commission: 30, defaultLocale: "en" as const }],
   };
 }
 

@@ -117,7 +117,7 @@ function addUser(u: Partial<UserRecord> & Pick<UserRecord, "id" | "name" | "emai
 addUser({
   id: "u-student",
   name: "Demo Student",
-  email: "student@learnio.dev",
+  email: "student@anvil.test",
   role: "student",
   phone: "+992 900 00 00 01",
   country: "Tajikistan",
@@ -126,7 +126,7 @@ addUser({
 addUser({
   id: "u-admin",
   name: "Aziza Rahimova",
-  email: "admin@learnio.dev",
+  email: "admin@anvil.test",
   role: "admin",
   phone: "+992 900 00 00 03",
   country: "Tajikistan",
@@ -135,15 +135,15 @@ addUser({
 
 // --- Instructors ---
 const instructors: Array<Partial<UserRecord> & Pick<UserRecord, "id" | "name" | "email">> = [
-  { id: "u-theresa", name: "Theresa Webb", email: "theresa.webb@learnio.dev", headline: "Senior UX Designer", categoryId: "ux-ui-design", rating: 4.1, reviewsCount: 35, bio: "Ten years shaping research-led digital products for banks, marketplaces and early-stage startups. She teaches the process she actually uses on Monday morning." },
-  { id: "u-john", name: "John Smith", email: "john.smith@learnio.dev", headline: "Agile Coach & Scrum Master", categoryId: "project-management", rating: 3.6, reviewsCount: 53, bio: "Has coached more than a hundred delivery teams out of status-meeting culture and into steady shipping. Pragmatic, a little blunt, never dogmatic." },
-  { id: "u-teacher", name: "Emily Davis", email: "teacher@learnio.dev", headline: "Product Designer", categoryId: "ux-ui-design", rating: 3.5, reviewsCount: 160, country: "United States", phone: "+1 415 555 0134", bio: "Designs mobile and web products and runs her classes like a studio: short theory, long critique. Known for design-system courses that people finish." },
-  { id: "u-alex", name: "Alex Brown", email: "alex.brown@learnio.dev", headline: "Data Scientist", categoryId: "data-science", rating: 3.5, reviewsCount: 40, bio: "Applied machine learning for logistics and healthcare. Explains models with small datasets you can hold in your head." },
-  { id: "u-sarah", name: "Sarah Johnson", email: "sarah.johnson@learnio.dev", headline: "Senior Project Manager", categoryId: "project-management", rating: 4.7, reviewsCount: 112, bio: "Runs multi-country programmes and teaches the unglamorous parts: scope, risk and honest status reports." },
-  { id: "u-patricia", name: "Patricia Moore", email: "patricia.moore@learnio.dev", headline: "Data Analyst", categoryId: "data-analysis", rating: 4.7, reviewsCount: 87, bio: "Turns spreadsheets and SQL tables into decisions. Her students leave with a portfolio dashboard, not a certificate alone." },
-  { id: "u-david", name: "David Wilson", email: "david.wilson@learnio.dev", headline: "DevOps Engineer", categoryId: "devops-cloud", rating: 4.4, reviewsCount: 64, bio: "Platform engineer who has been paged at 3 a.m. often enough to teach incident response properly." },
-  { id: "u-michael", name: "Michael Chen", email: "michael.chen@learnio.dev", headline: "Front-End Engineer", categoryId: "front-end", rating: 4.6, reviewsCount: 142, bio: "Builds design systems and fast interfaces. Teaches layout and component thinking from first principles." },
-  { id: "u-nodira", name: "Nodira Ismoilova", email: "nodira.ismoilova@learnio.dev", headline: "Digital Marketing Lead", categoryId: "digital-marketing", rating: 4.5, reviewsCount: 58, country: "Uzbekistan", bio: "Grows B2C products across Central Asia and the CIS. Her courses are built on real campaign post-mortems." },
+  { id: "u-theresa", name: "Theresa Webb", email: "theresa.webb@anvil.test", headline: "Senior UX Designer", categoryId: "ux-ui-design", rating: 4.1, reviewsCount: 35, bio: "Ten years shaping research-led digital products for banks, marketplaces and early-stage startups. She teaches the process she actually uses on Monday morning." },
+  { id: "u-john", name: "John Smith", email: "john.smith@anvil.test", headline: "Agile Coach & Scrum Master", categoryId: "project-management", rating: 3.6, reviewsCount: 53, bio: "Has coached more than a hundred delivery teams out of status-meeting culture and into steady shipping. Pragmatic, a little blunt, never dogmatic." },
+  { id: "u-teacher", name: "Emily Davis", email: "teacher@anvil.test", headline: "Product Designer", categoryId: "ux-ui-design", rating: 3.5, reviewsCount: 160, country: "United States", phone: "+1 415 555 0134", bio: "Designs mobile and web products and runs her classes like a studio: short theory, long critique. Known for design-system courses that people finish." },
+  { id: "u-alex", name: "Alex Brown", email: "alex.brown@anvil.test", headline: "Data Scientist", categoryId: "data-science", rating: 3.5, reviewsCount: 40, bio: "Applied machine learning for logistics and healthcare. Explains models with small datasets you can hold in your head." },
+  { id: "u-sarah", name: "Sarah Johnson", email: "sarah.johnson@anvil.test", headline: "Senior Project Manager", categoryId: "project-management", rating: 4.7, reviewsCount: 112, bio: "Runs multi-country programmes and teaches the unglamorous parts: scope, risk and honest status reports." },
+  { id: "u-patricia", name: "Patricia Moore", email: "patricia.moore@anvil.test", headline: "Data Analyst", categoryId: "data-analysis", rating: 4.7, reviewsCount: 87, bio: "Turns spreadsheets and SQL tables into decisions. Her students leave with a portfolio dashboard, not a certificate alone." },
+  { id: "u-david", name: "David Wilson", email: "david.wilson@anvil.test", headline: "DevOps Engineer", categoryId: "devops-cloud", rating: 4.4, reviewsCount: 64, bio: "Platform engineer who has been paged at 3 a.m. often enough to teach incident response properly." },
+  { id: "u-michael", name: "Michael Chen", email: "michael.chen@anvil.test", headline: "Front-End Engineer", categoryId: "front-end", rating: 4.6, reviewsCount: 142, bio: "Builds design systems and fast interfaces. Teaches layout and component thinking from first principles." },
+  { id: "u-nodira", name: "Nodira Ismoilova", email: "nodira.ismoilova@anvil.test", headline: "Digital Marketing Lead", categoryId: "digital-marketing", rating: 4.5, reviewsCount: 58, country: "Uzbekistan", bio: "Grows B2C products across Central Asia and the CIS. Her courses are built on real campaign post-mortems." },
 ];
 for (const i of instructors) addUser({ ...i, role: "teacher", country: i.country ?? "United States" });
 

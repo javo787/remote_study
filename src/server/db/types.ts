@@ -14,6 +14,8 @@ export interface FindOptions {
 export interface Change {
   $set?: Record<string, unknown>;
   $unset?: Record<string, true>;
+  /** Appends one value to an array field. */
+  $push?: Record<string, unknown>;
 }
 
 /** The small collection surface the DAL needs. Implemented by MongoDB and by an in-memory twin. */

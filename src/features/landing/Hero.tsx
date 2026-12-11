@@ -20,10 +20,10 @@ export async function Hero({ locale }: { locale: Locale }) {
   return (
     <section className="relative isolate overflow-hidden">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:px-8 lg:pb-28 lg:pt-16">
-        <div>
+        <div className="min-w-0">
           <h1>
-            <span className="block text-[clamp(4.25rem,13vw,8.5rem)] font-extrabold leading-[0.95] tracking-tighter text-ink">
-              Learn<span className="text-gradient-brand">io</span>
+            <span className="block text-[clamp(3.75rem,11vw,7.25rem)] font-extrabold leading-[0.95] tracking-tighter text-ink">
+              Anvil <span className="text-gradient-brand block w-fit pb-1">Academy</span>
             </span>
             <span className="mt-3 block text-xl font-bold text-brand sm:text-2xl">{h.tagline}</span>
           </h1>
@@ -53,13 +53,13 @@ export async function Hero({ locale }: { locale: Locale }) {
 
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {items.map((s) => (
-              <RimCard key={s.label} pad="none" className="flex flex-col items-start gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4">
+              <RimCard key={s.label} pad="none" className="flex min-w-0 flex-col items-center gap-3 px-1 py-3 text-center sm:flex-row sm:p-4 sm:text-start">
                 <IconChip size="md" tone="accent">
                   {s.icon}
                 </IconChip>
                 <div>
                   <dd className="text-xl font-bold leading-none text-ink tabular-nums">{formatNumber(s.value, locale)}</dd>
-                  <dt className="mt-1 text-[13px] text-muted">{s.label}</dt>
+                  <dt className="mt-1 text-[11px] text-muted sm:text-[13px]">{s.label}</dt>
                 </div>
               </RimCard>
             ))}

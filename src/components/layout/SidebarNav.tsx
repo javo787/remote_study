@@ -38,10 +38,10 @@ export function SidebarNav({
   return (
     <aside className="dashboard-sidebar dark flex shrink-0 flex-col text-white" aria-label="Main">
       <div className="flex h-[var(--shell-header)] shrink-0 items-center gap-2.5 px-5 group-data-[collapsed=true]/shell:lg:justify-center group-data-[collapsed=true]/shell:lg:px-0">
-        <Link href={withLocale(locale, "/")} aria-label="Learnio" className="flex items-center gap-2.5">
+        <Link href={withLocale(locale, "/")} aria-label="Anvil Academy" className="flex items-center gap-2.5">
           <LogoMark />
-          <span className={cn("text-xl font-bold tracking-tight", LABEL)}>
-            Learn<span className="text-brand">io</span>
+          <span className={cn("whitespace-nowrap text-lg font-bold tracking-tight", LABEL)}>
+            Anvil <span className="text-brand">Academy</span>
           </span>
         </Link>
       </div>

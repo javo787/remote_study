@@ -1,3 +1,4 @@
+import type { AttemptItem, OpenGrade, TestQuestion } from "@/lib/exam/engine";
 import type { Locale, Role } from "@/types";
 
 /**
@@ -258,7 +259,7 @@ export interface ActivityRecord {
   expireAt: Date;
 }
 
-export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new";
+export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new" | "test-new";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -286,6 +287,69 @@ export interface PushTokenRecord {
   expireAt: Date;
 }
 
+export type TestStatus = "draft" | "published" | "closed";
+/** When a student may see the right answers: never, as soon as they finish, or once the test is closed for everyone. */
+export type AnswerVisibility = "never" | "submit" | "closed";
+
+export interface TestRecord {
+  id: string;
+  courseId: string;
+  title: string;
+  status: TestStatus;
+  timeLimitMin: number;
+  passingPercent?: number;
+  /** Each student gets this many random questions; absent = all of them. */
+  questionsPerAttempt?: number;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  showAnswers: AnswerVisibility;
+  proctored: boolean;
+  maxViolations: number;
+  /** What the teacher typed or uploaded; the editor shows it again. */
+  source: string;
+  /** Parsed from `source`. Holds the right answers: never send it to a student. */
+  questions: TestQuestion[];
+  questionCount: number;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
+/** One per student per test. Results are kept (no TTL): they are the student's progress history. */
+export interface AttemptRecord {
+  id: string;
+  testId: string;
+  courseId: string;
+  studentId: string;
+  status: "in_progress" | "finished";
+  items: AttemptItem[];
+  /** question id → index into the question's options (not the shown position). */
+  answers: Record<string, number>;
+  /** question id → typed answer to an open question. */
+  texts: Record<string, string>;
+  violations: Array<{ reason: string; at: string; key?: string }>;
+  /** The questions are on the student's screen; opening them again counts as leaving the test. */
+  seen: boolean;
+  startedAt: string;
+  deadlineAt: string;
+  finishedAt?: string;
+  /** Stopped because of violations. */
+  flagged: boolean;
+  /** Score fields are filled once the attempt is finished. */
+  scored: boolean;
+  total: number;
+  autoScore: number;
+  score: number;
+  pending: boolean;
+  grades: Record<string, OpenGrade>;
+}
+
+/** The code a student types to join a course. `id` is the code itself. */
+export interface JoinCodeRecord {
+  id: string;
+  courseId: string;
+}
+
 /** Collection name → record type. The single source of truth for the data store. */
 export interface Records {
   users: UserRecord;
@@ -307,6 +371,9 @@ export interface Records {
   notifications: NotificationRecord;
   pushTokens: PushTokenRecord;
   activity: ActivityRecord;
+  tests: TestRecord;
+  attempts: AttemptRecord;
+  joinCodes: JoinCodeRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>
