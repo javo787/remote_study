@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { RoleHint } from "@/components/layout/RoleHint";
 import { logoutAction } from "@/features/auth/actions";
 import { verifySession } from "@/server/auth";
 import { resolveLocale } from "@/server/locale";
@@ -13,6 +14,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
   const user = await verifySession(locale);
   return (
     <div className="lms-portal">
+      <RoleHint role={user.role} />
       <AppShell user={user} locale={locale} logoutAction={logoutAction.bind(null, locale)}>
         {children}
       </AppShell>

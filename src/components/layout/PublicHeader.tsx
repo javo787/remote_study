@@ -1,38 +1,22 @@
-import { ArrowRight } from "lucide-react";
-import { ButtonLink } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { PUBLIC_NAV } from "@/config/navigation";
 import { getDictionary, withLocale } from "@/lib/i18n";
-import { homeForRole } from "@/lib/rbac";
-import { getCurrentUser } from "@/server/auth";
 import type { Locale } from "@/types";
+import { HeaderAuth } from "./HeaderAuth";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Logo } from "./Logo";
 import { MobileNav } from "./MobileNav";
 import { PublicNav } from "./PublicNav";
 
-export async function PublicHeader({ locale }: { locale: Locale }) {
+export function PublicHeader({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
-  const user = await getCurrentUser();
   const items = PUBLIC_NAV.map((i) => ({
     href: withLocale(locale, i.href),
     label: t.public.nav[i.id],
     exact: i.href === "/",
   }));
 
-  const auth = user ? (
-    <ButtonLink href={withLocale(locale, homeForRole(user.role))} size="md">
-      {t.public.footer.dashboard}
-      <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
-    </ButtonLink>
-  ) : (
-    <>
-      <ButtonLink href={withLocale(locale, "/auth/login")} variant="ghost">
-        {t.common.signIn}
-      </ButtonLink>
-      <ButtonLink href={withLocale(locale, "/auth/register")}>{t.common.signUp}</ButtonLink>
-    </>
-  );
+  const auth = <HeaderAuth locale={locale} labels={{ signIn: t.common.signIn, signUp: t.common.signUp, dashboard: t.public.footer.dashboard }} />;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/60 bg-background/85 backdrop-blur-md">

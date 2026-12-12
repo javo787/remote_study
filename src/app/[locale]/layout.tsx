@@ -3,12 +3,8 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "../globals.css";
 import { Providers } from "@/components/layout/Providers";
-import { LOCALES, getDictionary, isLocale } from "@/lib/i18n";
+import { getDictionary, isLocale } from "@/lib/i18n";
 import { resolveLocale } from "@/server/locale";
-
-export function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;

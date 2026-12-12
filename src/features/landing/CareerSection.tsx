@@ -1,22 +1,40 @@
-import { ArrowRight } from "lucide-react";
-import Link from "@/components/ui/Link";
-import { ButtonLink } from "@/components/ui/Button";
-import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { BookOpen } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { cn } from "@/lib/cn";
 import { getDictionary, withLocale } from "@/lib/i18n";
 import { CourseCard } from "@/features/courses/CourseCard";
 import { listCategories, listPublicCourses } from "@/server/dal/courses.dal";
-import { BookOpen } from "lucide-react";
 import type { Locale } from "@/types";
+import { CareerTabs } from "./CareerTabs";
 
-/** "Launch a new career" — category tabs are plain links (?category=…) so the section stays server-rendered. */
-export async function CareerSection({ locale, categoryId }: { locale: Locale; categoryId?: string }) {
+/**
+ * "Launch a new career". The cards of every category are rendered here, on the server, so the landing page
+ * does not depend on the query string and can be cached; `CareerTabs` only switches between them.
+ */
+export async function CareerSection({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
   const categories = await listCategories();
-  const active = categories.find((c) => c.id === categoryId) ?? categories[0];
-  const courses = active ? await listPublicCourses({ category: active.id, limit: 4 }) : [];
   const register = withLocale(locale, "/auth/register");
+  const lists = await Promise.all(categories.map((c) => listPublicCourses({ category: c.id, limit: 4 })));
+
+  const tabs = categories.map((c, i) => ({
+    id: c.id,
+    name: c.name,
+    icon: c.icon,
+    panel:
+      lists[i].length > 0 ? (
+        <ul className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {lists[i].map((course) => (
+            <li key={course.id} className="flex">
+              <CourseCard course={course} locale={locale} href={register} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mt-8 rounded-[28px] bg-surface ring-1 ring-line/60">
+          <EmptyState icon={<BookOpen />} title={t.catalog.courses.empty} />
+        </div>
+      ),
+  }));
 
   return (
     <section id="career" className="scroll-mt-24 bg-[var(--cream-2)] py-20 sm:py-24">
@@ -26,47 +44,7 @@ export async function CareerSection({ locale, categoryId }: { locale: Locale; ca
         </h2>
         <p className="mt-4 text-base text-muted sm:text-lg">{t.public.career.subtitle}</p>
 
-        <nav aria-label={t.catalog.courses.eyebrow} className="no-scrollbar -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
-          {categories.map((c) => {
-            const on = c.id === active?.id;
-            return (
-              <Link
-                key={c.id}
-                href={`${withLocale(locale, "/")}?category=${c.id}#career`}
-                scroll={false}
-                aria-current={on ? "true" : undefined}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition",
-                  on ? "bg-brand text-[var(--on-primary)] shadow-sm" : "bg-surface text-ink-2 ring-1 ring-line/70 hover:text-brand-ink hover:ring-brand/40",
-                )}
-              >
-                <CategoryIcon icon={c.icon} className="size-4" />
-                {c.name}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {courses.length > 0 ? (
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {courses.map((course) => (
-              <li key={course.id} className="flex">
-                <CourseCard course={course} locale={locale} href={register} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="mt-8 rounded-[28px] bg-surface ring-1 ring-line/60">
-            <EmptyState icon={<BookOpen />} title={t.catalog.courses.empty} />
-          </div>
-        )}
-
-        <div className="mt-10 flex justify-center">
-          <ButtonLink href={`${withLocale(locale, "/courses")}${active ? `?category=${active.id}` : ""}`} variant="outline" size="lg">
-            {t.common.viewAll}
-            <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
-          </ButtonLink>
-        </div>
+        <CareerTabs tabs={tabs} label={t.catalog.courses.eyebrow} allHref={withLocale(locale, "/courses")} viewAll={t.common.viewAll} homeHref={withLocale(locale, "/")} />
       </div>
     </section>
   );

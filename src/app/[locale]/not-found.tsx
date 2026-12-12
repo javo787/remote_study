@@ -1,13 +1,18 @@
-import { Compass } from "lucide-react";
-import { cookies } from "next/headers";
-import { Logo } from "@/components/layout/Logo";
-import { ButtonLink } from "@/components/ui/Button";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, getDictionary, isLocale, withLocale } from "@/lib/i18n";
+"use client";
 
-export default async function NotFound() {
-  const stored = (await cookies()).get(LOCALE_COOKIE)?.value;
-  const locale = isLocale(stored) ? stored : DEFAULT_LOCALE;
-  const t = getDictionary(locale);
+import { Compass } from "lucide-react";
+import { Logo } from "@/components/layout/Logo";
+import { useI18n } from "@/components/layout/Providers";
+import { ButtonLink } from "@/components/ui/Button";
+import { withLocale } from "@/lib/i18n";
+
+/**
+ * A client component on purpose: the language comes from the page's own <Providers>, not from the request's cookies.
+ * Reading cookies here would make every page under [locale] depend on the request (Next renders this file as part of
+ * the layout tree), and nothing could then be cached.
+ */
+export default function NotFound() {
+  const { locale, t } = useI18n();
   return (
     <div className="lms-public flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center text-foreground">
       <Logo href={withLocale(locale, "/")} />
