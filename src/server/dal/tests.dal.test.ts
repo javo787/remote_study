@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/types";
 
 // Who is "signed in" for the next call.
@@ -14,8 +14,10 @@ vi.mock("@/server/auth", () => ({
 }));
 vi.mock("@/server/notify", () => ({ notifyUsers: vi.fn() }));
 
-import { getStore } from "@/server/db";
+import { getStore, type Store } from "@/server/db";
+import { getMongoClient } from "@/server/db/connect";
 import { openMemoryStore } from "@/server/db/memory";
+import { openMongoStore } from "@/server/db/mongo";
 import * as dal from "./tests.dal";
 
 const as = (id: string, role: Role) => {
@@ -60,9 +62,32 @@ const position = (opened: Exclude<dal.OpenedAttempt, { finished: true }>, questi
   [opened.questions[question]!.id]: opened.questions[question]!.options.indexOf(option),
 });
 
+// `npm run test:mongo` runs the same rules against a real server, in a throwaway database that is removed afterwards.
+const MONGO = process.env.TEST_MONGODB_URI;
+const SCRATCH = `anvil_test_${Date.now().toString(36)}`;
+let mongo: Store | undefined;
+
+async function emptyStore(): Promise<Store> {
+  if (!MONGO) return openMemoryStore();
+  process.env.MONGODB_DB = SCRATCH;
+  mongo ??= await openMongoStore(MONGO);
+  await Promise.all(Object.values(mongo).map((col) => col.remove({}, { many: true })));
+  return mongo;
+}
+
+afterAll(async () => {
+  if (!MONGO) return;
+  const client = await getMongoClient(MONGO);
+  const db = client.db(SCRATCH);
+  // Dropping a database needs more rights than some Atlas users have; dropping its collections does not.
+  await db.dropDatabase().catch(async () => {
+    for (const c of await db.collections()) await c.drop();
+  });
+  await client.close();
+});
+
 beforeEach(async () => {
-  process.env.SEED_DEMO = "false";
-  (globalThis as { __learnioStore?: unknown }).__learnioStore = Promise.resolve(openMemoryStore());
+  (globalThis as { __learnioStore?: unknown }).__learnioStore = Promise.resolve(await emptyStore());
   const store = await getStore();
   const course = { id: "c1", title: "ММТ", instructorId: "teacher", status: "published", studentsCount: 0 };
   await store.courses.insert(course as never);

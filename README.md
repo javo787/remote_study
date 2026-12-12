@@ -44,7 +44,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 - `src/server/db/mongo.ts` — коллекции + индексы при старте: уникальные `id`/`email`/`code`, составные под запросы DAL, **TTL** на `lessonLog.expireAt` (180 дней) и `activity.expireAt` (90 дней) — чтобы уложиться в 512 МБ M0.
 - `src/server/db/memory.ts` — тот же интерфейс на `mingo` (локально и в тестах).
 - DAL: явные проекции (`fields`), без `passwordHash` в выдаче; у курса денормализованы `lessonsCount`/`minutes` — списки не тянут массив `modules`; сообщения в отдельной коллекции, у диалога — `lastText`/`lastAt`.
-- При пустой базе подсеивается демо (отключить: `SEED_DEMO=false`).
+- В пустую настоящую базу кладутся только категории курсов. Демо-данные (с общим паролем) — лишь при `SEED_DEMO=true`; in-memory хранилище получает их по умолчанию.
 
 ## Вход через Firebase и push-уведомления
 
@@ -83,7 +83,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 
 ## Деплой
 
-**Oracle Cloud (Frankfurt) + Docker:** заполните `.env` (`AUTH_SECRET`, `MONGODB_URI`, `SEED_DEMO=false`), затем `docker compose up -d --build` — поднимаются приложение (standalone, непривилегированный пользователь, healthcheck `/api/health`) и Redis (кэш публичных данных, LRU 256 МБ). Перед хостом — Cloudflare (proxied DNS, SSL «Full»).
+Пошаговая инструкция (Render, Oracle Cloud из GitHub Codespaces, MongoDB Atlas, Firebase) — в [DEPLOY.md](DEPLOY.md).
 
 **Vercel (MVP):** задайте те же переменные в проекте; `REDIS_URL` можно не указывать (кэш в памяти процесса). Регион функций — `fra1`.
 

@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:mongo": "test -n \"$MONGODB_URI\" || { echo 'Set MONGODB_URI first'; exit 1; }; TEST_MONGODB_URI=\"$MONGODB_URI\" vitest run src/server/dal --testTimeout=60000 --hookTimeout=60000"
   },
   "engines": {
     "node": ">=20.9"

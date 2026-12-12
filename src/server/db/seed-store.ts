@@ -1,5 +1,5 @@
 import "server-only";
-import { courseMinutes, lessonCount, type Db, type MessageRecord } from "./schema";
+import { courseMinutes, lessonCount, type Category, type Db, type MessageRecord } from "./schema";
 import { demoActivity } from "./seed-activity";
 import type { Col, Store } from "./types";
 
@@ -32,6 +32,21 @@ function toRecords(seed: Db) {
     activity: demoActivity(seed),
     settings: [{ id: "platform" as const, name: "Anvil Academy", supportEmail: "support@anvil.test", commission: 30, defaultLocale: "en" as const }],
   };
+}
+
+const BASE_CATEGORIES: Category[] = [
+  { id: "mmt", name: "Подготовка к ММТ", icon: "graduation" },
+  { id: "english", name: "Английский язык", icon: "languages" },
+  { id: "math", name: "Математика", icon: "calculator" },
+  { id: "natural", name: "Физика, химия, биология", icon: "atom" },
+  { id: "other", name: "Другое", icon: "briefcase" },
+];
+
+/** What an empty real database needs before anyone can use it: no course can be created without a category. */
+export async function seedBase(store: Store) {
+  if ((await store.categories.count()) > 0) return;
+  await put(store.categories, BASE_CATEGORIES.map((c) => ({ ...c })));
+  await put(store.settings, [{ id: "platform" as const, name: "Anvil Academy", supportEmail: "support@anvil.test", commission: 30, defaultLocale: "ru" as const }]);
 }
 
 export async function seedIfEmpty(store: Store) {

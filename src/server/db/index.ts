@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { openMemoryStore } from "./memory";
 import { openMongoStore } from "./mongo";
-import { seedIfEmpty } from "./seed-store";
+import { seedBase, seedIfEmpty } from "./seed-store";
 import type { Store } from "./types";
 
 export type { Col, Filter, Store } from "./types";
@@ -13,6 +13,12 @@ export { patch } from "./types";
  * used so the app still runs locally. Opened once per process and cached on globalThis.
  */
 const g = globalThis as unknown as { __learnioStore?: Promise<Store> };
+
+/**
+ * Demo users all share a public password, so a real database gets them only when asked (`SEED_DEMO=true`).
+ * The in-memory store of a local run has them unless switched off.
+ */
+export const demoDataEnabled = () => process.env.SEED_DEMO === "true" || (!process.env.MONGODB_URI && process.env.SEED_DEMO !== "false");
 
 async function open(): Promise<Store> {
   const uri = process.env.MONGODB_URI;
@@ -25,7 +31,8 @@ async function open(): Promise<Store> {
     }
     store = openMemoryStore();
   }
-  if (process.env.SEED_DEMO !== "false") await seedIfEmpty(store);
+  if (demoDataEnabled()) await seedIfEmpty(store);
+  else await seedBase(store);
   return store;
 }
 

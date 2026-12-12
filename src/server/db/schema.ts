@@ -15,7 +15,7 @@ export type LessonKind = "video" | "reading" | "quiz" | "live";
 export interface Category {
   id: string;
   name: string;
-  icon: "briefcase" | "pen" | "chart" | "atom" | "pie" | "code" | "cloud";
+  icon: "briefcase" | "pen" | "chart" | "atom" | "pie" | "code" | "cloud" | "graduation" | "languages" | "calculator";
 }
 
 export interface UserRecord {

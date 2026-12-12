@@ -1,5 +1,4 @@
-# Oracle Cloud (Frankfurt) VM:  docker compose up -d --build
-# Put Cloudflare in front (proxied DNS record → this host, SSL mode "Full").
+# Oracle Cloud (Frankfurt) VM: use deploy/oracle.sh, which adds HTTPS (deploy/docker-compose.https.yml). See DEPLOY.md.
 services:
   app:
     build:
