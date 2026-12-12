@@ -10,7 +10,7 @@ export interface PlatformSettings {
   defaultLocale: Locale;
 }
 
-const DEFAULTS: PlatformSettings = { name: "Learnio", supportEmail: "support@learnio.dev", commission: 30, defaultLocale: "en" };
+const DEFAULTS: PlatformSettings = { name: "Anvil Academy", supportEmail: "support@anvil.test", commission: 30, defaultLocale: "en" };
 
 // NOTE: stored, but not yet applied elsewhere in the app.
 export async function getPlatformSettings(): Promise<PlatformSettings> {

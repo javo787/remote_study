@@ -1,0 +1,32 @@
+# Render Blueprint: dashboard.render.com → New → Blueprint → this repository. Instructions: DEPLOY.md
+services:
+  - type: web
+    name: anvil-academy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      - key: PORT
+        value: "3000"
+      - key: SEED_DEMO
+        value: "false"
+      - key: DEMO_ACCOUNTS
+        value: "off"
+      - key: MONGODB_DB
+        value: anvil_academy
+      # The values below are asked for once, when the Blueprint is created.
+      - key: MONGODB_URI
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false

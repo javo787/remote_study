@@ -106,7 +106,7 @@ export async function buildCertificatePdf(cert: CertificateDto, locale: Locale):
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${c.heading} — ${cert.course.title}`);
-  doc.setAuthor("Learnio");
+  doc.setAuthor("Anvil Academy");
   doc.setSubject(cert.code);
   const fonts = new Fonts(doc);
 
@@ -143,7 +143,7 @@ export async function buildCertificatePdf(cert: CertificateDto, locale: Locale):
   };
 
   // Brand + heading
-  await text("Learnio", { y: H - 88, size: 26, weight: 700 });
+  await text("Anvil Academy", { y: H - 88, size: 26, weight: 700 });
   await text(c.heading.toUpperCase(), { y: H - 140, size: 13, weight: 600, color: BRAND });
   page.drawLine({ start: { x: W / 2 - 40, y: H - 154 }, end: { x: W / 2 + 40, y: H - 154 }, thickness: 1.5, color: BRAND });
 

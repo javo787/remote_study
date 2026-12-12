@@ -6,7 +6,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes",
 ];
 
 type Row = Record<string, unknown>;
@@ -25,6 +25,14 @@ const pick = (row: Row, fields?: readonly string[]): Row => {
   return out;
 };
 
+/** "answers.q1" → the `answers` object and the key "q1", the way MongoDB reads dotted paths. */
+function locate(row: Row, path: string): [Row, string] {
+  const parts = path.split(".");
+  let obj = row;
+  for (const part of parts.slice(0, -1)) obj = (obj[part] ??= {}) as Row;
+  return [obj, parts[parts.length - 1]!];
+}
+
 /**
  * In-memory twin of the MongoDB collection, using `mingo` for the same query language.
  * Lets the app run (and be tested) with no database; data is lost on restart.
@@ -36,6 +44,8 @@ const UNIQUE: Partial<Record<keyof Records, string[][]>> = {
   enrollments: [["id"], ["studentId", "courseId"]],
   certificates: [["id"], ["code"]],
   saved: [["studentId", "courseId"]],
+  attempts: [["id"], ["testId", "studentId"]],
+  joinCodes: [["id"], ["courseId"]],
 };
 
 class MemoryCol<T> implements Col<T> {
@@ -88,8 +98,18 @@ class MemoryCol<T> implements Col<T> {
     const hit = this.match(filter);
     const targets = o.many ? hit : hit.slice(0, 1);
     for (const row of targets) {
-      for (const [k, v] of Object.entries(change.$set ?? {})) row[k] = structuredClone(v);
-      for (const k of Object.keys(change.$unset ?? {})) delete row[k];
+      for (const [k, v] of Object.entries(change.$set ?? {})) {
+        const [obj, key] = locate(row, k);
+        obj[key] = structuredClone(v);
+      }
+      for (const k of Object.keys(change.$unset ?? {})) {
+        const [obj, key] = locate(row, k);
+        delete obj[key];
+      }
+      for (const [k, v] of Object.entries(change.$push ?? {})) {
+        const [obj, key] = locate(row, k);
+        obj[key] = [...((obj[key] as unknown[] | undefined) ?? []), structuredClone(v)];
+      }
     }
     return targets.length;
   }

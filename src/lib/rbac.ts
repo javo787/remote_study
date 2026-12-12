@@ -14,6 +14,7 @@ const STUDENT = [
   "certificate:view-own",
   "message:send",
   "profile:edit-own",
+  "test:take",
 ] as const;
 
 const TEACHER = [
@@ -25,6 +26,7 @@ const TEACHER = [
   "assignment:manage",
   "analytics:view-own",
   "review:view-own",
+  "test:manage",
 ] as const;
 
 const ADMIN = [

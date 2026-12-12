@@ -15,9 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   if (!isLocale(locale)) return {};
   const t = getDictionary(locale);
   return {
-    title: { default: t.meta.title, template: "%s · Learnio" },
+    title: { default: t.meta.title, template: "%s · Anvil Academy" },
     description: t.meta.description,
-    applicationName: "Learnio",
+    applicationName: "Anvil Academy",
   };
 }
 

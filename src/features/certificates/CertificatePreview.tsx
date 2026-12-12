@@ -26,7 +26,9 @@ export function CertificatePreview({ cert, locale }: { cert: CertificateDto; loc
           <div className="flex flex-col items-center">
             <span className="inline-flex items-center gap-[0.8cqw] text-[3cqw] font-bold tracking-tight">
               <Award className="size-[3.6cqw] text-[#ff6a3d]" aria-hidden="true" />
-              Learn<span className="text-[#ff6a3d]">io</span>
+              <span>
+                Anvil <span className="text-[#ff6a3d]">Academy</span>
+              </span>
             </span>
             <p className="mt-[1.6cqw] text-[1.5cqw] font-semibold uppercase tracking-[0.3em] text-[#ff6a3d]">{c.heading}</p>
           </div>

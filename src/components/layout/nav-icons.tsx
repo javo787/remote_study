@@ -14,6 +14,7 @@ import {
   Users,
   Wallet,
   CalendarClock,
+  FileCheck2,
   type LucideIcon,
 } from "lucide-react";
 import type { NavIcon } from "@/config/navigation";
@@ -34,4 +35,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   users: Users,
   approvals: BadgeCheck,
   finance: Wallet,
+  tests: FileCheck2,
 };

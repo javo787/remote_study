@@ -15,7 +15,8 @@ export type NavIcon =
   | "reviews"
   | "users"
   | "approvals"
-  | "finance";
+  | "finance"
+  | "tests";
 
 export interface NavItem {
   id: string;
@@ -55,6 +56,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
           icon: "courses",
           match: ["/dashboard/courses"],
         },
+        { id: "tests", label: "tests", href: "/dashboard/tests", icon: "tests" },
         { id: "calendar", label: "calendar", href: "/dashboard/calendar", icon: "calendar" },
         { id: "saved", label: "saved", href: "/dashboard/saved", icon: "saved" },
         { id: "certificates", label: "certificates", href: "/dashboard/certificates", icon: "certificates" },
@@ -79,6 +81,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       items: [
         { id: "courses", label: "courses", href: "/teacher/courses", icon: "courses" },
         { id: "schedule", label: "schedule", href: "/teacher/schedule", icon: "schedule" },
+        { id: "tests", label: "tests", href: "/teacher/tests", icon: "tests" },
         { id: "assignments", label: "assignments", href: "/teacher/assignments", icon: "assignments" },
         { id: "messages", label: "messages", href: "/teacher/messages", icon: "messages" },
       ],

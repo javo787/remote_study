@@ -7,7 +7,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -37,8 +37,8 @@ class MongoCol<T> implements Col<T> {
   }
 
   async update(filter: Filter, change: Change, o: { many?: boolean } = {}) {
-    if (!change.$set && !change.$unset) return 0;
-    const res = o.many ? await this.c.updateMany(filter, change) : await this.c.updateOne(filter, change);
+    if (!change.$set && !change.$unset && !change.$push) return 0;
+    const res = o.many ? await this.c.updateMany(filter, change as Document) : await this.c.updateOne(filter, change as Document);
     return res.matchedCount;
   }
 
@@ -88,6 +88,10 @@ export async function ensureIndexes(db: Db) {
     idx("activity", { day: 1, userId: 1 }),
     idx("activity", { userId: 1, startedAt: -1 }),
     idx("activity", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+    idx("tests", { courseId: 1, status: 1 }),
+    idx("attempts", { testId: 1, studentId: 1 }, { unique: true }),
+    idx("attempts", { studentId: 1, status: 1 }),
+    idx("joinCodes", { courseId: 1 }, { unique: true }),
   ]);
 }
 

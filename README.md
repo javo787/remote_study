@@ -1,4 +1,4 @@
-# Learnio — интерфейс онлайн-преподавания
+# Anvil Academy — интерфейс онлайн-преподавания
 
 Next.js 15 (App Router) · TypeScript · Tailwind · Auth.js v5 · MongoDB · Firebase (вход + push). Три зоны: публичный сайт, кабинет студента, кабинет преподавателя и админ-панель.
 
@@ -18,9 +18,9 @@ npm run dev                  # http://localhost:3000  → редирект на 
 
 | Роль | Email | Старт |
 |---|---|---|
-| Студент | `student@learnio.dev` | `/en/dashboard` |
-| Преподаватель | `teacher@learnio.dev` | `/en/teacher` |
-| Админ | `admin@learnio.dev` | `/en/admin` |
+| Студент | `student@anvil.test` | `/en/dashboard` |
+| Преподаватель | `teacher@anvil.test` | `/en/teacher` |
+| Админ | `admin@anvil.test` | `/en/admin` |
 
 ## Структура
 
@@ -44,7 +44,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 - `src/server/db/mongo.ts` — коллекции + индексы при старте: уникальные `id`/`email`/`code`, составные под запросы DAL, **TTL** на `lessonLog.expireAt` (180 дней) и `activity.expireAt` (90 дней) — чтобы уложиться в 512 МБ M0.
 - `src/server/db/memory.ts` — тот же интерфейс на `mingo` (локально и в тестах).
 - DAL: явные проекции (`fields`), без `passwordHash` в выдаче; у курса денормализованы `lessonsCount`/`minutes` — списки не тянут массив `modules`; сообщения в отдельной коллекции, у диалога — `lastText`/`lastAt`.
-- При пустой базе подсеивается демо (отключить: `SEED_DEMO=false`).
+- В пустую настоящую базу кладутся только категории курсов. Демо-данные (с общим паролем) — лишь при `SEED_DEMO=true`; in-memory хранилище получает их по умолчанию.
 
 ## Вход через Firebase и push-уведомления
 
@@ -72,9 +72,18 @@ npm run dev                  # http://localhost:3000  → редирект на 
 
 **Масштаб.** Агрегация идёт в JS по последним ≤60 000 строк и кэшируется на 60 с. Для сотен активных пользователей это нормально; когда строк станет заметно больше — перенесите расчёт в `$group`-агрегации MongoDB (форма результата в `src/server/dal/usage.dal.ts` останется той же). В демо-базе подсеивается 30 дней правдоподобной активности (`src/server/db/seed-activity.ts`), чтобы страница не была пустой.
 
+## Тесты
+
+Перенесены из [active_study](https://github.com/javo787/active_study), но проверяются на сервере: правильные ответы, таймер и журнал нарушений в браузер не передаются и из него не меняются.
+
+- Преподаватель: «Тесты» → вопросы текстом или `.txt` (`?` вопрос, `+` верный, `-` неверный, без `-` — открытый вопрос).
+- Ученик попадает на курс по коду: код создаётся на странице «Студенты курса», вводится на странице «Тесты».
+- Античит работает в браузере и обходится вторым устройством: он не заменяет наставника в комнате.
+- Проверки правил экзамена: `npm test`.
+
 ## Деплой
 
-**Oracle Cloud (Frankfurt) + Docker:** заполните `.env` (`AUTH_SECRET`, `MONGODB_URI`, `SEED_DEMO=false`), затем `docker compose up -d --build` — поднимаются приложение (standalone, непривилегированный пользователь, healthcheck `/api/health`) и Redis (кэш публичных данных, LRU 256 МБ). Перед хостом — Cloudflare (proxied DNS, SSL «Full»).
+Пошаговая инструкция (Render, Oracle Cloud из GitHub Codespaces, MongoDB Atlas, Firebase) — в [DEPLOY.md](DEPLOY.md).
 
 **Vercel (MVP):** задайте те же переменные в проекте; `REDIS_URL` можно не указывать (кэш в памяти процесса). Регион функций — `fra1`.
 

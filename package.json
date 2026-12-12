@@ -1,14 +1,16 @@
 {
-  "name": "learnio",
+  "name": "anvil-academy",
   "version": "0.1.0",
   "private": true,
-  "description": "Learnio — web interface for online teaching (student / teacher / admin portals)",
+  "description": "Anvil Academy — web interface for online teaching (student / teacher / admin portals)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:mongo": "test -n \"$MONGODB_URI\" || { echo 'Set MONGODB_URI first'; exit 1; }; TEST_MONGODB_URI=\"$MONGODB_URI\" vitest run src/server/dal --testTimeout=60000 --hookTimeout=60000"
   },
   "engines": {
     "node": ">=20.9"
@@ -43,6 +45,7 @@
     "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.19",
-    "typescript": "~5.9"
+    "typescript": "~5.9",
+    "vitest": "^3.2.7"
   }
 }
