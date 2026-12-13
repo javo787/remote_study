@@ -13,6 +13,10 @@ services:
         value: "true"
       - key: PORT
         value: "3000"
+      # The free instance has 512 MB. Without a cap Node lets its heap grow towards the machine's size and, under load,
+      # the process reached ~520 MB in testing; with the cap it stays near 300 MB.
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
       - key: SEED_DEMO
         value: "false"
       - key: DEMO_ACCOUNTS
