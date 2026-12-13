@@ -1,4 +1,4 @@
-import { BookOpenCheck, ClipboardCheck, DollarSign, Users } from "lucide-react";
+import { BookOpenCheck, ClipboardCheck, Banknote, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
@@ -35,7 +35,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiStatCard label={o.kpi.users} value={d.kpi.users} icon={<Users />} deltaPct={d.delta.users.pct} deltaLabel={vs} />
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpenCheck />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />
-        <KpiStatCard label={o.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<DollarSign />} deltaPct={d.delta.revenue.pct} deltaLabel={vs} />
+        <KpiStatCard label={o.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<Banknote />} deltaPct={d.delta.revenue.pct} deltaLabel={vs} />
         <KpiStatCard label={o.kpi.pending} value={d.kpi.pending} icon={<ClipboardCheck />} />
       </div>
 

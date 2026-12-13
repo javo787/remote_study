@@ -133,13 +133,16 @@ export function formatNumber(n: number, locale: Locale, opts?: Intl.NumberFormat
   return new Intl.NumberFormat(intlLocale(locale), opts).format(n);
 }
 
-export function formatCurrency(n: number, locale: Locale, currency = "USD"): string {
-  return new Intl.NumberFormat(intlLocale(locale), {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol", // "$", not "US$" (uz)
-    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
-  }).format(n);
+/** All prices and payments are in Tajik somoni (TJS). The short form people write on a price tag. */
+const CURRENCY_LABEL: Record<Locale, string> = { en: "TJS", ru: "смн", tg: "смн", uz: "smn" };
+
+/** "смн" / "smn" / "TJS": the unit to put after a number. */
+export const currencyLabel = (locale: Locale): string => CURRENCY_LABEL[locale];
+
+/** "149,99 смн": the amount in somoni, with a non-breaking space so the unit never wraps onto its own line. */
+export function formatCurrency(n: number, locale: Locale): string {
+  const amount = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: n % 1 === 0 ? 0 : 2, minimumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+  return `${amount}\u00A0${currencyLabel(locale)}`;
 }
 
 export function compactNumber(n: number, locale: Locale): string {

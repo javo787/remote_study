@@ -85,6 +85,7 @@ export const tg: DeepPartial<Dictionary> = {
       student: "Донишҷӯ",
       teacher: "Омӯзгор",
       admin: "Администратор",
+      mentor: "Ментор",
     },
     levels: {
       beginner: "Оғозӣ",
@@ -140,6 +141,7 @@ export const tg: DeepPartial<Dictionary> = {
       administration: "Идоракунӣ",
     },
     items: {
+      broadcasts: "Пахши мустақим",
       overview: "Шарҳи умумӣ",
       myCourses: "Курсҳои ман",
       calendar: "Тақвим",
@@ -409,6 +411,8 @@ export const tg: DeepPartial<Dictionary> = {
       sent: "Агар ҳисобе бо ин почта вуҷуд дошта бошад, истиноди барқарорсозӣ дар роҳ аст.",
     },
     errors: {
+      meetingUrlInvalid: "Истиноди Google Meet ё Zoom-ро гузоред (масалан, https://meet.google.com/abc-defg-hij).",
+      mentorNotFound: "Ментор бо ин почта ёфт нашуд. Аввал администратор бояд ба шахс нақши «Ментор» диҳад.",
       required: "Майдони ҳатмӣ.",
       invalidEmail: "Почтаи дурустро ворид кунед.",
       passwordShort: "Ҳадди аққал 8 аломат.",
@@ -641,7 +645,45 @@ export const tg: DeepPartial<Dictionary> = {
       theme: "Мавзӯъ",
     },
   },
+  mentor: {
+    title: "Пахши мустақим",
+    subtitle: "Вақте синф ҷамъ шуд, тугмаро пахш кунед. Дарс дар варақаи нав кушода мешавад: онро ба телевизори синф баред.",
+    now: "Ҳозир",
+    today: "Имрӯз",
+    later: "Наздиктарин",
+    empty: "Барои 7 рӯзи наздик дарс нест.",
+    emptyHint: "Дарсҳо вақте пайдо мешаванд, ки омӯзгор онҳоро барои курсе, ки шумо ментори он ҳастед, таъин кунад.",
+    start: "Оғози пахш",
+    rejoin: "Бозгашт ба пахш",
+    opensAt: "Соати {time} кушода мешавад",
+    noLink: "Истинод интизор аст",
+    noLinkHint: "Омӯзгор ҳоло истиноди дарсро илова накардааст.",
+    over: "Дарс тамом шуд",
+    live: "Дар эфир",
+    startedAt: "Соати {time} оғоз шуд",
+    tvHint: "Дарс дар варақаи нав кушода мешавад. Он варақаро ба телевизори синф баред.",
+    notices: {
+      tooEarly: "Барвақт аст: тугма 15 дақиқа пеш аз дарс кор мекунад.",
+      tooLate: "Ин дарс аллакай тамом шудааст.",
+      noLink: "Омӯзгор ҳоло истинод илова накардааст.",
+      cancelled: "Ин дарс бекор карда шуд.",
+      forbidden: "Шумо ментори ин синф нестед.",
+      generic: "Пахшро кушодан натавонист. Дубора кӯшиш кунед.",
+    },
+    settings: {
+      title: "Танзимот",
+      subtitle: "Профил ва амнияти шумо.",
+    },
+  },
   teacher: {
+    mentors: {
+      title: "Менторҳои синф",
+      hint: "Ментор бо донишҷӯён дар синф менишинад ва дарсҳои шуморо бо як тугма оғоз мекунад. Аввал администратор нақши «Ментор»-ро медиҳад, шумо шахсро бо почта илова мекунед.",
+      placeholder: "Почтаи ментор",
+      add: "Илова кардани ментор",
+      remove: "Хориҷ кардан",
+      none: "Ҳоло ментор нест.",
+    },
     overview: {
       greeting: "{greeting}, {name}!",
       subtitle: "Имрӯз бо дарсҳои шумо чӣ мегузарад.",
@@ -649,7 +691,6 @@ export const tg: DeepPartial<Dictionary> = {
       kpi: {
         courses: "Курсҳои ман",
         students: "Донишҷӯён",
-        revenue: "Даромад",
         enrolments: "Сабти номҳо",
       },
       activity: {
@@ -721,7 +762,7 @@ export const tg: DeepPartial<Dictionary> = {
         category: "Категория",
         format: "Формат",
         level: "Сатҳ",
-        price: "Нарх (USD)",
+        price: "Нарх (смн)",
         compareAt: "Нархи пешина (ихтиёрӣ)",
       },
       addModule: "Илова кардани модул",
@@ -749,7 +790,6 @@ export const tg: DeepPartial<Dictionary> = {
         students: "Донишҷӯён",
         rating: "Рейтинг",
         lessons: "Дарсҳо",
-        revenue: "Даромад",
       },
     },
     students: {
@@ -778,6 +818,20 @@ export const tg: DeepPartial<Dictionary> = {
       courseTitle: "Донишҷӯёни курс",
     },
     schedule: {
+      linkColumn: "Пахш",
+      meetingUrl: "Истиноди дарс (Google Meet ё Zoom)",
+      meetingUrlHint: "Донишҷӯён ин истинодро намебинанд. Ментори синф дарсро бо як тугма оғоз мекунад.",
+      link: {
+        none: "Истинод нест",
+        add: "Илова кардани истинод",
+        edit: "Тағйир додан",
+        title: "Истиноди дарс",
+        hint: "Google Meet ё Zoom. Барои тоза кардани истинод холӣ монед.",
+        save: "Захира кардани истинод",
+        saved: "Истинод захира шуд.",
+        startedBy: "Соати {time} оғоз шуд: {name}",
+        set: "Истинод илова шуд",
+      },
       title: "Ҷадвал",
       subtitle: "Дарсҳо ва мӯҳлатҳое, ки ба тақвими донишҷӯён меафтанд.",
       tabs: {
@@ -843,7 +897,6 @@ export const tg: DeepPartial<Dictionary> = {
       title: "Таҳлил",
       subtitle: "Курсҳои шумо чӣ тавр кор мекунанд",
       kpi: {
-        revenue: "Даромад",
         students: "Донишҷӯёни фаъол",
         completion: "Ҳиссаи анҷомкунандагон",
         rating: "Рейтинги миёна",

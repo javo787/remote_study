@@ -78,6 +78,8 @@ export interface Course {
   createdAt: string;
   submittedAt?: string;
   rejectionReason?: string;
+  /** Mentors (role "mentor") who sit with the class and start its live lessons. Never sent to the public site. */
+  mentorIds?: string[];
 }
 
 export interface Enrollment {
@@ -98,6 +100,11 @@ export interface LiveSession {
   durationMin: number;
   room: string;
   status: "scheduled" | "live" | "ended" | "cancelled";
+  /** Google Meet or Zoom address, checked by `parseMeetingUrl`. Visible to the teacher and mentors only, never to students. */
+  meetingUrl?: string;
+  /** First time a mentor (or the teacher) opened the broadcast, and who. */
+  startedAt?: string;
+  startedBy?: string;
 }
 
 export interface Assignment {
@@ -142,7 +149,8 @@ export interface Transaction {
   studentId: string;
   courseId: string;
   amount: number;
-  currency: "USD";
+  /** Tajik somoni. Older records may still say "USD"; nothing reads this field. */
+  currency: "TJS";
   status: "paid" | "pending" | "refunded" | "failed";
   method: "card" | "bank" | "wallet";
   createdAt: string;

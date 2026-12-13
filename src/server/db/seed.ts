@@ -133,6 +133,22 @@ addUser({
   joinedAt: localAt(-300, 9),
 });
 
+// The person in the hub room who starts the teacher's lesson on the TV. Built by hand so the random streams
+// the rest of the demo data draws from stay as they were.
+users.push({
+  id: "u-mentor",
+  name: "Demo Mentor",
+  email: "mentor@anvil.test",
+  role: "mentor",
+  phone: "+992 900 00 00 04",
+  country: "Tajikistan",
+  passwordHash: DEMO_HASH,
+  verified: true,
+  status: "active",
+  joinedAt: localAt(-60, 9),
+  hue: 205,
+});
+
 // --- Instructors ---
 const instructors: Array<Partial<UserRecord> & Pick<UserRecord, "id" | "name" | "email">> = [
   { id: "u-theresa", name: "Theresa Webb", email: "theresa.webb@anvil.test", headline: "Senior UX Designer", categoryId: "ux-ui-design", rating: 4.1, reviewsCount: 35, bio: "Ten years shaping research-led digital products for banks, marketplaces and early-stage startups. She teaches the process she actually uses on Monday morning." },
@@ -335,6 +351,11 @@ for (const c of courses) {
 /* Live sessions, assignments, submissions                                    */
 /* -------------------------------------------------------------------------- */
 
+const DEMO_MEET = "https://meet.google.com/abc-defg-hij";
+const DEMO_ZOOM = "https://zoom.us/j/81234567890";
+// The two live classes the demo mentor sits with.
+for (const id of ["c-fullstack", "c-uiux-masterclass"]) courseById.get(id)!.mentorIds = ["u-mentor"];
+
 const sessions: LiveSession[] = [];
 let sesSeq = 0;
 const sessionTitles = ["Kick-off and expectations", "Project walkthrough", "Guest lecture", "Office hours", "Critique session", "Q&A and review", "Demo day rehearsal"];
@@ -351,15 +372,17 @@ for (const c of courses.filter((x) => x.format === "live" && x.status === "publi
       durationMin: pick([45, 60, 90]),
       room: "In the app",
       status: off < 0 ? "ended" : "scheduled",
+      // Every other upcoming lesson has a link, so the "waiting for the link" state shows up in the demo too.
+      ...(off >= 0 && sesSeq % 2 === 0 ? { meetingUrl: sesSeq % 4 === 0 ? DEMO_ZOOM : DEMO_MEET } : {}),
     });
   });
 }
 // Fixed items the demo teacher always sees
 sessions.push(
-  { id: `s-${++sesSeq}`, courseId: "c-uiux-masterclass", title: "Project Walkthrough", startsAt: localAt(27, 15, 0), durationMin: 90, room: "In the app", status: "scheduled" },
+  { id: `s-${++sesSeq}`, courseId: "c-uiux-masterclass", title: "Project Walkthrough", startsAt: localAt(27, 15, 0), durationMin: 90, room: "In the app", status: "scheduled", meetingUrl: DEMO_MEET },
   { id: `s-${++sesSeq}`, courseId: "c-design-systems", title: "Guest Lecture", startsAt: localAt(12, 11, 0), durationMin: 45, room: "In the app", status: "scheduled" },
-  { id: `s-${++sesSeq}`, courseId: "c-fullstack", title: "Auth & sessions workshop", startsAt: localAt(0, 19, 30), durationMin: 60, room: "In the app", status: "scheduled" },
-  { id: `s-${++sesSeq}`, courseId: "c-fullstack", title: "Deployment clinic", startsAt: localAt(1, 12, 0), durationMin: 60, room: "In the app", status: "scheduled" },
+  { id: `s-${++sesSeq}`, courseId: "c-fullstack", title: "Auth & sessions workshop", startsAt: localAt(0, 19, 30), durationMin: 60, room: "In the app", status: "scheduled", meetingUrl: DEMO_MEET },
+  { id: `s-${++sesSeq}`, courseId: "c-fullstack", title: "Deployment clinic", startsAt: localAt(1, 12, 0), durationMin: 60, room: "In the app", status: "scheduled", meetingUrl: DEMO_ZOOM },
 );
 
 const assignments: Assignment[] = [
@@ -454,7 +477,7 @@ for (const e of enrollments) {
     studentId: e.studentId,
     courseId: e.courseId,
     amount: c.price,
-    currency: "USD",
+    currency: "TJS",
     status: r < 0.9 ? "paid" : r < 0.95 ? "refunded" : r < 0.98 ? "pending" : "failed",
     method: pick(["card", "card", "bank", "wallet"] as const),
     createdAt: e.enrolledAt,

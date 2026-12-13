@@ -27,6 +27,7 @@ const pick = <T,>(r: () => number, list: Weighted<T>): T => {
 
 const STUDENT_AREAS: Weighted<string> = [["dashboard/courses", 46], ["dashboard", 14], ["dashboard/calendar", 12], ["dashboard/messages", 10], ["dashboard/saved", 6], ["dashboard/certificates", 5], ["dashboard/settings", 3]];
 const TEACHER_AREAS: Weighted<string> = [["teacher/courses", 28], ["teacher", 14], ["teacher/messages", 14], ["teacher/students", 12], ["teacher/schedule", 10], ["teacher/assignments", 10], ["teacher/analytics", 7], ["teacher/reviews", 3], ["teacher/settings", 2]];
+const MENTOR_AREAS: Weighted<string> = [["mentor", 94], ["mentor/settings", 6]];
 const ADMIN_AREAS: Weighted<string> = [["admin", 22], ["admin/users", 26], ["admin/courses", 20], ["admin/finance", 14], ["admin/analytics", 10], ["admin/settings", 5], ["admin/certificates", 3]];
 const LOCALES: Weighted<Locale> = [["ru", 44], ["en", 26], ["tg", 16], ["uz", 14]];
 
@@ -44,10 +45,10 @@ export function demoActivity(seed: Db, now = new Date()): ActivityRecord[] {
   seed.users.forEach((u, idx) => {
     if (u.status !== "active") return;
     const r = rng(hash(u.id));
-    const engagement = u.role === "teacher" ? 0.8 : u.role === "admin" ? 0.6 : 0.12 + r() * 0.7;
+    const engagement = u.role === "teacher" ? 0.8 : u.role === "admin" ? 0.6 : u.role === "mentor" ? 0.5 : 0.12 + r() * 0.7;
     const mobile = u.role === "student" ? r() < 0.55 : u.role === "teacher" ? r() < 0.15 : false;
     const locale = pick(r, LOCALES);
-    const areas = u.role === "teacher" ? TEACHER_AREAS : u.role === "admin" ? ADMIN_AREAS : STUDENT_AREAS;
+    const areas = u.role === "teacher" ? TEACHER_AREAS : u.role === "admin" ? ADMIN_AREAS : u.role === "mentor" ? MENTOR_AREAS : STUDENT_AREAS;
     const joinedKey = zoned(new Date(u.joinedAt)).key;
 
     for (let back = 29; back >= 0; back--) {

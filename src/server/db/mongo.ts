@@ -67,6 +67,7 @@ export async function ensureIndexes(db: Db) {
     idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
     idx("enrollments", { courseId: 1 }),
     idx("sessions", { courseId: 1, startsAt: 1 }),
+    idx("courses", { mentorIds: 1 }),
     idx("assignments", { courseId: 1, dueAt: 1 }),
     idx("submissions", { assignmentId: 1, studentId: 1 }),
     idx("reviews", { courseId: 1, createdAt: -1 }),

@@ -85,6 +85,7 @@ export const uz: DeepPartial<Dictionary> = {
       student: "Talaba",
       teacher: "Oʻqituvchi",
       admin: "Administrator",
+      mentor: "Mentor",
     },
     levels: {
       beginner: "Boshlangʻich",
@@ -140,6 +141,7 @@ export const uz: DeepPartial<Dictionary> = {
       administration: "Boshqaruv",
     },
     items: {
+      broadcasts: "Jonli efir",
       overview: "Umumiy koʻrinish",
       myCourses: "Kurslarim",
       calendar: "Kalendar",
@@ -409,6 +411,8 @@ export const uz: DeepPartial<Dictionary> = {
       sent: "Agar bu pochta bilan hisob mavjud boʻlsa, tiklash havolasi yoʻlda.",
     },
     errors: {
+      meetingUrlInvalid: "Google Meet yoki Zoom havolasini kiriting (masalan, https://meet.google.com/abc-defg-hij).",
+      mentorNotFound: "Bu pochta bilan mentor topilmadi. Avval administrator odamga «Mentor» rolini berishi kerak.",
       required: "Majburiy maydon.",
       invalidEmail: "Toʻgʻri pochta kiriting.",
       passwordShort: "Kamida 8 ta belgi.",
@@ -641,7 +645,45 @@ export const uz: DeepPartial<Dictionary> = {
       theme: "Mavzu",
     },
   },
+  mentor: {
+    title: "Jonli efir",
+    subtitle: "Sinf yigʻilganda tugmani bosing. Dars yangi oynada ochiladi: uni sinf televizoriga chiqaring.",
+    now: "Hozir",
+    today: "Bugun",
+    later: "Yaqin kunlarda",
+    empty: "Keyingi 7 kunda dars yoʻq.",
+    emptyHint: "Dars oʻqituvchi sizga mentor boʻlgan kurs uchun belgilaganda shu yerda paydo boʻladi.",
+    start: "Efirni boshlash",
+    rejoin: "Efirga qaytish",
+    opensAt: "Soat {time} da ochiladi",
+    noLink: "Havola kutilmoqda",
+    noLinkHint: "Oʻqituvchi hali dars havolasini qoʻshmagan.",
+    over: "Dars tugadi",
+    live: "Efirda",
+    startedAt: "Soat {time} da boshlandi",
+    tvHint: "Dars yangi oynada ochiladi. Oʻsha oynani sinf televizoriga chiqaring.",
+    notices: {
+      tooEarly: "Hali erta: tugma darsdan 15 daqiqa oldin ishlaydi.",
+      tooLate: "Bu dars allaqachon tugagan.",
+      noLink: "Oʻqituvchi hali havola qoʻshmagan.",
+      cancelled: "Bu dars bekor qilingan.",
+      forbidden: "Siz bu sinfning mentori emassiz.",
+      generic: "Efirni ochib boʻlmadi. Qayta urinib koʻring.",
+    },
+    settings: {
+      title: "Sozlamalar",
+      subtitle: "Profilingiz va xavfsizlik.",
+    },
+  },
   teacher: {
+    mentors: {
+      title: "Sinf mentorlari",
+      hint: "Mentor talabalar bilan sinfda oʻtiradi va darslaringizni bitta tugma bilan boshlaydi. Avval administrator «Mentor» rolini beradi, siz esa odamni pochta orqali qoʻshasiz.",
+      placeholder: "Mentor pochtasi",
+      add: "Mentor qoʻshish",
+      remove: "Olib tashlash",
+      none: "Hozircha mentor yoʻq.",
+    },
     overview: {
       greeting: "{greeting}, {name}!",
       subtitle: "Bugun darslaringizda nimalar sodir boʻlmoqda.",
@@ -649,7 +691,6 @@ export const uz: DeepPartial<Dictionary> = {
       kpi: {
         courses: "Kurslarim",
         students: "Talabalar",
-        revenue: "Daromad",
         enrolments: "Yozilishlar",
       },
       activity: {
@@ -721,7 +762,7 @@ export const uz: DeepPartial<Dictionary> = {
         category: "Kategoriya",
         format: "Format",
         level: "Daraja",
-        price: "Narx (USD)",
+        price: "Narx (smn)",
         compareAt: "Eski narx (ixtiyoriy)",
       },
       addModule: "Modul qoʻshish",
@@ -749,7 +790,6 @@ export const uz: DeepPartial<Dictionary> = {
         students: "Talabalar",
         rating: "Reyting",
         lessons: "Darslar",
-        revenue: "Daromad",
       },
     },
     students: {
@@ -778,6 +818,20 @@ export const uz: DeepPartial<Dictionary> = {
       courseTitle: "Kurs talabalari",
     },
     schedule: {
+      linkColumn: "Efir",
+      meetingUrl: "Dars havolasi (Google Meet yoki Zoom)",
+      meetingUrlHint: "Talabalar bu havolani koʻrmaydi. Sinfdagi mentor darsni bitta tugma bilan boshlaydi.",
+      link: {
+        none: "Havola yoʻq",
+        add: "Havola qoʻshish",
+        edit: "Oʻzgartirish",
+        title: "Dars havolasi",
+        hint: "Google Meet yoki Zoom. Havolani olib tashlash uchun boʻsh qoldiring.",
+        save: "Havolani saqlash",
+        saved: "Havola saqlandi.",
+        startedBy: "Soat {time} da boshlandi: {name}",
+        set: "Havola qoʻshildi",
+      },
       title: "Jadval",
       subtitle: "Talabalar kalendarlarida koʻrinadigan jonli darslar va topshirish muddatlari.",
       tabs: {
@@ -843,7 +897,6 @@ export const uz: DeepPartial<Dictionary> = {
       title: "Tahlil",
       subtitle: "Kurslaringiz qanday natija koʻrsatmoqda",
       kpi: {
-        revenue: "Daromad",
         students: "Faol talabalar",
         completion: "Yakunlash ulushi",
         rating: "Oʻrtacha reyting",

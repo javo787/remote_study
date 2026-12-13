@@ -1,4 +1,4 @@
-import { BookOpen, CalendarClock, DollarSign, Layers, Users } from "lucide-react";
+import { BookOpen, CalendarClock, Layers, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
@@ -8,7 +8,7 @@ import { RimCard } from "@/components/ui/RimCard";
 import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
 import { SubjectsDonut } from "@/features/analytics/SubjectsDonut";
-import { dayPart, formatCurrency, formatDateTime, formatKey, formatRelative } from "@/lib/date";
+import { dayPart, formatDateTime, formatKey, formatRelative } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
 import { getTeacherOverview } from "@/server/dal/analytics.dal";
@@ -33,10 +33,9 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
     <>
       <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpen />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />
         <KpiStatCard label={o.kpi.students} value={d.kpi.students} icon={<Users />} deltaPct={d.delta.students.pct} deltaLabel={vs} />
-        <KpiStatCard label={o.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<DollarSign />} deltaPct={d.delta.revenue.pct} deltaLabel={vs} />
         <KpiStatCard label={o.kpi.enrolments} value={d.kpi.enrolments} icon={<Layers />} deltaPct={d.delta.enrolments.pct} deltaLabel={vs} />
       </div>
 

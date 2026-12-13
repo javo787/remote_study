@@ -4,8 +4,7 @@ import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import type { Enrollment } from "@/server/db/schema";
 import { COURSE_CARD_FIELDS, loadCategories, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard } from "./dto";
-import { countByDay, recentDayKeys, round1, round2, sumByDay, weeklyDelta } from "./_util";
-import { INSTRUCTOR_SHARE } from "./finance.dal";
+import { countByDay, recentDayKeys, round1, round2, weeklyDelta } from "./_util";
 
 /* -------------------------------------------------------------------------- */
 /* Student overview                                                           */
@@ -76,25 +75,21 @@ export async function getStudentOverview() {
 
 async function teacherScope() {
   const user = await assertPermission("analytics:view-own");
-  const { courses: courseCol, enrollments: enrollmentCol, transactions } = await getStore();
+  const { courses: courseCol, enrollments: enrollmentCol } = await getStore();
   const scope = user.role === "admin" ? {} : { instructorId: user.id };
   const courses = (await courseCol.find(scope, { fields: COURSE_CARD_FIELDS })) as unknown as CourseCard[];
   const ids = courses.map((c) => c.id);
-  const [enrollments, paid] = ids.length
-    ? await Promise.all([
-        enrollmentCol.find({ courseId: { $in: ids } }, { fields: ["id", "courseId", "studentId", "lessonsDone", "enrolledAt"] }) as Promise<Enrollment[]>,
-        transactions.find({ courseId: { $in: ids }, status: "paid" }, { fields: ["courseId", "amount", "createdAt"] }),
-      ])
-    : [[] as Enrollment[], []];
-  return { user, courses, ids, enrollments, paid };
+  const enrollments = ids.length
+    ? ((await enrollmentCol.find({ courseId: { $in: ids } }, { fields: ["id", "courseId", "studentId", "lessonsDone", "enrolledAt"] })) as Enrollment[])
+    : [];
+  return { user, courses, ids, enrollments };
 }
 
 export async function getTeacherOverview() {
-  const { courses, enrollments, paid, ids } = await teacherScope();
+  const { courses, enrollments, ids } = await teacherScope();
   const { sessions } = await getStore();
   const keys = recentDayKeys(14);
   const students = new Set(enrollments.map((e) => e.studentId));
-  const revenue = round2(paid.reduce((n, t) => n + t.amount, 0) * INSTRUCTOR_SHARE);
   const categories = await loadCategories();
   const courseById = new Map(courses.map((c) => [c.id, c]));
 
@@ -115,13 +110,11 @@ export async function getTeacherOverview() {
     kpi: {
       courses: courses.filter((c) => c.status === "published").length,
       students: students.size,
-      revenue,
       enrolments: enrollments.length,
     },
     delta: {
       courses: weeklyDelta(courses.map((c) => c.createdAt)),
       students: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
-      revenue: weeklyDelta(paid.map((t) => t.createdAt)),
       enrolments: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
     },
     activity: { keys, values: countByDay(keys, enrollments.map((e) => e.enrolledAt)) },
@@ -144,7 +137,7 @@ export async function getTeacherOverview() {
 }
 
 export async function getTeacherAnalytics() {
-  const { courses, enrollments, paid } = await teacherScope();
+  const { courses, enrollments } = await teacherScope();
   const keys = recentDayKeys(14);
   const buckets = { notStarted: 0, early: 0, late: 0, done: 0 };
   const courseById = new Map(courses.map((c) => [c.id, c]));
@@ -154,7 +147,7 @@ export async function getTeacherAnalytics() {
       const enr = enrollments.filter((e) => e.courseId === c.id);
       const total = c.lessonsCount;
       const done = enr.filter((e) => total > 0 && e.lessonsDone >= total).length;
-      return { id: c.id, title: c.title, enrolments: enr.length, completion: enr.length ? Math.round((done / enr.length) * 100) : 0, rating: c.rating, revenue: round2(paid.filter((t) => t.courseId === c.id).reduce((n, t) => n + t.amount, 0) * INSTRUCTOR_SHARE) };
+      return { id: c.id, title: c.title, enrolments: enr.length, completion: enr.length ? Math.round((done / enr.length) * 100) : 0, rating: c.rating };
     })
     .sort((a, b) => b.enrolments - a.enrolments);
 
@@ -169,13 +162,11 @@ export async function getTeacherAnalytics() {
   const rated = courses.filter((c) => c.rating > 0);
   return {
     kpi: {
-      revenue: round2(paid.reduce((n, t) => n + t.amount, 0) * INSTRUCTOR_SHARE),
       students: new Set(enrollments.filter((e) => e.lessonsDone > 0).map((e) => e.studentId)).size,
       completion: enrollments.length ? Math.round((buckets.done / enrollments.length) * 100) : 0,
       rating: rated.length ? round1(rated.reduce((n, c) => n + c.rating, 0) / rated.length) : 0,
     },
     enrolments: { keys, values: countByDay(keys, enrollments.map((e) => e.enrolledAt)) },
-    revenue: { keys, values: sumByDay(keys, paid.map((t) => ({ at: t.createdAt, value: t.amount * INSTRUCTOR_SHARE }))).map(round2) },
     buckets,
     perCourse,
   };

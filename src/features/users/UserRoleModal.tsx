@@ -11,7 +11,7 @@ import { fmt } from "@/lib/i18n";
 import type { Role } from "@/types";
 import { changeRoleAction } from "./user-actions";
 
-const ROLES: Role[] = ["student", "teacher", "admin"];
+const ROLES: Role[] = ["student", "teacher", "mentor", "admin"];
 
 export interface RoleModalUser {
   id: string;

@@ -1,4 +1,4 @@
-import { ArrowLeft, DollarSign, Star, Users, Video } from "lucide-react";
+import { ArrowLeft, Star, Users, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { notFound } from "next/navigation";
@@ -71,11 +71,10 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <KpiStatCard label={d.stats.students} value={course.enrolledCount} icon={<Users />} />
         <KpiStatCard label={d.stats.rating} value={course.rating > 0 ? course.rating.toFixed(1) : "–"} icon={<Star />} />
         <KpiStatCard label={d.stats.lessons} value={course.lessons} icon={<Video />} />
-        <KpiStatCard label={d.stats.revenue} value={formatCurrency(course.revenue, locale)} icon={<DollarSign />} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">

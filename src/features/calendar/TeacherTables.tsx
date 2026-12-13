@@ -1,10 +1,10 @@
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
-import { formatDateTime } from "@/lib/date";
+import { formatDateTime, formatTime } from "@/lib/date";
 import { fmt, getDictionary } from "@/lib/i18n";
 import type { listTeacherAssignments, listTeacherSessions } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
-import { CancelSessionButton, CloseAssignmentButton } from "./TeacherControls";
+import { CancelSessionButton, CloseAssignmentButton, SessionLinkModal } from "./TeacherControls";
 
 type Sessions = Awaited<ReturnType<typeof listTeacherSessions>>;
 type Assignments = Awaited<ReturnType<typeof listTeacherAssignments>>;
@@ -29,7 +29,7 @@ export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale
             <TH>{tt.session}</TH>
             <TH>{tt.starts}</TH>
             <TH>{tt.duration}</TH>
-            <TH>{tt.room}</TH>
+            <TH>{t.teacher.schedule.linkColumn}</TH>
             <TH>{tt.status}</TH>
             <TH>
               <span className="sr-only">{tt.actions}</span>
@@ -46,11 +46,25 @@ export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale
               </TD>
               <TD className="whitespace-nowrap">{formatDateTime(s.startsAt, locale)}</TD>
               <TD>{fmt(t.common.minutes, { n: s.durationMin })}</TD>
-              <TD>{s.room}</TD>
+              <TD>
+                {s.meetingUrl ? (
+                  <p className="font-medium text-ink">{t.teacher.schedule.link.set}</p>
+                ) : (
+                  <p className="text-muted">{t.teacher.schedule.link.none}</p>
+                )}
+                {s.startedAt && <p className="text-xs text-muted">{fmt(t.teacher.schedule.link.startedBy, { time: formatTime(s.startedAt, locale), name: s.startedByName ?? "?" })}</p>}
+              </TD>
               <TD>
                 <StatusBadge status={s.status} locale={locale} />
               </TD>
-              <TD className="text-end">{s.status === "scheduled" && <CancelSessionButton id={s.id} />}</TD>
+              <TD className="text-end">
+                {(s.status === "scheduled" || s.status === "live") && (
+                  <span className="inline-flex flex-wrap items-center justify-end gap-1">
+                    <SessionLinkModal id={s.id} current={s.meetingUrl ?? ""} />
+                    {s.status === "scheduled" && <CancelSessionButton id={s.id} />}
+                  </span>
+                )}
+              </TD>
             </TR>
           ))}
         </tbody>

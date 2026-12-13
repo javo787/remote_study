@@ -20,3 +20,11 @@ export class NotFoundError extends Error {
     this.name = "NotFoundError";
   }
 }
+
+/** A refusal with a reason the screen can explain (the broadcast button, the mentor card). */
+export class BroadcastError extends Error {
+  constructor(public readonly code: "tooEarly" | "tooLate" | "noLink" | "cancelled" | "invalidLink" | "mentorNotFound") {
+    super(code);
+    this.name = "BroadcastError";
+  }
+}

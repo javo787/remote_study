@@ -13,7 +13,7 @@ import { listCountries, listUsers } from "@/server/dal/users.dal";
 import { resolveLocale } from "@/server/locale";
 import type { Role } from "@/types";
 
-const ROLES: Role[] = ["student", "teacher", "admin"];
+const ROLES: Role[] = ["student", "teacher", "mentor", "admin"];
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);

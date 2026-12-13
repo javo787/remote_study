@@ -5,7 +5,7 @@ import { RimCard } from "@/components/ui/RimCard";
 import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
 import { PayoutsPanel, TransactionsTable } from "@/features/finance/TransactionsTable";
-import { formatCurrency, formatKey } from "@/lib/date";
+import { currencyLabel, formatCurrency, formatKey } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getFinanceSummary, listPayouts, listTransactions } from "@/server/dal/finance.dal";
 import { resolveLocale } from "@/server/locale";
@@ -32,7 +32,7 @@ export default async function AdminFinancePage({ params }: { params: Promise<{ l
 
       <RimCard className="mt-6">
         <SectionTitle title={f.revenue.title} subtitle={f.revenue.subtitle} />
-        <ActivityChart labels={summary.keys.map((k) => formatKey(k, locale, { day: "numeric", month: "short" }))} values={summary.series} ariaLabel={f.revenue.title} prefix="$" />
+        <ActivityChart labels={summary.keys.map((k) => formatKey(k, locale, { day: "numeric", month: "short" }))} values={summary.series} ariaLabel={f.revenue.title} suffix={` ${currencyLabel(locale)}`} />
       </RimCard>
 
       <section className="mt-8">

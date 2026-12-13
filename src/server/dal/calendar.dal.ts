@@ -2,7 +2,9 @@ import "server-only";
 import { addDays, dayKey, todayKey } from "@/lib/date";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
-import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { parseMeetingUrl } from "@/lib/meeting-url";
+import { patch } from "@/server/db/types";
+import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { notifyUsers } from "@/server/notify";
 
 export interface CalendarEventDto {
@@ -140,15 +142,45 @@ export async function listTeacherSessions() {
   const { sessions } = await getStore();
   const rows = await sessions.find({ courseId: { $in: [...ids] } }, { sort: { startsAt: -1 } });
   const titles = await titlesFor(rows.map((s) => s.courseId));
-  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "" }));
+  const starters = [...new Set(rows.flatMap((s) => (s.startedBy ? [s.startedBy] : [])))];
+  const { users } = await getStore();
+  const names = new Map((starters.length ? await users.find({ id: { $in: starters } }, { fields: ["id", "name"] }) : []).map((u) => [u.id, u.name]));
+  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined }));
 }
 
-export async function createSession(input: { courseId: string; title: string; startsAt: string; durationMin: number }) {
+export async function createSession(input: { courseId: string; title: string; startsAt: string; durationMin: number; meetingUrl?: string }) {
   const ids = await ownCourseIds();
   if (!ids.has(input.courseId)) throw new ForbiddenError();
-  const { sessions } = await getStore();
-  await sessions.insert({ id: newId("s"), courseId: input.courseId, title: input.title, startsAt: input.startsAt, durationMin: input.durationMin, room: "In the app", status: "scheduled" });
+  const link = input.meetingUrl ? parseMeetingUrl(input.meetingUrl) : null;
+  if (input.meetingUrl && !link) throw new BroadcastError("invalidLink");
+  const { sessions, courses } = await getStore();
+  await sessions.insert({
+    id: newId("s"),
+    courseId: input.courseId,
+    title: input.title,
+    startsAt: input.startsAt,
+    durationMin: input.durationMin,
+    room: "In the app",
+    status: "scheduled",
+    ...(link ? { meetingUrl: link.url } : {}),
+  });
   await notifyEnrolled(input.courseId, "session-new", input.title);
+  // The mentors of the class get the same news, but their link goes to the broadcast list.
+  const course = await courses.findOne({ id: input.courseId }, { fields: ["mentorIds"] });
+  if (course?.mentorIds?.length) notifyUsers(course.mentorIds, { kind: "session-new", params: { course: (await titlesFor([input.courseId])).get(input.courseId) ?? "", title: input.title }, url: "/mentor" });
+}
+
+/** Adds, changes or (with null) removes the Meet/Zoom address of a session the teacher owns. */
+export async function setSessionMeetingUrl(id: string, meetingUrl: string | null) {
+  const ids = await ownCourseIds();
+  const { sessions } = await getStore();
+  const s = await sessions.findOne({ id }, { fields: ["id", "courseId", "status"] });
+  if (!s) throw new NotFoundError();
+  if (!ids.has(s.courseId)) throw new ForbiddenError();
+  if (s.status === "cancelled") throw new ForbiddenError();
+  const link = meetingUrl ? parseMeetingUrl(meetingUrl) : null;
+  if (meetingUrl && !link) throw new BroadcastError("invalidLink");
+  await sessions.update({ id }, patch({ meetingUrl: link?.url }));
 }
 
 /** Lets every enrolled student know about something new in the course. */

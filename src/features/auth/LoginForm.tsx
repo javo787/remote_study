@@ -13,7 +13,7 @@ import { PasswordInput } from "./PasswordInput";
 
 interface Demo {
   password: string;
-  accounts: Array<{ role: "student" | "teacher" | "admin"; email: string }>;
+  accounts: Array<{ role: "student" | "teacher" | "mentor" | "admin"; email: string }>;
 }
 
 export function LoginForm({ next, demo }: { next?: string; demo?: Demo }) {

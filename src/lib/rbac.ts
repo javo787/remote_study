@@ -1,6 +1,6 @@
 import type { Role } from "@/types";
 
-export const ROLES = ["student", "teacher", "admin"] as const satisfies readonly Role[];
+export const ROLES = ["student", "teacher", "mentor", "admin"] as const satisfies readonly Role[];
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
@@ -27,7 +27,14 @@ const TEACHER = [
   "analytics:view-own",
   "review:view-own",
   "test:manage",
+  "session:broadcast",
 ] as const;
+
+/**
+ * The person in the room with the students (the hub mentor). Not part of the student → teacher → admin ladder:
+ * a mentor starts the lessons the teacher scheduled, nothing more.
+ */
+const MENTOR = ["session:broadcast", "profile:edit-own"] as const;
 
 const ADMIN = [
   ...TEACHER,
@@ -45,10 +52,11 @@ const ADMIN = [
 
 export type Permission = (typeof ADMIN)[number];
 
-/** Permission matrix. Admin is a strict superset of teacher, teacher of student. */
+/** Permission matrix. Admin is a strict superset of teacher, teacher of student; the mentor stands apart. */
 export const PERMISSIONS: Record<Role, readonly Permission[]> = {
   student: STUDENT,
   teacher: TEACHER,
+  mentor: MENTOR,
   admin: ADMIN,
 };
 
@@ -61,6 +69,7 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 export const HOME_BY_ROLE: Record<Role, string> = {
   student: "/dashboard",
   teacher: "/teacher",
+  mentor: "/mentor",
   admin: "/admin",
 };
 
@@ -72,5 +81,6 @@ export function homeForRole(role: Role): string {
 export const AREA_ROLES: Record<string, readonly Role[]> = {
   dashboard: ["student", "teacher", "admin"],
   teacher: ["teacher", "admin"],
+  mentor: ["mentor", "admin"],
   admin: ["admin"],
 };

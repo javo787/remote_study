@@ -1,4 +1,4 @@
-import { DollarSign, Gauge, Star, Users } from "lucide-react";
+import { Gauge, Star, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/Progress";
@@ -7,7 +7,7 @@ import { RimCard } from "@/components/ui/RimCard";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
-import { formatCurrency, formatKey } from "@/lib/date";
+import { formatKey } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { getTeacherAnalytics } from "@/server/dal/analytics.dal";
 import { resolveLocale } from "@/server/locale";
@@ -34,23 +34,16 @@ export default async function TeacherAnalyticsPage({ params }: { params: Promise
   return (
     <>
       <PageHeader title={a.title} subtitle={a.subtitle} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiStatCard label={a.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<DollarSign />} />
+      <div className="grid gap-4 sm:grid-cols-3">
         <KpiStatCard label={a.kpi.students} value={d.kpi.students} icon={<Users />} />
         <KpiStatCard label={a.kpi.completion} value={`${d.kpi.completion}%`} icon={<Gauge />} />
         <KpiStatCard label={a.kpi.rating} value={d.kpi.rating ? d.kpi.rating.toFixed(1) : "–"} icon={<Star />} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <RimCard>
-          <SectionTitle title={a.enrolments.title} subtitle={a.enrolments.subtitle} />
-          <ActivityChart labels={labels} values={d.enrolments.values} ariaLabel={a.enrolments.title} />
-        </RimCard>
-        <RimCard>
-          <SectionTitle title={t.teacher.overview.kpi.revenue} subtitle={a.enrolments.subtitle} />
-          <ActivityChart labels={labels} values={d.revenue.values} ariaLabel={t.teacher.overview.kpi.revenue} prefix="$" />
-        </RimCard>
-      </div>
+      <RimCard className="mt-6">
+        <SectionTitle title={a.enrolments.title} subtitle={a.enrolments.subtitle} />
+        <ActivityChart labels={labels} values={d.enrolments.values} ariaLabel={a.enrolments.title} />
+      </RimCard>
 
       <RimCard className="mt-6">
         <SectionTitle title={a.funnel.title} subtitle={a.funnel.subtitle} />
@@ -77,11 +70,10 @@ export default async function TeacherAnalyticsPage({ params }: { params: Promise
                 <TH className="text-end">{t.teacher.overview.kpi.enrolments}</TH>
                 <TH className="min-w-44">{a.byCourse.completion}</TH>
                 <TH>{t.common.rating}</TH>
-                <TH className="text-end">{t.teacher.overview.kpi.revenue}</TH>
               </tr>
             </THead>
             <tbody>
-              {d.perCourse.length === 0 && <TableEmpty colSpan={5}>{t.common.empty}</TableEmpty>}
+              {d.perCourse.length === 0 && <TableEmpty colSpan={4}>{t.common.empty}</TableEmpty>}
               {d.perCourse.map((c) => (
                 <TR key={c.id}>
                   <TD className="max-w-72 truncate font-semibold text-ink">{c.title}</TD>
@@ -95,7 +87,6 @@ export default async function TeacherAnalyticsPage({ params }: { params: Promise
                   <TD>
                     <Rating value={c.rating} />
                   </TD>
-                  <TD className="text-end font-medium tabular-nums text-ink">{formatCurrency(c.revenue, locale)}</TD>
                 </TR>
               ))}
             </tbody>

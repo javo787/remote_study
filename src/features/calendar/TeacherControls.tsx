@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Lock } from "lucide-react";
+import { Ban, Link2, Lock } from "lucide-react";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Form";
 import { ModalButton } from "@/components/ui/Modal";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { cancelSessionAction, closeAssignmentAction, createAssignmentAction, createSessionAction } from "./actions";
+import { cancelSessionAction, closeAssignmentAction, createAssignmentAction, createSessionAction, setSessionLinkAction } from "./actions";
 
 interface Option {
   id: string;
@@ -65,6 +65,9 @@ function SessionFormBody({ courses, today, close }: { courses: Option[]; today: 
           <Input id="s-duration" name="durationMin" type="number" min={15} max={480} step={5} defaultValue={v.durationMin ?? "60"} invalid={!!fe("durationMin")} />
         </Field>
       </div>
+      <Field label={t.teacher.schedule.meetingUrl} htmlFor="s-link" error={fe("meetingUrl")} hint={t.teacher.schedule.meetingUrlHint}>
+        <Input id="s-link" name="meetingUrl" type="url" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={v.meetingUrl} invalid={!!fe("meetingUrl")} />
+      </Field>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={close}>
           {t.common.cancel}
@@ -80,6 +83,40 @@ export function NewSessionModal({ courses, today }: { courses: Option[]; today: 
   return (
     <ModalButton label={t.teacher.schedule.add} title={t.teacher.schedule.new.title} closeLabel={t.common.close} variant="solid" size="md">
       {(close) => <SessionFormBody courses={courses} today={today} close={close} />}
+    </ModalButton>
+  );
+}
+
+function LinkFormBody({ id, current, close }: { id: string; current: string; close: () => void }) {
+  const { t, locale } = useI18n();
+  const l = t.teacher.schedule.link;
+  const [state, action] = useActionState(setSessionLinkAction.bind(null, id, locale), null);
+  const failed = state && !state.ok ? state : null;
+  const fe = useFieldError(failed);
+  return (
+    <form action={action} className="space-y-4" noValidate>
+      <CloseOnSuccess ok={!!state?.ok} close={close} />
+      {failed && failed.error !== "invalid" && <Alert tone="bad">{t.auth.errors[failed.error as keyof typeof t.auth.errors] ?? t.auth.errors.generic}</Alert>}
+      <Field label={t.teacher.schedule.meetingUrl} htmlFor={`l-${id}`} error={fe("meetingUrl")} hint={t.teacher.schedule.meetingUrlHint}>
+        <Input id={`l-${id}`} name="meetingUrl" type="url" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={failed?.values?.meetingUrl ?? current} invalid={!!fe("meetingUrl")} />
+      </Field>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="ghost" onClick={close}>
+          {t.common.cancel}
+        </Button>
+        <SubmitButton pendingLabel={t.common.saving}>{l.save}</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+/** Teachers see and change the address; it is rendered only on their own schedule page. */
+export function SessionLinkModal({ id, current }: { id: string; current: string }) {
+  const { t } = useI18n();
+  const l = t.teacher.schedule.link;
+  return (
+    <ModalButton label={current ? l.edit : l.add} title={l.title} description={l.hint} closeLabel={t.common.close} variant="ghost" size="sm" icon={<Link2 className="size-3.5" aria-hidden="true" />}>
+      {(close) => <LinkFormBody id={id} current={current} close={close} />}
     </ModalButton>
   );
 }

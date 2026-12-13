@@ -1,4 +1,4 @@
-import { ArrowLeft, Award, BookOpen, DollarSign, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, Award, Banknote, BookOpen, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
@@ -75,7 +75,7 @@ export function UserDetailView({ detail, usage, locale, isSelf }: { detail: Deta
             <KpiStatCard label={d.enrolled} value={detail.enrolled.length} icon={<BookOpen />} />
             <KpiStatCard label={d.teaching} value={detail.teaching.length} icon={<GraduationCap />} />
             <KpiStatCard label={d.certificates} value={detail.certificates} icon={<Award />} />
-            <KpiStatCard label={d.spent} value={formatCurrency(detail.spent, locale)} icon={<DollarSign />} />
+            <KpiStatCard label={d.spent} value={formatCurrency(detail.spent, locale)} icon={<Banknote />} />
           </div>
 
           <UserUsageCard usage={usage} locale={locale} />
