@@ -391,6 +391,23 @@ export const uz: DeepPartial<Dictionary> = {
       },
     },
   },
+  pwa: {
+    title: "Anvil Academy ilovasini oʻrnating",
+    subtitle: "Darslar telefon ekranidan oddiy ilova kabi ochiladi.",
+    benefits: ["Internet sust boʻlganda tezroq ochiladi", "Dars va topshiriqlar haqida eslatmalar telefonga keladi", "Butun ekranda, manzil satrisiz"],
+    install: "Oʻrnatish",
+    later: "Hozir emas",
+    close: "Yopish",
+    done: "Tushunarli",
+    ios: {
+      why: "iPhone qurilmalarida dars eslatmalari faqat oʻrnatilgan ilovaga keladi.",
+      intro: "Safari orqali bu uch bosishda bajariladi:",
+      steps: ["Safari panelidagi \u201cUlashish\u201d tugmasini bosing", "\u201cBosh ekranga qoʻshish\u201dni tanlang", "Ekran burchagidagi \u201cQoʻshish\u201dni bosing"],
+    },
+    inApp: "Bu brauzerda ilovani oʻrnatib boʻlmaydi. Sahifani Safari brauzerida oching va oʻsha yerdan qoʻshing.",
+    installed: "Ilova bu qurilmada oʻrnatilgan.",
+    card: { title: "Telefon uchun ilova", subtitle: "Anvil Academy platformasini bosh ekranga qoʻshing va bir bosishda oching." },
+  },
   auth: {
     login: {
       title: "Xush kelibsiz",

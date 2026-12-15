@@ -53,6 +53,15 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "sheet-up": {
+          from: { opacity: "0", transform: "translateY(28px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "icon-drop": {
+          "0%": { transform: "translateY(-16px) scale(1.14)" },
+          "62%": { transform: "translateY(2px) scale(0.97)" },
+          "100%": { transform: "translateY(0) scale(1)" },
+        },
         shimmer: {
           from: { backgroundPosition: "200% 0" },
           to: { backgroundPosition: "-200% 0" },
@@ -61,6 +70,8 @@ const config: Config = {
       animation: {
         marquee: "marquee 40s linear infinite",
         "rise-in": "rise-in 0.45s ease-out both",
+        "sheet-up": "sheet-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "icon-drop": "icon-drop 0.6s 0.3s cubic-bezier(0.3, 1.3, 0.5, 1) both",
         shimmer: "shimmer 1.6s linear infinite",
       },
     },

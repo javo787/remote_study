@@ -2,6 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { fieldErrors, formValues, safeNext } from "@/lib/form";
+import { withWelcome } from "@/lib/welcome";
 import { isLocale, withLocale } from "@/lib/i18n";
 import { homeForRole } from "@/lib/rbac";
 import { cookies } from "next/headers";
@@ -48,7 +49,7 @@ export async function registerAction(locale: Locale, _prev: State, formData: For
   if (!created) return { ok: false, error: "exists", fieldErrors: { email: ["exists"] }, values: echo };
 
   try {
-    await signIn("credentials", { email, password, redirectTo: withLocale(locale, homeForRole(role)) });
+    await signIn("credentials", { email, password, redirectTo: withWelcome(withLocale(locale, homeForRole(role))) });
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: "generic", values: echo };
     throw error;
@@ -92,7 +93,9 @@ export async function firebaseSignInAction(input: {
   const resolved = await resolveFirebaseSignIn(parsed.data);
   if (!resolved.ok) return { ok: false, error: resolved.reason === "invalidToken" || resolved.reason === "noEmail" ? "generic" : resolved.reason };
 
-  const redirectTo = safeNext(input.next, input.locale) ?? withLocale(input.locale, homeForRole(resolved.user.role));
+  const landing = safeNext(input.next, input.locale) ?? withLocale(input.locale, homeForRole(resolved.user.role));
+  // A brand-new account gets the one-time "install the app" offer on its first page.
+  const redirectTo = resolved.created ? withWelcome(landing) : landing;
   try {
     await signIn("firebase", { ...parsed.data, redirectTo });
   } catch (error) {

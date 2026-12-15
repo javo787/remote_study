@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { PushSection } from "@/features/notifications/PushSection";
+import { InstallCard } from "@/features/pwa/InstallCard";
 import { COUNTRIES } from "@/features/users/countries";
 import { ProfileForm } from "@/features/users/ProfileForm";
 import { SecuritySection } from "@/features/users/SecuritySection";
@@ -30,6 +31,7 @@ export default async function MentorSettingsPage({ params }: { params: Promise<{
           <SecuritySection />
         </RimCard>
         <PushSection />
+        <InstallCard />
       </div>
     </>
   );
