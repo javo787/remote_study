@@ -4,11 +4,12 @@ import { layoutAttempt, outcome, scoreAttempt, toQuestions, tooManyOptions, type
 import { GUARD_REASONS, type GuardReason } from "@/lib/exam/guard";
 import { parseImport } from "@/lib/exam/import";
 import { LIMITS } from "@/lib/exam/limits";
-import { assertPermission, type SessionUser } from "@/server/auth";
+import { assertPermission, getCurrentUser, type SessionUser } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import type { AnswerVisibility, AttemptRecord, TestRecord, TestStatus } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { notifyUsers } from "@/server/notify";
+import type { Role } from "@/types";
 
 /**
  * Tests (exams). Everything that decides a result happens here, on the server: the right answers stay in the
@@ -17,7 +18,7 @@ import { notifyUsers } from "@/server/notify";
 
 /** A rule of the test was broken; `code` is a key of the dictionary's `tests.errors`. */
 export class ExamError extends Error {
-  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent") {
+  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse") {
     super(code);
     this.name = "ExamError";
   }
@@ -392,19 +393,57 @@ export async function renewJoinCode(courseId: string): Promise<string> {
   return code;
 }
 
-export async function joinCourse(rawCode: string): Promise<{ courseTitle: string }> {
+/**
+ * Puts the student on the course. Safe to repeat and safe against two taps at once (the unique index decides);
+ * the counter moves only for a new place.
+ */
+async function addEnrollment(studentId: string, course: { id: string; studentsCount: number }): Promise<void> {
+  const { courses, enrollments } = await getStore();
+  if (await enrollments.count({ studentId, courseId: course.id })) return;
+  try {
+    await enrollments.insert({ id: newId("e"), courseId: course.id, studentId, lessonsDone: 0, enrolledAt: now() });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return; // the other tap won
+    throw error;
+  }
+  await courses.update({ id: course.id }, { $set: { studentsCount: course.studentsCount + 1 } });
+}
+
+/** `onlyCourseId`: the code is typed on that course's own page, so a code of another course is refused. */
+export async function joinCourse(rawCode: string, onlyCourseId?: string): Promise<{ courseTitle: string }> {
   const user = await assertPermission("test:take");
   if (user.role !== "student") throw new ExamError("notStudent");
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const { joinCodes, courses, enrollments } = await getStore();
+  const { joinCodes, courses } = await getStore();
   const found = code ? await joinCodes.findOne({ id: code }) : null;
   const course = found ? await courses.findOne({ id: found.courseId }, { fields: ["id", "title", "status", "studentsCount"] }) : null;
-  if (!course || course.status === "archived") throw new ExamError("badCode");
-  if (!(await enrollments.count({ studentId: user.id, courseId: course.id }))) {
-    await enrollments.insert({ id: newId("e"), courseId: course.id, studentId: user.id, lessonsDone: 0, enrolledAt: now() });
-    await courses.update({ id: course.id }, { $set: { studentsCount: course.studentsCount + 1 } });
-  }
+  if (!course || course.status === "archived" || (onlyCourseId && course.id !== onlyCourseId)) throw new ExamError("badCode");
+  await addEnrollment(user.id, course);
   return { courseTitle: course.title };
+}
+
+/**
+ * The "Enroll" button of a course page. There is no online payment yet, so only a free course opens by itself;
+ * a paid one opens with the code the teacher hands out once it is paid for.
+ */
+export async function enrollInCourse(courseId: string): Promise<{ courseTitle: string }> {
+  const user = await assertPermission("course:enroll");
+  if (user.role !== "student") throw new ExamError("notStudent");
+  const { courses } = await getStore();
+  const course = await courses.findOne({ id: courseId, status: "published" }, { fields: ["id", "title", "price", "studentsCount"] });
+  if (!course) throw new NotFoundError();
+  if (course.price > 0) throw new ExamError("paidCourse");
+  await addEnrollment(user.id, course);
+  return { courseTitle: course.title };
+}
+
+/** What a course page needs to know about the visitor; nobody signed in is `{ role: null }`. */
+export async function getEnrollmentState(courseId: string): Promise<{ role: Role | null; enrolled: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) return { role: null, enrolled: false };
+  if (user.role !== "student") return { role: user.role, enrolled: false };
+  const { enrollments } = await getStore();
+  return { role: user.role, enrolled: (await enrollments.count({ studentId: user.id, courseId })) > 0 };
 }
 
 /* -------------------------------------------------------------------------- */

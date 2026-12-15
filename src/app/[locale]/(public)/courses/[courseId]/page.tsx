@@ -1,15 +1,15 @@
-import { ArrowRight, CircleHelp, FileText, PlayCircle, Radio } from "lucide-react";
+import { CircleHelp, FileText, PlayCircle, Radio } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/Button";
 import { CourseCover } from "@/components/ui/CourseCover";
 import Link from "@/components/ui/Link";
 import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
+import { EnrollPanel } from "@/features/courses/EnrollPanel";
 import { formatCurrency } from "@/lib/date";
 import { categoryName, fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { absoluteUrl, clip, localeUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
@@ -122,11 +122,7 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
 
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line/70 pt-5">
             <span className="text-2xl font-bold text-ink">{price}</span>
-            <ButtonLink href={withLocale(locale, "/auth/register")} size="lg">
-              {p.enroll}
-              <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
-            </ButtonLink>
-            <p className="max-w-md text-sm text-muted">{p.codeHint}</p>
+            <EnrollPanel courseId={course.id} paid={course.price > 0} />
           </div>
         </div>
       </RimCard>
