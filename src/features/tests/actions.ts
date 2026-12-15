@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { fieldErrors } from "@/lib/form";
 import { isLocale, withLocale } from "@/lib/i18n";
-import { deleteTest, ExamError, gradeAnswer, joinCourse, renewJoinCode, resetAttempt, saveTest, setTestStatus, startAttempt } from "@/server/dal/tests.dal";
+import { deleteTest, enrollInCourse, ExamError, gradeAnswer, joinCourse, renewJoinCode, resetAttempt, saveTest, setTestStatus, startAttempt } from "@/server/dal/tests.dal";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 import type { ActionResult } from "@/types";
 import { testSchema } from "./schema";
@@ -66,9 +66,15 @@ export async function startAttemptAction(locale: string, testId: string) {
   return run(locale, () => startAttempt(testId));
 }
 
-export async function joinCourseAction(locale: string, code: string) {
-  if (typeof code !== "string" || code.length > 32) return { ok: false as const, error: "badCode" };
-  return run(locale, () => joinCourse(code), "/dashboard");
+/** `courseId`: set when the code is typed on a course's own page. */
+export async function joinCourseAction(locale: string, code: string, courseId?: string) {
+  if (typeof code !== "string" || code.length > 32 || (courseId !== undefined && typeof courseId !== "string")) return { ok: false as const, error: "badCode" };
+  return run(locale, () => joinCourse(code, courseId), "/dashboard", "/dashboard/courses/live", "/dashboard/courses/recorded");
+}
+
+export async function enrollCourseAction(locale: string, courseId: string) {
+  if (typeof courseId !== "string" || courseId.length > 64) return { ok: false as const, error: "notFound" };
+  return run(locale, () => enrollInCourse(courseId), "/dashboard", "/dashboard/courses/live", "/dashboard/courses/recorded");
 }
 
 export async function renewJoinCodeAction(locale: string, courseId: string) {
