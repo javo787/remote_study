@@ -8,7 +8,7 @@ import { ProgressBar } from "@/components/ui/Progress";
 import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
 import { formatCurrency } from "@/lib/date";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { categoryName, fmt, getDictionary } from "@/lib/i18n";
 import type { CourseDto } from "@/server/dal/dto";
 import type { Locale } from "@/types";
 
@@ -54,7 +54,7 @@ export function CourseCard({
       {saveSlot && <div className="absolute end-3 top-3 z-10">{saveSlot}</div>}
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand-ink">{course.categoryName}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-brand-ink">{categoryName(t, course.categoryId, course.categoryName)}</p>
         <h3 className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug text-ink">
           <Link href={href} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
             <span className="group-hover:text-brand-ink group-focus-within:text-brand-ink">{course.title}</span>

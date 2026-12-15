@@ -24,7 +24,7 @@ export async function Hero({ locale }: { locale: Locale }) {
           <h1>
             <span className="block text-[clamp(3.75rem,11vw,7.25rem)] font-extrabold leading-[0.95] tracking-tighter text-ink">
               Anvil <span className="text-gradient-brand block w-fit pb-1">Academy</span>
-            </span>
+            </span>{" "}
             <span className="mt-3 block text-xl font-bold text-brand sm:text-2xl">{h.tagline}</span>
           </h1>
           <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted sm:text-lg">{h.body}</p>

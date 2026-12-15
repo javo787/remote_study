@@ -107,6 +107,28 @@ async function loadPublicCourses(opts: { category?: string; format?: CourseForma
     .map((c) => toCourseDto(c, lk));
 }
 
+export interface PublicCourseDto extends CourseDto {
+  modules: Array<{ id: string; title: string; lessons: Array<{ id: string; title: string; kind: LessonKind; durationMin: number }> }>;
+}
+
+/**
+ * A published course as anyone may see it, the programme by names only: video ids, mentors and everything about the
+ * students stay out. Not cached: the id comes from the address, and caching every guess would only fill memory.
+ */
+export async function getPublicCourse(id: string): Promise<PublicCourseDto | null> {
+  const { courses } = await getStore();
+  const course = await courses.findOne({ id, status: "published" });
+  if (!course) return null;
+  return {
+    ...toCourseDto(course, await lookupFor([course])),
+    modules: course.modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, kind: l.kind, durationMin: l.durationMin })),
+    })),
+  };
+}
+
 export async function publicCatalogStats() {
   return cached("public:stats", 60, async () => {
     const { courses, users } = await getStore();

@@ -6,14 +6,16 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageBanner } from "@/features/landing/PageBanner";
 import { InstructorCard } from "@/features/users/InstructorCard";
 import { cn } from "@/lib/cn";
-import { getDictionary, withLocale } from "@/lib/i18n";
+import { categoryName, getDictionary, withLocale } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/seo";
 import { listCategories } from "@/server/dal/courses.dal";
 import { listInstructors } from "@/server/dal/users.dal";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
-  return { title: getDictionary(locale).catalog.instructors.title };
+  // `?category=` only filters this list, so its canonical address is the unfiltered page.
+  return pageMetadata({ locale, path: "/instructors", ...getDictionary(locale).seo.instructors });
 }
 
 export default async function PublicInstructorsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ category?: string }> }) {
@@ -41,7 +43,7 @@ export default async function PublicInstructorsPage({ params, searchParams }: { 
           {categories.map((c) => (
             <Link key={c.id} href={`${base}?category=${c.id}`} className={pill(c.id === category)} aria-current={c.id === category ? "true" : undefined}>
               <CategoryIcon icon={c.icon} className="size-4" />
-              {c.name}
+              {categoryName(t, c.id, c.name)}
             </Link>
           ))}
         </nav>

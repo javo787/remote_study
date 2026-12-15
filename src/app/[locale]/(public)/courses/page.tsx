@@ -8,21 +8,41 @@ import { Select } from "@/components/ui/Form";
 import { CourseCard } from "@/features/courses/CourseCard";
 import { PageBanner } from "@/features/landing/PageBanner";
 import { cn } from "@/lib/cn";
-import { getDictionary, withLocale } from "@/lib/i18n";
+import { categoryName, fmt, getDictionary, withLocale } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/seo";
 import { listCategories, listPublicCourses } from "@/server/dal/courses.dal";
 import { resolveLocale } from "@/server/locale";
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+type Query = Promise<Record<string, string | undefined>>;
+
+/**
+ * Each category with courses is a page of its own for search engines. A search (`?q=`) and an empty list stay out of
+ * the index; `?format=` is a view of the same list and points to it.
+ */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Query }): Promise<Metadata> {
   const locale = await resolveLocale(params);
-  return { title: getDictionary(locale).catalog.courses.title };
+  const sp = await searchParams;
+  const t = getDictionary(locale);
+  const category = (await listCategories()).find((c) => c.id === sp.category);
+  const index = !sp.q?.trim() && (await listPublicCourses({ category: category?.id })).length > 0;
+  if (!category) return pageMetadata({ locale, path: "/courses", ...t.seo.courses, index });
+  const name = categoryName(t, category.id, category.name);
+  return pageMetadata({
+    locale,
+    path: `/courses?category=${encodeURIComponent(category.id)}`,
+    title: fmt(t.seo.category.title, { category: name }),
+    description: fmt(t.seo.category.description, { category: name }),
+    index,
+  });
 }
 
-export default async function PublicCoursesPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function PublicCoursesPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Query }) {
   const locale = await resolveLocale(params);
   const sp = await searchParams;
   const t = getDictionary(locale);
   const categories = await listCategories();
-  const category = categories.find((c) => c.id === sp.category)?.id;
+  const selected = categories.find((c) => c.id === sp.category);
+  const category = selected?.id;
   const format = sp.format === "live" || sp.format === "recorded" ? sp.format : undefined;
   const q = sp.q?.trim() || undefined;
   const courses = await listPublicCourses({ category, format, q });
@@ -43,7 +63,7 @@ export default async function PublicCoursesPage({ params, searchParams }: { para
 
   return (
     <>
-      <PageBanner eyebrow={t.catalog.courses.eyebrow} title={t.catalog.courses.title} subtitle={t.catalog.courses.subtitle} />
+      <PageBanner eyebrow={t.catalog.courses.eyebrow} title={selected ? categoryName(t, selected.id, selected.name) : t.catalog.courses.title} subtitle={t.catalog.courses.subtitle} />
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <form method="get" action={base} className="flex flex-col gap-3 sm:flex-row">
           {category && <input type="hidden" name="category" value={category} />}
@@ -77,7 +97,7 @@ export default async function PublicCoursesPage({ params, searchParams }: { para
           {categories.map((c) => (
             <Link key={c.id} href={href(c.id)} className={pill(c.id === category)} aria-current={c.id === category ? "true" : undefined}>
               <CategoryIcon icon={c.icon} className="size-4" />
-              {c.name}
+              {categoryName(t, c.id, c.name)}
             </Link>
           ))}
         </nav>
@@ -86,7 +106,7 @@ export default async function PublicCoursesPage({ params, searchParams }: { para
           <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {courses.map((c) => (
               <li key={c.id} className="flex">
-                <CourseCard course={c} locale={locale} href={withLocale(locale, "/auth/register")} />
+                <CourseCard course={c} locale={locale} href={withLocale(locale, `/courses/${c.id}`)} />
               </li>
             ))}
           </ul>

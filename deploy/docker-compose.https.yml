@@ -3,6 +3,9 @@ services:
   app:
     ports: !override
       - "127.0.0.1:3000:3000"
+    environment:
+      # Canonical links, sitemap and link previews use this address.
+      SITE_URL: https://${DOMAIN}
   caddy:
     image: caddy:2-alpine
     environment:

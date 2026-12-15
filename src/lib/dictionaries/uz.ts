@@ -3,8 +3,22 @@ import type { DeepPartial, Dictionary } from "./en";
 /** Uzbek (Latin). Every key is translated; anything added to `en` later falls back to English. Needs a native review. */
 export const uz: DeepPartial<Dictionary> = {
   meta: {
-    title: "Anvil Academy — jonli va yozib olingan onlayn kurslar",
-    description: "Oʻz sohasida hozir ham ishlaydigan oʻqituvchilardan jonli darslar va yozib olingan kurslar.",
+    title: "Anvil Academy — Tojikistonda MMTga tayyorgarlik va onlayn ingliz tili",
+    description: "Tojikiston oʻquvchilari uchun jonli onlayn darslar, yozib olingan darslar va testlar: MMTga tayyorgarlik va ingliz tili.",
+  },
+  seo: {
+    courses: {
+      title: "Onlayn kurslar: MMTga tayyorgarlik va ingliz tili",
+      description: "Tojikiston oʻquvchilari uchun kurslar: MMTga tayyorgarlik va ingliz tili. Jonli darslar va yozuvlar, narxlar somonida.",
+    },
+    category: {
+      title: "{category}: Tojikistonda onlayn kurslar",
+      description: "{category}: Tojikiston oʻquvchilari uchun onlayn kurslar. Anvil Academy oʻqituvchilaridan jonli darslar va yozuvlar.",
+    },
+    instructors: {
+      title: "MMT va ingliz tili oʻqituvchilari",
+      description: "Tojikiston oʻquvchilariga MMTga tayyorgarlik va ingliz tilidan onlayn dars beradigan Anvil Academy oʻqituvchilari.",
+    },
   },
   common: {
     search: "Qidirish…",
@@ -177,6 +191,19 @@ export const uz: DeepPartial<Dictionary> = {
     teachingTrend: "Platforma faolligi",
   },
   public: {
+    categories: {
+      mmt: "MMTga tayyorgarlik",
+      english: "Ingliz tili",
+      math: "Matematika",
+      natural: "Fizika, kimyo, biologiya",
+      other: "Boshqa",
+    },
+    coursePage: {
+      program: "Kurs dasturi",
+      teacher: "Oʻqituvchi",
+      enroll: "Roʻyxatdan oʻtish",
+      codeHint: "Oʻqituvchidan kurs kodini oldingizmi? Roʻyxatdan oʻting va uni «Testlar» sahifasida kiriting.",
+    },
     nav: {
       home: "Bosh sahifa",
       courses: "Kurslar",
@@ -185,7 +212,7 @@ export const uz: DeepPartial<Dictionary> = {
       about: "Biz haqimizda",
     },
     hero: {
-      tagline: "Bilim kelajagingizni shakllantiradi",
+      tagline: "MMTga tayyorgarlik va ingliz tili onlayn",
       body: "Oʻz sohasida ishlaydigan oʻqituvchilardan jonli darslar va yozib olingan kurslar. Oʻz tezligingizda oʻrganing va haqiqiy odamdan fikr-mulohaza oling.",
       searchPlaceholder: "Python, dizayn…",
       search: "Qidirish",

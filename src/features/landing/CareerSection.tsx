@@ -1,6 +1,6 @@
 import { BookOpen } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { getDictionary, withLocale } from "@/lib/i18n";
+import { categoryName, getDictionary, withLocale } from "@/lib/i18n";
 import { CourseCard } from "@/features/courses/CourseCard";
 import { listCategories, listPublicCourses } from "@/server/dal/courses.dal";
 import type { Locale } from "@/types";
@@ -13,19 +13,18 @@ import { CareerTabs } from "./CareerTabs";
 export async function CareerSection({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
   const categories = await listCategories();
-  const register = withLocale(locale, "/auth/register");
   const lists = await Promise.all(categories.map((c) => listPublicCourses({ category: c.id, limit: 4 })));
 
   const tabs = categories.map((c, i) => ({
     id: c.id,
-    name: c.name,
+    name: categoryName(t, c.id, c.name),
     icon: c.icon,
     panel:
       lists[i].length > 0 ? (
         <ul className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {lists[i].map((course) => (
             <li key={course.id} className="flex">
-              <CourseCard course={course} locale={locale} href={register} />
+              <CourseCard course={course} locale={locale} href={withLocale(locale, `/courses/${course.id}`)} />
             </li>
           ))}
         </ul>

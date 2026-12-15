@@ -23,6 +23,10 @@ services:
         value: "off"
       - key: MONGODB_DB
         value: anvil_academy
+      # The address search engines should treat as the real one (canonical links, sitemap.xml, link previews).
+      # Change it here when the domain changes.
+      - key: SITE_URL
+        value: https://anvilacademy.run.place
       # The values below are asked for once, when the Blueprint is created.
       - key: MONGODB_URI
         sync: false

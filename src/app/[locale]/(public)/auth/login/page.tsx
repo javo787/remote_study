@@ -9,11 +9,13 @@ import { demoDataEnabled } from "@/server/db";
 import { DEMO_PASSWORD } from "@/server/db/seed";
 import { getCurrentUser } from "@/server/auth";
 import { getFirebaseWebConfig } from "@/server/firebase-config";
+import { pageMetadata } from "@/lib/seo";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
-  return { title: getDictionary(locale).auth.login.title };
+  const t = getDictionary(locale);
+  return pageMetadata({ locale, path: "/auth/login", title: t.auth.login.title, description: t.meta.description, index: false });
 }
 
 export default async function LoginPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string }> }) {

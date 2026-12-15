@@ -3,8 +3,22 @@ import type { DeepPartial, Dictionary } from "./en";
 /** Tajik (Cyrillic). Every key is translated; anything added to `en` later falls back to English. Needs a native review. */
 export const tg: DeepPartial<Dictionary> = {
   meta: {
-    title: "Anvil Academy — курсҳои онлайнии мустақим ва сабтшуда",
-    description: "Дарсҳои мустақим ва курсҳои сабтшуда аз омӯзгороне, ки худашон дар соҳа кор мекунанд.",
+    title: "Anvil Academy — омодагӣ ба ММТ ва забони англисӣ онлайн дар Тоҷикистон",
+    description: "Дарсҳои мустақими онлайн, дарсҳои сабтшуда ва тестҳо барои хонандагони Тоҷикистон: омодагӣ ба ММТ ва забони англисӣ.",
+  },
+  seo: {
+    courses: {
+      title: "Курсҳои онлайн: омодагӣ ба ММТ ва забони англисӣ",
+      description: "Курсҳо барои хонандагони Тоҷикистон: омодагӣ ба ММТ ва забони англисӣ. Дарсҳои мустақим ва сабтшуда, нархҳо бо сомонӣ.",
+    },
+    category: {
+      title: "{category}: курсҳои онлайн дар Тоҷикистон",
+      description: "{category}: курсҳои онлайн барои хонандагони Тоҷикистон. Дарсҳои мустақим ва сабтшуда аз омӯзгорони Anvil Academy.",
+    },
+    instructors: {
+      title: "Омӯзгорони ММТ ва забони англисӣ",
+      description: "Омӯзгорони Anvil Academy, ки ба хонандагони Тоҷикистон аз ММТ ва забони англисӣ онлайн дарс мегӯянд.",
+    },
   },
   common: {
     search: "Ҷустуҷӯ…",
@@ -177,6 +191,19 @@ export const tg: DeepPartial<Dictionary> = {
     teachingTrend: "Набзи платформа",
   },
   public: {
+    categories: {
+      mmt: "Омодагӣ ба ММТ",
+      english: "Забони англисӣ",
+      math: "Математика",
+      natural: "Физика, химия, биология",
+      other: "Дигар",
+    },
+    coursePage: {
+      program: "Барномаи курс",
+      teacher: "Омӯзгор",
+      enroll: "Сабти ном",
+      codeHint: "Рамзи курсро аз омӯзгор гирифтаед? Сабти ном кунед ва онро дар саҳифаи «Тестҳо» ворид кунед.",
+    },
     nav: {
       home: "Асосӣ",
       courses: "Курсҳо",
@@ -185,7 +212,7 @@ export const tg: DeepPartial<Dictionary> = {
       about: "Дар бораи мо",
     },
     hero: {
-      tagline: "Дониш ояндаи шуморо месозад",
+      tagline: "Омодагӣ ба ММТ ва забони англисӣ онлайн",
       body: "Дарсҳои мустақим ва курсҳои сабтшуда аз омӯзгороне, ки худашон дар соҳа кор мекунанд. Бо суръати худ омӯзед ва аз шахси воқеӣ бозгашт гиред.",
       searchPlaceholder: "Ҷустуҷӯи Python, тарроҳӣ…",
       search: "Ҷустуҷӯ",

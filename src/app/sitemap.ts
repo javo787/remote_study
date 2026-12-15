@@ -1,0 +1,21 @@
+import type { MetadataRoute } from "next";
+import { LOCALES } from "@/lib/i18n";
+import { languageAlternates, localeUrl } from "@/lib/seo";
+import { listPublicCourses } from "@/server/dal/courses.dal";
+
+// Built on request, so a newly published course appears without a redeploy.
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const courses = await listPublicCourses({ limit: 1000 });
+  const categories = [...new Set(courses.map((c) => c.categoryId))];
+  const paths = [
+    "",
+    // An empty catalogue says `noindex`, so it is not offered either.
+    ...(courses.length ? ["/courses"] : []),
+    "/instructors",
+    ...categories.map((id) => `/courses?category=${encodeURIComponent(id)}`),
+    ...courses.map((c) => `/courses/${encodeURIComponent(c.id)}`),
+  ];
+  return paths.flatMap((path) => LOCALES.map((locale) => ({ url: localeUrl(locale, path), alternates: { languages: languageAlternates(path) } })));
+}

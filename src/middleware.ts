@@ -19,7 +19,10 @@ export function middleware(req: NextRequest) {
     const target = isLocale(fromCookie) ? fromCookie : detectLocale(req.headers.get("accept-language")) ?? DEFAULT_LOCALE;
     const url = req.nextUrl.clone();
     url.pathname = `/${target}${pathname === "/" ? "" : pathname}`;
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    // The destination depends on the visitor, so no cache may hand one visitor's redirect to another.
+    res.headers.set("Vary", "Accept-Language, Cookie");
+    return res;
   }
 
   const area = rest.split("/")[1] ?? "";

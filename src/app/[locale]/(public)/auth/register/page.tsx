@@ -7,11 +7,13 @@ import { getDictionary, withLocale } from "@/lib/i18n";
 import { homeForRole } from "@/lib/rbac";
 import { getCurrentUser } from "@/server/auth";
 import { getFirebaseWebConfig } from "@/server/firebase-config";
+import { pageMetadata } from "@/lib/seo";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
-  return { title: getDictionary(locale).auth.register.title };
+  const t = getDictionary(locale);
+  return pageMetadata({ locale, path: "/auth/register", title: t.auth.register.title, description: t.meta.description, index: false });
 }
 
 export default async function RegisterPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ role?: string }> }) {

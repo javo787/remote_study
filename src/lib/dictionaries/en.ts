@@ -8,8 +8,23 @@ type Widen<T> = T extends string
 
 export const en = {
   meta: {
-    title: "Anvil Academy — live and recorded online courses",
-    description: "Live classes and recorded courses from instructors who still do the work.",
+    title: "Anvil Academy — MMT prep and English online in Tajikistan",
+    description: "Live online classes, recorded lessons and tests for school students in Tajikistan: preparation for the MMT entrance exam and English.",
+  },
+  /** Page titles and descriptions search engines see (the home page uses `meta`). */
+  seo: {
+    courses: {
+      title: "Online courses: MMT prep and English",
+      description: "Courses for school students in Tajikistan: MMT entrance exam preparation and English. Live classes and recordings, prices in somoni.",
+    },
+    category: {
+      title: "{category}: online courses in Tajikistan",
+      description: "{category}: online courses for school students in Tajikistan. Live classes and recordings from Anvil Academy teachers.",
+    },
+    instructors: {
+      title: "Teachers of MMT prep and English",
+      description: "The Anvil Academy teachers who run online MMT preparation and English classes for students in Tajikistan.",
+    },
   },
   common: {
     search: "Search…",
@@ -161,9 +176,23 @@ export const en = {
     teachingTrend: "Platform pulse",
   },
   public: {
+    /** Names of the built-in course categories; categories added later keep the name stored with them. */
+    categories: {
+      mmt: "MMT preparation",
+      english: "English",
+      math: "Mathematics",
+      natural: "Physics, chemistry, biology",
+      other: "Other",
+    },
+    coursePage: {
+      program: "Course programme",
+      teacher: "Teacher",
+      enroll: "Sign up",
+      codeHint: "Have a course code from your teacher? Sign up and enter it on the Tests page.",
+    },
     nav: { home: "Home", courses: "Courses", instructors: "Instructors", blog: "Blog", about: "About" },
     hero: {
-      tagline: "Where Knowledge Shapes Your Future",
+      tagline: "MMT prep and English, online",
       body: "Live classes and recorded courses from instructors who still do the work. Learn on your schedule and get feedback from a real person.",
       searchPlaceholder: "Search Python, Design…",
       search: "Search",

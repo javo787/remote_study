@@ -4,6 +4,7 @@ import "@fontsource-variable/inter";
 import "../globals.css";
 import { Providers } from "@/components/layout/Providers";
 import { getDictionary, isLocale } from "@/lib/i18n";
+import { SITE_NAME, siteUrl } from "@/lib/seo";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -11,9 +12,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   if (!isLocale(locale)) return {};
   const t = getDictionary(locale);
   return {
-    title: { default: t.meta.title, template: "%s · Anvil Academy" },
+    metadataBase: new URL(siteUrl()),
+    title: { default: t.meta.title, template: `%s · ${SITE_NAME}` },
     description: t.meta.description,
-    applicationName: "Anvil Academy",
+    applicationName: SITE_NAME,
+    // Ownership proof for Google Search Console and Yandex Webmaster; nothing is printed while unset.
+    verification: { google: process.env.GOOGLE_SITE_VERIFICATION, yandex: process.env.YANDEX_VERIFICATION },
   };
 }
 

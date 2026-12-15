@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Keep <title> and the meta tags in <head> for everyone. By default Next streams them into <body> for user agents it
+  // does not list as bots, and TelegramBot is not listed: links shared in Telegram could come without a preview.
+  htmlLimitedBots: /.*/,
   // Self-contained server bundle for the Docker image (ignored on Vercel).
   output: "standalone",
   // Keep native/heavy server libraries out of the bundler.

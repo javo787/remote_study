@@ -42,7 +42,7 @@ Cloudflare → ваш домен → **DNS → Records**.
 ## Шаг 5. Firebase и настройки сайта
 
 1. Firebase Console → Authentication → Settings → **Authorized domains** → добавьте `school.tj` (и `www.school.tj`). Без этого вход через Google на новом домене не заработает.
-2. В Render переменные окружения менять не надо: `AUTH_TRUST_HOST=true` уже стоит, и сайт верит адресу, который пришёл через Cloudflare.
+2. Замените `SITE_URL` в `render.yaml` на `https://school.tj` (ваш домен) — иначе поисковики будут считать главным старый адрес. `AUTH_TRUST_HOST=true` уже стоит, менять его не надо.
 3. Если «будильник» (бот, который не даёт Render засыпать) бьёт в старый адрес `onrender.com`, оставьте так: запросы идут прямо в Render, мимо Cloudflare, и никакие защиты Cloudflare его не заблокируют.
 
 ## Что оставить как есть

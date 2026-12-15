@@ -46,6 +46,12 @@ export function getDictionary(locale: Locale): Dictionary {
   return d;
 }
 
+/** A built-in course category in the reader's language; any other keeps its stored name. */
+export function categoryName(t: Dictionary, id: string, stored: string): string {
+  const names: Record<string, string> = t.public.categories;
+  return Object.hasOwn(names, id) ? names[id]! : stored;
+}
+
 /** Tiny `{name}` interpolation. */
 export function fmt(template: string, vars: Record<string, string | number> = {}): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
