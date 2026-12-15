@@ -6,6 +6,7 @@ import { parseMeetingUrl } from "@/lib/meeting-url";
 import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { notifyUsers } from "@/server/notify";
+import { attendanceCounts } from "./attendance.dal";
 
 export interface CalendarEventDto {
   id: string;
@@ -145,7 +146,8 @@ export async function listTeacherSessions() {
   const starters = [...new Set(rows.flatMap((s) => (s.startedBy ? [s.startedBy] : [])))];
   const { users } = await getStore();
   const names = new Map((starters.length ? await users.find({ id: { $in: starters } }, { fields: ["id", "name"] }) : []).map((u) => [u.id, u.name]));
-  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined }));
+  const counts = await attendanceCounts(rows);
+  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined, attendance: counts.get(s.id) ?? { marked: 0, present: 0, total: 0 } }));
 }
 
 export async function createSession(input: { courseId: string; title: string; startsAt: string; durationMin: number; meetingUrl?: string }) {

@@ -28,3 +28,11 @@ export class BroadcastError extends Error {
     this.name = "BroadcastError";
   }
 }
+
+/** A refusal while marking attendance, with a reason the screen can explain. */
+export class AttendanceError extends Error {
+  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany") {
+    super(code);
+    this.name = "AttendanceError";
+  }
+}

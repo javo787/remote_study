@@ -6,6 +6,7 @@ import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, Less
 import { courseMinutes, lessonCount } from "@/server/db/schema";
 import { notifyUsers } from "@/server/notify";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { attendanceByStudent, attendanceOf, type StudentAttendanceDto } from "./attendance.dal";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
 /* -------------------------------------------------------------------------- */
@@ -38,6 +39,8 @@ export interface RosterEntryDto {
   progress: number;
   state: "completed" | "inProgress" | "notStarted";
   enrolledAt: string;
+  /** Lessons attended / lessons marked in the class register. Only on the roster of one course. */
+  attendance?: { present: number; marked: number };
 }
 
 export interface ReviewDto {
@@ -209,6 +212,8 @@ export interface StudentCourseDetail {
   modules: Array<{ id: string; title: string; minutes: number; lessons: LessonView[] }>;
   nextLesson?: LessonView;
   sessions: Array<{ id: string; title: string; startsAt: string; durationMin: number; status: string }>;
+  /** What the mentor in the room has marked for this student. */
+  attendance: StudentAttendanceDto;
   certificateId?: string;
 }
 
@@ -230,11 +235,12 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
   }));
   const total = course.lessonsCount;
   const now = Date.now();
-  const [upcoming, cert, lk] = await Promise.all([
+  const [upcoming, cert, lk, register] = await Promise.all([
     // A lesson the mentor has already started ("live") is still on the list: that is exactly when students look for it.
     sessionCol.find({ courseId, status: { $in: ["scheduled", "live"] } }),
     certificates.findOne({ courseId, studentId: user.id, status: "issued" }, { fields: ["id"] }),
     lookupFor([course]),
+    attendanceOf(user.id, courseId),
   ]);
   return {
     course: toCourseDto(course, lk),
@@ -251,6 +257,7 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .slice(0, 4)
       .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, durationMin: s.durationMin, status: s.status })),
+    attendance: register,
     certificateId: cert?.id,
   };
 }
@@ -378,7 +385,10 @@ export async function listCourseRoster(courseId: string): Promise<RosterEntryDto
   await assertPermission("course:view-students");
   await ownedCourse(courseId);
   const { enrollments } = await getStore();
-  return (await toRosters(await enrollments.find({ courseId }))).sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+  const [rows, register] = await Promise.all([toRosters(await enrollments.find({ courseId })), attendanceByStudent(courseId)]);
+  return rows
+    .map((r) => ({ ...r, attendance: register.get(r.student.id) ?? { present: 0, marked: 0 } }))
+    .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
 }
 
 /** Ids of the courses the current user may manage, optionally narrowed to one course. */
