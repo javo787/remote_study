@@ -330,6 +330,24 @@ export const en = {
       "assignment-new": { title: "New assignment", body: "{course}: {title}" },
     },
   },
+  /** "Install the app" offer (bottom sheet after registration, card in settings). */
+  pwa: {
+    title: "Install Anvil Academy",
+    subtitle: "Open your classes from the home screen, like any other app.",
+    benefits: ["Opens faster on a slow connection", "Class and homework reminders on your phone", "Full screen, no browser bars"],
+    install: "Install",
+    later: "Not now",
+    close: "Close",
+    done: "Got it",
+    ios: {
+      why: "On iPhone, class reminders arrive only in the installed app.",
+      intro: "In Safari it takes three taps:",
+      steps: ["Tap Share in the Safari toolbar", "Choose \u201cAdd to Home Screen\u201d", "Tap \u201cAdd\u201d in the top corner"],
+    },
+    inApp: "This browser cannot install apps. Open this page in Safari and add it from there.",
+    installed: "The app is installed on this device.",
+    card: { title: "App for your phone", subtitle: "Add Anvil Academy to your home screen and open the platform in one tap." },
+  },
   auth: {
     login: {
       title: "Welcome Back",
