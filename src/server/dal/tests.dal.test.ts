@@ -5,6 +5,7 @@ import type { Role } from "@/types";
 let current: { id: string; role: Role; name: string; email: string; hue: number };
 
 vi.mock("@/server/auth", () => ({
+  getCurrentUser: async () => current,
   assertPermission: async (permission: string) => {
     const { can } = await import("@/lib/rbac");
     const { ForbiddenError } = await import("@/server/errors");
@@ -158,6 +159,50 @@ describe("access", () => {
     await expect(dal.joinCourse("WRONGONE")).rejects.toThrow("badCode");
     expect(await dal.joinCourse(` ${code.toLowerCase()} `)).toEqual({ courseTitle: "ММТ" });
     await expect(dal.startAttempt(testId)).resolves.toBeTruthy();
+  });
+});
+
+describe("enrolling from a course page", () => {
+  const setPrice = async (price: number) => (await getStore()).courses.update({ id: "c1" }, { $set: { price } });
+
+  it("puts a student on a free course once, however many times it is pressed", async () => {
+    await setPrice(0);
+    student("s2");
+    expect(await dal.getEnrollmentState("c1")).toEqual({ role: "student", enrolled: false });
+    await expect(Promise.all([dal.enrollInCourse("c1"), dal.enrollInCourse("c1")])).resolves.toHaveLength(2);
+    const store = await getStore();
+    expect(await store.enrollments.count({ studentId: "s2", courseId: "c1" })).toBe(1);
+    expect(await dal.getEnrollmentState("c1")).toEqual({ role: "student", enrolled: true });
+  });
+
+  it("leaves a paid course to the teacher's code", async () => {
+    await setPrice(500);
+    student("s2");
+    await expect(dal.enrollInCourse("c1")).rejects.toThrow("paidCourse");
+    teacher();
+    const code = await dal.renewJoinCode("c1");
+    student("s2");
+    expect(await dal.joinCourse(code, "c1")).toEqual({ courseTitle: "ММТ" });
+    expect((await dal.getEnrollmentState("c1")).enrolled).toBe(true);
+  });
+
+  it("refuses a code that belongs to another course, and unpublished or unknown courses", async () => {
+    await setPrice(0);
+    const store = await getStore();
+    await store.courses.insert({ id: "c2", title: "English", instructorId: "teacher", status: "draft", studentsCount: 0, price: 0 } as never);
+    teacher();
+    const code = await dal.renewJoinCode("c1");
+    student("s2");
+    await expect(dal.joinCourse(code, "c2")).rejects.toThrow("badCode");
+    await expect(dal.enrollInCourse("c2")).rejects.toThrow("Not found");
+    await expect(dal.enrollInCourse("nope")).rejects.toThrow("Not found");
+  });
+
+  it("is for students only", async () => {
+    await setPrice(0);
+    teacher();
+    await expect(dal.enrollInCourse("c1")).rejects.toThrow("notStudent");
+    expect(await dal.getEnrollmentState("c1")).toEqual({ role: "teacher", enrolled: false });
   });
 });
 

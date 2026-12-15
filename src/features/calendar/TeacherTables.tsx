@@ -1,7 +1,8 @@
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
+import Link from "@/components/ui/Link";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { formatDateTime, formatTime } from "@/lib/date";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { listTeacherAssignments, listTeacherSessions } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
 import { CancelSessionButton, CloseAssignmentButton, SessionLinkModal } from "./TeacherControls";
@@ -30,6 +31,7 @@ export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale
             <TH>{tt.starts}</TH>
             <TH>{tt.duration}</TH>
             <TH>{t.teacher.schedule.linkColumn}</TH>
+            <TH>{t.teacher.schedule.attendance.column}</TH>
             <TH>{tt.status}</TH>
             <TH>
               <span className="sr-only">{tt.actions}</span>
@@ -37,7 +39,7 @@ export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale
           </tr>
         </THead>
         <tbody>
-          {sessions.length === 0 && <TableEmpty colSpan={6}>{t.teacher.schedule.empty}</TableEmpty>}
+          {sessions.length === 0 && <TableEmpty colSpan={7}>{t.teacher.schedule.empty}</TableEmpty>}
           {sessions.map((s) => (
             <TR key={s.id}>
               <TD>
@@ -53,6 +55,15 @@ export function SessionsTable({ sessions, locale }: { sessions: Sessions; locale
                   <p className="text-muted">{t.teacher.schedule.link.none}</p>
                 )}
                 {s.startedAt && <p className="text-xs text-muted">{fmt(t.teacher.schedule.link.startedBy, { time: formatTime(s.startedAt, locale), name: s.startedByName ?? "?" })}</p>}
+              </TD>
+              <TD className="whitespace-nowrap">
+                {s.status === "cancelled" ? (
+                  <span className="text-muted">—</span>
+                ) : (
+                  <Link href={withLocale(locale, `/teacher/schedule/${s.id}`)} className="font-medium text-ink underline-offset-2 hover:underline">
+                    {s.attendance.marked > 0 ? fmt(t.teacher.schedule.attendance.of, { present: s.attendance.present, total: s.attendance.total }) : t.teacher.schedule.attendance.open}
+                  </Link>
+                )}
               </TD>
               <TD>
                 <StatusBadge status={s.status} locale={locale} />
