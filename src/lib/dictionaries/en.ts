@@ -980,6 +980,8 @@ export const en = {
         "teacher/reviews": "Teacher · Reviews",
         "teacher/messages": "Teacher · Messages",
         "teacher/settings": "Teacher · Settings",
+        mentor: "Mentor · Broadcasts",
+        "mentor/settings": "Mentor · Settings",
         admin: "Admin · Overview",
         "admin/users": "Admin · Users",
         "admin/courses": "Admin · Courses",

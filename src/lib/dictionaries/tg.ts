@@ -1322,6 +1322,8 @@ export const tg: DeepPartial<Dictionary> = {
         "teacher/reviews": "Омӯзгор · Шарҳҳо",
         "teacher/messages": "Омӯзгор · Паёмҳо",
         "teacher/settings": "Омӯзгор · Танзимот",
+        mentor: "Ментор · Пахши мустақим",
+        "mentor/settings": "Ментор · Танзимот",
         admin: "Админ · Шарҳи умумӣ",
         "admin/users": "Админ · Корбарон",
         "admin/courses": "Админ · Курсҳо",

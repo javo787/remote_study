@@ -1,5 +1,4 @@
 import Link from "@/components/ui/Link";
-import { Button } from "@/components/ui/Button";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
@@ -12,7 +11,6 @@ import { MarkSubmittedButton } from "./MarkSubmittedButton";
 
 export function UpcomingEvents({ events, locale, role, courseHref }: { events: CalendarEventDto[]; locale: Locale; role: Role; courseHref: (courseId: string) => string }) {
   const t = getDictionary(locale);
-  const now = Date.now();
   return (
     <RimCard>
       <SectionTitle title={t.calendar.upcoming} />
@@ -21,7 +19,6 @@ export function UpcomingEvents({ events, locale, role, courseHref }: { events: C
       ) : (
         <ul className="space-y-3">
           {events.map((e) => {
-            const soon = e.kind === "session" && new Date(e.at).getTime() - now <= 15 * 60_000;
             return (
               <li key={e.id} className="rounded-2xl bg-raised p-3.5">
                 <div className="flex items-start gap-3">
@@ -38,14 +35,11 @@ export function UpcomingEvents({ events, locale, role, courseHref }: { events: C
                     </p>
                   </div>
                 </div>
-                <div className="mt-3 ps-11">
-                  {e.kind === "assignment" && role === "student" && <MarkSubmittedButton assignmentId={e.id} />}
-                  {e.kind === "session" && (
-                    <Button size="sm" variant={soon ? "solid" : "outline"} disabled={!soon}>
-                      {t.calendar.join}
-                    </Button>
-                  )}
-                </div>
+                {e.kind === "assignment" && role === "student" && (
+                  <div className="mt-3 ps-11">
+                    <MarkSubmittedButton assignmentId={e.id} />
+                  </div>
+                )}
               </li>
             );
           })}
