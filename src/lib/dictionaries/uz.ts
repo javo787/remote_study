@@ -202,7 +202,10 @@ export const uz: DeepPartial<Dictionary> = {
       program: "Kurs dasturi",
       teacher: "Oʻqituvchi",
       enroll: "Roʻyxatdan oʻtish",
-      codeHint: "Oʻqituvchidan kurs kodini oldingizmi? Roʻyxatdan oʻting va uni «Testlar» sahifasida kiriting.",
+      codeHint: "Oʻqituvchidan kurs kodini oldingizmi? Roʻyxatdan oʻting va uni darhol shaxsiy kabinetda kiriting.",
+      enrollNow: "Kursga yozilish",
+      continue: "Oʻqishni davom ettirish",
+      paidHint: "Kurs pullik: oʻqituvchi bergan kodni kiriting.",
     },
     nav: {
       home: "Bosh sahifa",
@@ -1051,6 +1054,7 @@ export const uz: DeepPartial<Dictionary> = {
       notOpen: "Bu test hozir yopiq.",
       badCode: "Bunday kodli kurs yoʻq.",
       notStudent: "Kod bilan faqat oʻquvchilar qoʻshiladi.",
+      paidCourse: "Kurs pullik: oʻqituvchining kodi bilan qoʻshiling.",
     },
     results: {
       publish: "Oʻquvchilarga ochish",
@@ -1099,7 +1103,7 @@ export const uz: DeepPartial<Dictionary> = {
       ruleProctor: "Sahifadan chiqish, ekranni boʻlish va skrinshot qayd etiladi. {n}-qoidabuzarlikda test toʻxtaydi.",
       join: "Kursga qoʻshilish",
       joinHint: "Oʻqituvchidan olingan kod",
-      joinBody: "Oʻqituvchi bergan kodni kiriting — kursingiz testlari shu yerda paydo boʻladi.",
+      joinBody: "Kursga qoʻshilish uchun oʻqituvchi bergan kodni kiriting.",
       addCourse: "Kurs qoʻshish",
       joinButton: "Qoʻshilish",
       joined: "Siz «{course}» kursiga qoʻshildingiz.",
@@ -1142,7 +1146,7 @@ export const uz: DeepPartial<Dictionary> = {
     },
     join: {
       title: "Qoʻshilish kodi",
-      hint: "Oʻquvchilar kursga qoʻshilish uchun bu kodni «Testlar» sahifasida kiritadi.",
+      hint: "Oʻquvchilar kursga qoʻshilish uchun bu kodni shaxsiy kabinetda yoki kurs sahifasida kiritadi.",
       create: "Kod yaratish",
       renew: "Yangi kod",
     },

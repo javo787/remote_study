@@ -188,7 +188,10 @@ export const en = {
       program: "Course programme",
       teacher: "Teacher",
       enroll: "Sign up",
-      codeHint: "Have a course code from your teacher? Sign up and enter it on the Tests page.",
+      codeHint: "Have a course code from your teacher? Sign up and enter it right in your cabinet.",
+      enrollNow: "Enroll",
+      continue: "Continue learning",
+      paidHint: "This course is paid: enter the code your teacher gave you.",
     },
     nav: { home: "Home", courses: "Courses", instructors: "Instructors", blog: "Blog", about: "About" },
     hero: {
@@ -804,6 +807,7 @@ export const en = {
       notOpen: "This test is not open.",
       badCode: "There is no course with this code.",
       notStudent: "Only students can join with a code.",
+      paidCourse: "This course is paid: join it with the code from your teacher.",
     },
     results: {
       publish: "Open for students",
@@ -852,7 +856,7 @@ export const en = {
       ruleProctor: "Leaving the page, splitting the screen or taking a screenshot is recorded. The test stops after violation number {n}.",
       join: "Join a course",
       joinHint: "Code from your teacher",
-      joinBody: "Enter the code from your teacher and your course tests will appear here.",
+      joinBody: "Enter the code from your teacher to join your course.",
       addCourse: "Add a course",
       joinButton: "Join",
       joined: "You joined “{course}”.",
@@ -895,7 +899,7 @@ export const en = {
     },
     join: {
       title: "Join code",
-      hint: "Students enter this code on the Tests page to join the course.",
+      hint: "Students enter this code in their cabinet, or on the course page, to join the course.",
       create: "Create code",
       renew: "New code",
     },
