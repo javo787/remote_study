@@ -428,6 +428,7 @@ export const tg: DeepPartial<Dictionary> = {
     },
     social: {
       google: "Идома бо Google",
+      apple: "Идома бо Apple",
       or: "ё",
     },
     forgot: {
@@ -664,7 +665,7 @@ export const tg: DeepPartial<Dictionary> = {
       confirm: "Рамзи навро такрор кунед",
       submit: "Навсозии рамз",
       updated: "Рамз навсозӣ шуд.",
-      googleNote: "Бо Google ворид мешавед? Рамзи шумо дар ҳисоби Google-и шумо идора мешавад.",
+      socialNote: "Бо Google ё Apple ворид мешавед? Рамзи шумо дар ҳамон ҳисоб идора мешавад.",
     },
     preferences: {
       title: "Афзалиятҳо",

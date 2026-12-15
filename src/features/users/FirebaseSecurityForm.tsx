@@ -69,7 +69,7 @@ export function FirebaseSecurityForm({ config, email }: { config: FirebaseWebCon
       <Button type="submit" size="lg" disabled={pending} aria-busy={pending}>
         {pending ? t.common.saving : s.submit}
       </Button>
-      <p className="text-xs text-muted">{s.googleNote}</p>
+      <p className="text-xs text-muted">{s.socialNote}</p>
     </form>
   );
 }

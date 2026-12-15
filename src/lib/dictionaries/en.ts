@@ -365,7 +365,7 @@ export const en = {
       passwordHint: "At least 8 characters.",
       verifyNote: "We will email you a link to confirm your address.",
     },
-    social: { google: "Continue with Google", or: "or" },
+    social: { google: "Continue with Google", apple: "Continue with Apple", or: "or" },
     forgot: {
       title: "Forgot password?",
       subtitle: "Enter your email and we will send you a link to reset it.",
@@ -557,7 +557,7 @@ export const en = {
       confirm: "Confirm new password",
       submit: "Update password",
       updated: "Password updated.",
-      googleNote: "Signed in with Google? Your password is managed in your Google account.",
+      socialNote: "Signed in with Google or Apple? Your password is managed in that account.",
     },
     preferences: { title: "Preferences", language: "Interface language", theme: "Theme" },
   },

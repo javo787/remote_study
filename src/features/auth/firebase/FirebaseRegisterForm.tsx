@@ -12,8 +12,8 @@ import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { withLocale } from "@/lib/i18n";
 import { PasswordInput } from "../PasswordInput";
 import { registerSchema } from "../schema";
-import { registerWithEmail, signInWithGoogle } from "./client";
-import { GoogleButton, OrDivider } from "./GoogleButton";
+import { registerWithEmail, signInWithApple, signInWithGoogle } from "./client";
+import { AppleButton, GoogleButton, OrDivider } from "./SocialButtons";
 import { useFirebaseFlow } from "./useFirebaseFlow";
 
 export function FirebaseRegisterForm({ config, defaultRole = "student" }: { config: FirebaseWebConfig; defaultRole?: "student" | "teacher" }) {
@@ -63,7 +63,10 @@ export function FirebaseRegisterForm({ config, defaultRole = "student" }: { conf
           </div>
         </fieldset>
 
-        <GoogleButton label={t.auth.social.google} disabled={loading} onClick={() => run(async () => finish(await signInWithGoogle(config, locale), { role }))} />
+        <div className="space-y-3">
+          <GoogleButton label={t.auth.social.google} disabled={loading} onClick={() => run(async () => finish(await signInWithGoogle(config, locale), { role }))} />
+          <AppleButton label={t.auth.social.apple} disabled={loading} onClick={() => run(async () => finish(await signInWithApple(config, locale), { role }))} />
+        </div>
         <OrDivider label={t.auth.social.or} />
 
         {errorText && error !== "invalid" && <Alert tone="bad">{errorText}</Alert>}

@@ -19,8 +19,10 @@ const ERROR_KEY: Record<string, string> = {
   "auth/too-many-requests": "tooMany",
   "auth/network-request-failed": "network",
   "auth/popup-blocked": "popupBlocked",
+  // The same address is already registered with another provider (e.g. Google first, now Apple).
+  "auth/account-exists-with-different-credential": "emailTaken",
 };
-/** The person closed the Google window — not an error worth showing. */
+/** The person closed the Google / Apple window — not an error worth showing. */
 const SILENT = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"]);
 
 export const errorCode = (err: unknown) => (typeof err === "object" && err && "code" in err ? String((err as { code: unknown }).code) : "");
@@ -52,7 +54,7 @@ export function useFirebaseFlow(config: FirebaseWebConfig, next?: string) {
             ? t.auth.register.exists
             : (errors[error] ?? t.auth.errors.generic);
 
-  /** Runs a Firebase job; a thrown Firebase error becomes `error`, the Google-popup-closed case is ignored. */
+  /** Runs a Firebase job; a thrown Firebase error becomes `error`, a closed Google / Apple window is ignored. */
   const run = (job: () => Promise<void>, onError?: (code: string) => boolean) => {
     setError(null);
     setBusy(true);
@@ -62,6 +64,8 @@ export function useFirebaseFlow(config: FirebaseWebConfig, next?: string) {
       } catch (err) {
         const code = errorCode(err);
         if (SILENT.has(code) || onError?.(code)) return;
+        // An unmapped code shows only the generic text; keep the code in the console to debug provider setup.
+        if (!ERROR_KEY[code]) console.warn("Firebase sign-in failed:", code || err);
         setError(ERROR_KEY[code] ?? "generic");
       } finally {
         setBusy(false);

@@ -11,8 +11,8 @@ import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { withLocale } from "@/lib/i18n";
 import { PasswordInput } from "../PasswordInput";
 import { loginSchema } from "../schema";
-import { signInWithEmail, signInWithGoogle } from "./client";
-import { GoogleButton, OrDivider } from "./GoogleButton";
+import { signInWithApple, signInWithEmail, signInWithGoogle } from "./client";
+import { AppleButton, GoogleButton, OrDivider } from "./SocialButtons";
 import { useFirebaseFlow } from "./useFirebaseFlow";
 
 export function FirebaseLoginForm({ config, next }: { config: FirebaseWebConfig; next?: string }) {
@@ -41,7 +41,10 @@ export function FirebaseLoginForm({ config, next }: { config: FirebaseWebConfig;
       <p className="mt-2 text-muted">{t.auth.login.subtitle}</p>
 
       <div className="mt-8">
-        <GoogleButton label={t.auth.social.google} disabled={loading} onClick={() => run(async () => finish(await signInWithGoogle(config, locale)))} />
+        <div className="space-y-3">
+          <GoogleButton label={t.auth.social.google} disabled={loading} onClick={() => run(async () => finish(await signInWithGoogle(config, locale)))} />
+          <AppleButton label={t.auth.social.apple} disabled={loading} onClick={() => run(async () => finish(await signInWithApple(config, locale)))} />
+        </div>
         <OrDivider label={t.auth.social.or} />
       </div>
 
