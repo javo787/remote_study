@@ -428,6 +428,7 @@ export const uz: DeepPartial<Dictionary> = {
     },
     social: {
       google: "Google orqali davom etish",
+      apple: "Apple orqali davom etish",
       or: "yoki",
     },
     forgot: {
@@ -664,7 +665,7 @@ export const uz: DeepPartial<Dictionary> = {
       confirm: "Yangi parolni takrorlang",
       submit: "Parolni yangilash",
       updated: "Parol yangilandi.",
-      googleNote: "Google orqali kirdingizmi? Parolingiz Google hisobingizda boshqariladi.",
+      socialNote: "Google yoki Apple orqali kirdingizmi? Parolingiz oʻsha hisobda boshqariladi.",
     },
     preferences: {
       title: "Afzalliklar",

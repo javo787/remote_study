@@ -357,7 +357,7 @@ export const ru: DeepPartial<Dictionary> = {
       passwordHint: "Не менее 8 символов.",
       verifyNote: "Мы отправим письмо со ссылкой для подтверждения адреса.",
     },
-    social: { google: "Продолжить через Google", or: "или" },
+    social: { google: "Продолжить через Google", apple: "Продолжить через Apple", or: "или" },
     forgot: {
       title: "Забыли пароль?",
       subtitle: "Введите e-mail — мы отправим ссылку для сброса.",
@@ -520,7 +520,7 @@ export const ru: DeepPartial<Dictionary> = {
       confirm: "Повторите новый пароль",
       submit: "Обновить пароль",
       updated: "Пароль обновлён.",
-      googleNote: "Входите через Google? Пароль управляется в вашем аккаунте Google.",
+      socialNote: "Входите через Google или Apple? Пароль управляется в этом аккаунте.",
     },
     preferences: { title: "Предпочтения", language: "Язык интерфейса", theme: "Тема" },
   },

@@ -56,6 +56,22 @@ export async function signInWithGoogle(config: FirebaseWebConfig, locale: string
   return token;
 }
 
+/**
+ * Apple sign-in (Firebase provider "apple.com"). A popup, like Google: a redirect needs third-party storage for the
+ * Firebase domain, which Safari blocks while the site lives on another domain than `authDomain`.
+ * Apple shares the name only on the very first sign-in; Firebase keeps it, so later ID tokens still carry it.
+ */
+export async function signInWithApple(config: FirebaseWebConfig, locale: string): Promise<string> {
+  const [api, auth] = await Promise.all([authApi(), getFirebaseAuth(config, locale)]);
+  const provider = new api.OAuthProvider("apple.com");
+  provider.addScope("email");
+  provider.addScope("name");
+  const { user } = await api.signInWithPopup(auth, provider);
+  const token = await user.getIdToken();
+  await api.signOut(auth);
+  return token;
+}
+
 /** Creates the Firebase account, names it and sends the verification email (best effort). */
 export async function registerWithEmail(
   config: FirebaseWebConfig,

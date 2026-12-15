@@ -29,7 +29,10 @@
 
 Без Firebase в настоящей базе нет способа получить админа: демо-аккаунтов там нет специально.
 
-1. console.firebase.google.com → ваш проект → **Authentication → Sign-in method**: включите *Email/Password* и *Google*.
+1. console.firebase.google.com → ваш проект → **Authentication → Sign-in method**: включите *Email/Password*, *Google* и *Apple* (Apple нужен тем, кто сидит с iPhone).
+   - Для *Apple* нужен платный аккаунт Apple Developer Program. На developer.apple.com создайте App ID с Sign in with Apple, затем **Services ID**: домен `PROJECT_ID.firebaseapp.com`, Return URL `https://PROJECT_ID.firebaseapp.com/__/auth/handler`. Создайте ключ **Sign in with Apple** (Key ID и файл `.p8`).
+   - В Firebase у провайдера Apple впишите Services ID, а в блоке *OAuth code flow* — Team ID, Key ID и содержимое ключа.
+   - Войти через Apple можно только с Apple ID с двухфакторной защитой, при входе в iCloud на устройстве. Вход открывается во всплывающем окне, поэтому в Safari его нужно запускать нажатием на кнопку.
 2. **Authentication → Settings → Authorized domains**: добавьте адрес сайта (`anvil-academy.onrender.com` или свой домен). Без этого вход не заработает.
 3. **Project settings → Your apps → Web**: скопируйте `apiKey` и `projectId`.
 4. Первый админ: в `ADMIN_EMAILS` впишите свою почту. Админом вы станете при первом входе с **подтверждённой** почтой (Google подтверждает её сам). Дальше роли меняются в админке.
@@ -140,7 +143,7 @@ npm ci && npm run test:mongo
 
 Это никто не проверял на настоящих сервисах (ни Atlas, ни Firebase, ни Render, ни Oracle).
 
-1. Вход через Google с вашей почтой → в меню виден раздел администратора.
+1. Вход через Google с вашей почтой → в меню виден раздел администратора. С iPhone (Safari): регистрация через Apple, выход и повторный вход через Apple.
 2. Админка → пользователи → сделайте учителя. Учитель создаёт курс и на странице «Студенты курса» получает код.
 3. Второй аккаунт (ученик) вводит код на странице «Тесты».
 4. Учитель создаёт и открывает тест. Ученик проходит его с телефона.
