@@ -1326,6 +1326,8 @@ export const uz: DeepPartial<Dictionary> = {
         "teacher/reviews": "Oʻqituvchi · Sharhlar",
         "teacher/messages": "Oʻqituvchi · Xabarlar",
         "teacher/settings": "Oʻqituvchi · Sozlamalar",
+        mentor: "Mentor · Jonli efir",
+        "mentor/settings": "Mentor · Sozlamalar",
         admin: "Admin · Umumiy koʻrinish",
         "admin/users": "Admin · Foydalanuvchilar",
         "admin/courses": "Admin · Kurslar",

@@ -4,6 +4,7 @@ import type { Role } from "@/types";
 let current: { id: string; role: Role; name: string; email: string; hue: number };
 
 vi.mock("@/server/auth", () => ({
+  getCurrentUser: async () => current,
   assertPermission: async (permission: string) => {
     const { can } = await import("@/lib/rbac");
     const { ForbiddenError } = await import("@/server/errors");
@@ -17,6 +18,7 @@ import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 import { createSession, listTeacherSessions, setSessionMeetingUrl } from "./calendar.dal";
 import * as dal from "./broadcast.dal";
+import { getStudentCourse } from "./courses.dal";
 
 const as = (id: string, role: Role) => {
   current = { id, role, name: id, email: `${id}@x.test`, hue: 0 };
@@ -102,6 +104,22 @@ describe("starting a broadcast", () => {
     as("mentor", "mentor");
     clock(0);
     await expect(dal.startBroadcast("s1")).rejects.toMatchObject({ code: "noLink" });
+  });
+});
+
+describe("what students see once a lesson has been started", () => {
+  it("keeps the lesson on the course page while it is live", async () => {
+    const store = await getStore();
+    await store.courses.update({ id: "c1" }, { $set: { modules: [], lessonsCount: 0, minutes: 0, price: 0 } });
+    await store.enrollments.insert({ id: "e1", courseId: "c1", studentId: "student", lessonsDone: 0, enrolledAt: new Date().toISOString() });
+    await addSession();
+    as("student", "student");
+    expect((await getStudentCourse("c1")).sessions).toMatchObject([{ id: "s1", status: "scheduled" }]);
+    clock(-10);
+    as("mentor", "mentor");
+    await dal.startBroadcast("s1");
+    as("student", "student");
+    expect((await getStudentCourse("c1")).sessions).toMatchObject([{ id: "s1", status: "live" }]);
   });
 });
 

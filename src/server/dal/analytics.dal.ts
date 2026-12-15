@@ -102,7 +102,7 @@ export async function getTeacherOverview() {
 
   const now = Date.now();
   const recentEnrollments = enrollments.slice().sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt)).slice(0, 5);
-  const [people, upcoming] = await Promise.all([loadUsers(recentEnrollments.map((e) => e.studentId)), ids.length ? sessions.find({ courseId: { $in: ids }, status: "scheduled" }) : []]);
+  const [people, upcoming] = await Promise.all([loadUsers(recentEnrollments.map((e) => e.studentId)), ids.length ? sessions.find({ courseId: { $in: ids }, status: { $in: ["scheduled", "live"] } }) : []]);
   const perCourse = new Map<string, number>();
   for (const e of enrollments) perCourse.set(e.courseId, (perCourse.get(e.courseId) ?? 0) + 1);
 

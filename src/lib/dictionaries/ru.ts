@@ -938,6 +938,8 @@ export const ru: DeepPartial<Dictionary> = {
         "teacher/reviews": "Преподаватель · Отзывы",
         "teacher/messages": "Преподаватель · Сообщения",
         "teacher/settings": "Преподаватель · Настройки",
+        mentor: "Ментор · Трансляции",
+        "mentor/settings": "Ментор · Настройки",
         admin: "Админ · Обзор",
         "admin/users": "Админ · Пользователи",
         "admin/courses": "Админ · Курсы",

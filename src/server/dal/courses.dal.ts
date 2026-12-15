@@ -231,7 +231,8 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
   const total = course.lessonsCount;
   const now = Date.now();
   const [upcoming, cert, lk] = await Promise.all([
-    sessionCol.find({ courseId, status: "scheduled" }),
+    // A lesson the mentor has already started ("live") is still on the list: that is exactly when students look for it.
+    sessionCol.find({ courseId, status: { $in: ["scheduled", "live"] } }),
     certificates.findOne({ courseId, studentId: user.id, status: "issued" }, { fields: ["id"] }),
     lookupFor([course]),
   ]);
