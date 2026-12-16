@@ -184,6 +184,7 @@ export const ru: DeepPartial<Dictionary> = {
       courses: "Курсы",
       schedule: "Расписание",
       tests: "Тесты",
+      cards: "Карточки",
       assignments: "Задания",
       students: "Студенты",
       analytics: "Аналитика",
@@ -394,6 +395,8 @@ export const ru: DeepPartial<Dictionary> = {
       "test-new": { title: "Новый тест", body: "{course}: {title}" },
       "assignment-new": { title: "Новое задание", body: "{course}: {title}" },
       "material-new": { title: "Новое в библиотеке", body: "{course}: {title}" },
+      "deck-new": { title: "Новые карточки", body: "{course}: {title}" },
+      "cards-remind": { title: "Пора повторить", body: "Сегодня вас ждут карточки: {count}. Хватит десяти минут." },
     },
   },
   pwa: {

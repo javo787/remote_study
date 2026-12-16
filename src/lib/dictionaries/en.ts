@@ -194,6 +194,7 @@ export const en = {
       courses: "Courses",
       schedule: "Schedule",
       tests: "Tests",
+      cards: "Flashcards",
       assignments: "Assignments",
       students: "Students",
       analytics: "Analytics",
@@ -405,6 +406,8 @@ export const en = {
       "test-new": { title: "New test", body: "{course}: {title}" },
       "assignment-new": { title: "New assignment", body: "{course}: {title}" },
       "material-new": { title: "New in the library", body: "{course}: {title}" },
+      "deck-new": { title: "New flashcards", body: "{course}: {title}" },
+      "cards-remind": { title: "Time to practise", body: "{count} cards are waiting for you today. Ten minutes is enough." },
     },
   },
   /** "Install the app" offer (bottom sheet after registration, card in settings). */

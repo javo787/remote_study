@@ -207,6 +207,7 @@ export const uz: DeepPartial<Dictionary> = {
       courses: "Kurslar",
       schedule: "Jadval",
       tests: "Testlar",
+      cards: "Kartochkalar",
       assignments: "Topshiriqlar",
       students: "Talabalar",
       analytics: "Tahlil",
@@ -467,6 +468,8 @@ export const uz: DeepPartial<Dictionary> = {
         title: "Kutubxonada yangi material",
         body: "{course}: {title}",
       },
+      "deck-new": { title: "Yangi kartochkalar", body: "{course}: {title}" },
+      "cards-remind": { title: "Takrorlash vaqti", body: "Bugun {count} ta kartochka kutmoqda. O‘n daqiqa yetarli." },
     },
   },
   pwa: {

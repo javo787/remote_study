@@ -19,6 +19,8 @@ export interface Change {
   $unset?: Record<string, true>;
   /** Appends one value to an array field. */
   $push?: Record<string, unknown>;
+  /** Adds to a number field, atomically in MongoDB: two answers arriving together are both counted. */
+  $inc?: Record<string, number>;
 }
 
 /** The small collection surface the DAL needs. Implemented by MongoDB and by an in-memory twin. */

@@ -1,0 +1,53 @@
+import "server-only";
+import { assertPermission, type SessionUser } from "@/server/auth";
+import { getStore } from "@/server/db";
+import type { DeckRecord } from "@/server/db/schema";
+import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { canManageInstructor, instructorScope } from "./_scope";
+
+/** Pieces shared by the deck, study and progress parts of the flashcards DAL. */
+
+/** A rule of the cards was broken; `code` is a key of the dictionary's `cards.errors`. */
+export class CardsError extends Error {
+  constructor(readonly code: "noCards" | "tooManyCards" | "emptyImport" | "wrongMode" | "locked") {
+    super(code);
+    this.name = "CardsError";
+  }
+}
+
+export const isDuplicateKey = (error: unknown): boolean =>
+  (error as { code?: number })?.code === 11000 || !!(error as { writeErrors?: Array<{ code?: number }> })?.writeErrors?.every((w) => w.code === 11000);
+
+export const stateId = (studentId: string, cardId: string) => `${studentId}:${cardId}`;
+export const dayId = (studentId: string, deckId: string, day: string) => `${studentId}:${deckId}:${day}`;
+
+/**
+ * The courses whose decks this person may manage: a teacher's own, a senior teacher's own and his team's, the ones a
+ * mentor sits with, all for an admin.
+ */
+export async function managedCourses(user: SessionUser) {
+  const { courses } = await getStore();
+  const scope = user.role === "mentor" ? { mentorIds: user.id } : await instructorScope(user);
+  return courses.find({ ...scope, status: { $ne: "archived" } }, { fields: ["id", "title"], sort: { title: 1 } });
+}
+
+export async function assertCourse(user: SessionUser, courseId: string): Promise<{ id: string; title: string }> {
+  const { courses } = await getStore();
+  const course = await courses.findOne({ id: courseId }, { fields: ["id", "title", "instructorId", "mentorIds"] });
+  if (!course) throw new NotFoundError();
+  const mine = user.role === "mentor" ? !!course.mentorIds?.includes(user.id) : await canManageInstructor(user, course.instructorId);
+  if (!mine) throw new ForbiddenError();
+  return { id: course.id, title: course.title };
+}
+
+/** A deck the signed-in teacher, mentor or admin may work with. */
+export async function ownDeck(deckId: string, permission: "cards:manage" | "cards:progress") {
+  const user = await assertPermission(permission);
+  const { decks } = await getStore();
+  const deck = (await decks.findOne({ id: deckId })) as DeckRecord | null;
+  if (!deck) throw new NotFoundError();
+  const course = await assertCourse(user, deck.courseId);
+  return { user, deck, course };
+}
+
+export const iso = (at: Date | number) => new Date(+at).toISOString();

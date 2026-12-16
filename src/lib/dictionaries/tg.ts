@@ -207,6 +207,7 @@ export const tg: DeepPartial<Dictionary> = {
       courses: "Курсҳо",
       schedule: "Ҷадвал",
       tests: "Тестҳо",
+      cards: "Карточкаҳо",
       assignments: "Вазифаҳо",
       students: "Донишҷӯён",
       analytics: "Таҳлил",
@@ -467,6 +468,8 @@ export const tg: DeepPartial<Dictionary> = {
         title: "Маводи нав дар китобхона",
         body: "{course}: {title}",
       },
+      "deck-new": { title: "Карточкаҳои нав", body: "{course}: {title}" },
+      "cards-remind": { title: "Вақти такрор", body: "Имрӯз {count} карточка интизор аст. Даҳ дақиқа кифоя аст." },
     },
   },
   pwa: {
