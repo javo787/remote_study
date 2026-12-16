@@ -939,6 +939,13 @@ export const tg: DeepPartial<Dictionary> = {
       attendance: { column: "Ҳузур", of: "{present} аз {total}", open: "Қайд" },
       meetingUrl: "Истиноди дарс (Google Meet ё Zoom)",
       meetingUrlHint: "Донишҷӯён ин истинодро намебинанд. Ментори синф дарсро бо як тугма оғоз мекунад.",
+      liveNext: "Дарсҳои наздик",
+      liveStart: "Оғози дарс",
+      liveCopy: "Нусхаи пайванд",
+      liveCopied: "Нусха шуд",
+      liveCreate: "Сохтани вохӯрии Meet",
+      liveSave: "Нигоҳ доштани пайванд",
+      liveReuse: "Холӣ монед: пайванди дарси гузаштаи ҳамин курс гирифта мешавад.",
       link: {
         none: "Истинод нест",
         add: "Илова кардани истинод",

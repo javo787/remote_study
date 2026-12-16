@@ -157,6 +157,8 @@ export async function createSession(input: { courseId: string; title: string; st
   const link = input.meetingUrl ? parseMeetingUrl(input.meetingUrl) : null;
   if (input.meetingUrl && !link) throw new BroadcastError("invalidLink");
   const { sessions, courses } = await getStore();
+  // No link typed: the course keeps using the one from its latest lesson that had one.
+  const url = link?.url ?? (await sessions.find({ courseId: input.courseId }, { sort: { startsAt: -1 } })).find((s) => s.meetingUrl)?.meetingUrl;
   await sessions.insert({
     id: newId("s"),
     courseId: input.courseId,
@@ -165,7 +167,7 @@ export async function createSession(input: { courseId: string; title: string; st
     durationMin: input.durationMin,
     room: "In the app",
     status: "scheduled",
-    ...(link ? { meetingUrl: link.url } : {}),
+    ...(url ? { meetingUrl: url } : {}),
   });
   await notifyEnrolled(input.courseId, "session-new", input.title);
   // The mentors of the class get the same news, but their link goes to the broadcast list.

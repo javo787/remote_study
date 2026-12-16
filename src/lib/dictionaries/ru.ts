@@ -725,6 +725,13 @@ export const ru: DeepPartial<Dictionary> = {
       attendance: { column: "Посещаемость", of: "{present} из {total}", open: "Отметить" },
       meetingUrl: "Ссылка на урок (Google Meet или Zoom)",
       meetingUrlHint: "Студенты эту ссылку не видят. Ментор в классе запускает урок одной кнопкой.",
+      liveNext: "Ближайшие уроки",
+      liveStart: "Начать урок",
+      liveCopy: "Скопировать ссылку",
+      liveCopied: "Скопировано",
+      liveCreate: "Создать встречу Meet",
+      liveSave: "Сохранить ссылку",
+      liveReuse: "Пусто: возьмём ссылку прошлого урока этого курса.",
       link: {
         none: "Ссылки нет",
         add: "Добавить ссылку",
