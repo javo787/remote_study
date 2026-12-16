@@ -44,6 +44,21 @@ export interface UserRecord {
   leadId?: string;
   /** Senior teacher only: appear in the public "our teachers" list. Teachers are always listed. */
   showInDirectory?: boolean;
+  /** A student's request to become a teacher. Removed when it is approved; kept (as "rejected") with the reason otherwise. */
+  teacherApplication?: TeacherApplication;
+}
+
+/** Nobody becomes a teacher by ticking a box: they apply, and an admin decides (identity is checked before anything is taught). */
+export interface TeacherApplication {
+  status: "pending" | "rejected";
+  /** What the person teaches and the experience behind it. */
+  about: string;
+  /** Phone or Telegram the admin can reach them on. */
+  contact: string;
+  submittedAt: string;
+  decidedAt?: string;
+  /** Why it was rejected, shown to the applicant. */
+  note?: string;
 }
 
 export interface Lesson {
@@ -126,13 +141,29 @@ export interface Assignment {
   status: "open" | "closed";
 }
 
+/**
+ * One student's work on one assignment. `state` follows the classroom routine: "submitted" waits for the teacher,
+ * "graded" is final, "returned" asks the student to redo it. Rows written before `state` existed are read by
+ * `submissionState` (a score means graded).
+ */
 export interface Submission {
   id: string;
   assignmentId: string;
   studentId: string;
   submittedAt: string;
   score?: number;
+  /** Written answer. */
+  answer?: string;
+  /** Optional https link to the work (a document, photos of the notebook). */
+  link?: string;
+  /** Handed in after the deadline. Fixed when the work is handed in. */
+  late?: boolean;
+  state?: "submitted" | "graded" | "returned";
+  feedback?: string;
+  gradedAt?: string;
 }
+
+export const submissionState = (s: Pick<Submission, "state" | "score">): "submitted" | "graded" | "returned" => s.state ?? (s.score !== undefined ? "graded" : "submitted");
 
 export interface Review {
   id: string;
@@ -279,7 +310,7 @@ export interface ActivityRecord {
   expireAt: Date;
 }
 
-export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new" | "test-new";
+export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new" | "test-new" | "teacher-approved" | "teacher-rejected" | "work-graded" | "work-returned";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,

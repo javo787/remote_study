@@ -511,3 +511,60 @@ export async function decideCourse(courseId: string, decision: "approve" | "reje
 export async function listInstructorCourses(instructorId: string) {
   return toDtos(await cardsWhere({ instructorId, status: "published" }));
 }
+
+/* -------------------------------------------------------------------------- */
+/* Progress                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** How long a finished lesson stays in the learning log behind the streak and the calendar. */
+const LESSON_LOG_DAYS = 180;
+
+export interface LessonProgress {
+  lessonsDone: number;
+  total: number;
+  completed: boolean;
+}
+
+/**
+ * The student finishes the lesson they are on. Lessons go in order (the page already marks one as "current"), so
+ * skipping ahead is refused and a second tap on the same lesson changes nothing. Finishing the last one stamps the
+ * enrolment as completed. Every finished lesson is also written to the learning log (streak, calendar).
+ *
+ * A tap is self-reported, like Moodle's manual completion: the evidence of results is the graded tests and
+ * assignments and the attendance, not this counter.
+ */
+export async function completeLesson(courseId: string, lessonId: string, now = new Date()): Promise<LessonProgress> {
+  const user = await assertPermission("course:view-enrolled");
+  if (user.role !== "student") throw new ForbiddenError();
+  const { enrollments, lessonLog } = await getStore();
+  const [enrollment, course] = await Promise.all([enrollments.findOne({ courseId, studentId: user.id }), fullCourse(courseId)]);
+  if (!enrollment || !course) throw new NotFoundError();
+
+  const lessons = course.modules.flatMap((m) => m.lessons);
+  const total = lessons.length;
+  const at = lessons.findIndex((l) => l.id === lessonId);
+  if (at < 0) throw new NotFoundError();
+  const state = (done: number): LessonProgress => ({ lessonsDone: done, total, completed: done >= total });
+  if (at < enrollment.lessonsDone) return state(enrollment.lessonsDone); // already done: a second tap is harmless
+  if (at > enrollment.lessonsDone) throw new ForbiddenError("order");
+
+  const lesson = lessons[at]!;
+  const done = enrollment.lessonsDone + 1;
+  // The filter on `lessonsDone` makes two taps at once count once: the loser matches nothing.
+  const won = await enrollments.update(
+    { id: enrollment.id, lessonsDone: enrollment.lessonsDone },
+    patch({ lessonsDone: done, lastLessonId: lesson.id, ...(done >= total ? { completedAt: now.toISOString() } : {}) }),
+  );
+  if (!won) return state((await enrollments.findOne({ id: enrollment.id }, { fields: ["lessonsDone"] }))?.lessonsDone ?? done);
+  await lessonLog.insert({
+    id: newId("ll"),
+    studentId: user.id,
+    courseId,
+    lessonId: lesson.id,
+    title: lesson.title,
+    at: now.toISOString(),
+    durationMin: lesson.durationMin,
+    expireAt: new Date(now.getTime() + LESSON_LOG_DAYS * 86_400_000),
+  });
+  return state(done);
+}

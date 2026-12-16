@@ -36,3 +36,19 @@ export class TeamError extends Error {
     this.name = "TeamError";
   }
 }
+
+/** A refusal while applying to teach, or while an admin decides an application. */
+export class ApplicationError extends Error {
+  constructor(public readonly code: "alreadyPending" | "tooSoon" | "notStudent" | "notFound") {
+    super(code);
+    this.name = "ApplicationError";
+  }
+}
+
+/** A refusal in the homework flow with a reason the screen can explain. */
+export class HomeworkError extends Error {
+  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback") {
+    super(code);
+    this.name = "HomeworkError";
+  }
+}

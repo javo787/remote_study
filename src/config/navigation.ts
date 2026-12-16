@@ -60,6 +60,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
           match: ["/dashboard/courses"],
         },
         { id: "tests", label: "tests", href: "/dashboard/tests", icon: "tests" },
+        { id: "assignments", label: "assignments", href: "/dashboard/assignments", icon: "assignments" },
         { id: "calendar", label: "calendar", href: "/dashboard/calendar", icon: "calendar" },
         { id: "saved", label: "saved", href: "/dashboard/saved", icon: "saved" },
         { id: "certificates", label: "certificates", href: "/dashboard/certificates", icon: "certificates" },
@@ -69,7 +70,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     {
       id: "account",
       label: "account",
-      items: [{ id: "settings", label: "settings", href: "/dashboard/settings", icon: "settings" }],
+      items: [
+        { id: "teach", label: "teach", href: "/dashboard/teach", icon: "approvals" },
+        { id: "settings", label: "settings", href: "/dashboard/settings", icon: "settings" },
+      ],
     },
   ],
   teacher: [
@@ -176,7 +180,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     {
       id: "people",
       label: "people",
-      items: [{ id: "users", label: "users", href: "/admin/users", icon: "users" }],
+      items: [
+        { id: "users", label: "users", href: "/admin/users", icon: "users" },
+        { id: "applications", label: "applications", href: "/admin/applications", icon: "approvals" },
+      ],
     },
     {
       id: "catalog",

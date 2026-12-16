@@ -16,7 +16,7 @@ export function PublicFooter({ locale }: { locale: Locale }) {
       title: f.company,
       links: [
         { label: f.instructors, href: l("/instructors") },
-        { label: f.becomeInstructor, href: l("/auth/register?role=teacher") },
+        { label: f.becomeInstructor, href: l("/dashboard/teach") },
       ],
     },
     {

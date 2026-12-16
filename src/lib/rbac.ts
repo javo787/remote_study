@@ -27,6 +27,7 @@ const TEACHER = [
   "analytics:view-own",
   "review:view-own",
   "test:manage",
+  "course:join-code",
   "session:broadcast",
 ] as const;
 

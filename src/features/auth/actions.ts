@@ -44,12 +44,12 @@ export async function registerAction(locale: Locale, _prev: State, formData: For
   const parsed = registerSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values: echo };
 
-  const { firstName, lastName, email, password, role } = parsed.data;
-  const created = await registerUser({ name: `${firstName} ${lastName}`, email, password, role });
+  const { firstName, lastName, email, password } = parsed.data;
+  const created = await registerUser({ name: `${firstName} ${lastName}`, email, password });
   if (!created) return { ok: false, error: "exists", fieldErrors: { email: ["exists"] }, values: echo };
 
   try {
-    await signIn("credentials", { email, password, redirectTo: withWelcome(withLocale(locale, homeForRole(role))) });
+    await signIn("credentials", { email, password, redirectTo: withWelcome(withLocale(locale, homeForRole("student"))) });
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: "generic", values: echo };
     throw error;
@@ -70,7 +70,6 @@ export async function forgotPasswordAction(_prev: State, formData: FormData): Pr
 
 const firebaseSignInSchema = z.object({
   idToken: z.string().min(20).max(8000),
-  role: z.enum(["student", "teacher"]).optional(),
   name: z.string().max(200).optional(),
 });
 
@@ -83,7 +82,6 @@ export async function firebaseSignInAction(input: {
   locale: Locale;
   next?: string;
   idToken: string;
-  role?: "student" | "teacher";
   name?: string;
 }): Promise<ActionResult> {
   if (localAuthEnabled() || !isLocale(input.locale)) return { ok: false, error: "generic" };

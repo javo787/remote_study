@@ -12,12 +12,11 @@ import { withLocale } from "@/lib/i18n";
 import { registerAction } from "./actions";
 import { PasswordInput } from "./PasswordInput";
 
-export function RegisterForm({ defaultRole = "student" }: { defaultRole?: "student" | "teacher" }) {
+export function RegisterForm() {
   const { t, locale } = useI18n();
   const [state, action] = useActionState(registerAction.bind(null, locale), null);
   const failed = state && !state.ok ? state : null;
   const v = failed?.values ?? {};
-  const role = v.role ?? defaultRole;
   const fe = (key: string) => {
     const code = failed?.fieldErrors?.[key]?.[0];
     return code ? (t.auth.errors[code as keyof typeof t.auth.errors] ?? (code === "exists" ? t.auth.register.exists : code)) : undefined;
@@ -31,23 +30,6 @@ export function RegisterForm({ defaultRole = "student" }: { defaultRole?: "stude
       <form action={action} className="mt-8 space-y-5" noValidate>
         {failed && failed.error !== "invalid" && failed.error !== "exists" && <Alert tone="bad">{t.auth.errors.generic}</Alert>}
 
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-ink">{t.auth.register.iWant}</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {(["student", "teacher"] as const).map((r) => (
-              <label
-                key={r}
-                className={cn(
-                  "flex cursor-pointer items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold ring-1 ring-inset ring-line transition",
-                  "has-[:checked]:bg-brand-soft has-[:checked]:text-brand-ink has-[:checked]:ring-2 has-[:checked]:ring-brand has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand",
-                )}
-              >
-                <input type="radio" name="role" value={r} defaultChecked={role === r} className="sr-only" />
-                {r === "student" ? t.auth.register.learn : t.auth.register.teach}
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={t.auth.register.firstName} htmlFor="firstName" error={fe("firstName")} required>
