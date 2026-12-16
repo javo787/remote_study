@@ -1,6 +1,7 @@
 import "server-only";
 import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
+import { notifyUsers } from "@/server/notify";
 import { AttendanceError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { mayWorkWithCourse, SESSION_OPEN_EARLY_MIN } from "./session-access";
 
@@ -97,7 +98,7 @@ export async function getAttendanceSheet(sessionId: string): Promise<AttendanceS
  */
 export async function saveAttendance(sessionId: string, marks: ReadonlyArray<{ studentId: string; status: AttendanceStatus }>): Promise<{ saved: number; markedAt: string }> {
   if (marks.length > MAX_MARKS) throw new AttendanceError("tooMany");
-  const { user, s } = await loadLesson(sessionId);
+  const { user, s, course } = await loadLesson(sessionId);
   const lock = lockOf(user, s);
   if (lock) throw new AttendanceError(lock);
 
@@ -134,6 +135,10 @@ export async function saveAttendance(sessionId: string, marks: ReadonlyArray<{ s
     }
   }
   await rewrite(changed);
+
+  // Whoever is newly marked absent hears about it at once, so a wrong mark is corrected while the mentor is still in the room.
+  const absent = [...fresh, ...changed].filter((id) => wanted.get(id) === "absent");
+  if (absent.length) notifyUsers(absent, { kind: "attendance-absent", params: { course: course.title, title: s.title }, url: `/dashboard/courses/${s.courseId}` });
   return { saved: fresh.length + changed.length, markedAt };
 }
 

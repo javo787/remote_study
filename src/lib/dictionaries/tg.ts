@@ -373,6 +373,12 @@ export const tg: DeepPartial<Dictionary> = {
       failed: "Танзимоти огоҳиномаҳои push иваз нашуд. Лутфан, дубора кӯшиш кунед.",
     },
     kinds: {
+      "session-cancelled": { title: "Дарс бекор шуд", body: "{course}: {title}" },
+      "session-reminder": { title: "Дарс ба қарибӣ оғоз мешавад", body: "{course}: {title} \u2014 баъд аз {min} дақиқа" },
+      "assignment-due": { title: "Мӯҳлати вазифа наздик аст", body: "{course}: {title}" },
+      "student-joined": { title: "Донишҷӯи нав", body: "{name} ба «{course}» ҳамроҳ шуд" },
+      "attendance-absent": { title: "Шуморо ғоиб қайд карданд", body: "{course}: {title}. Агар хатост, ба ментор бигӯед." },
+      "mentor-assigned": { title: "Шумо ментор таъин шудед", body: "Шумо синфи «{course}»-ро роҳбарӣ мекунед." },
       message: {
         title: "Паёми нав",
         body: "{name}: {text}",

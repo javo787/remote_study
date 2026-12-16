@@ -18,6 +18,7 @@ import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 import { listBroadcasts } from "./broadcast.dal";
 import { listCourseRoster, getStudentCourse } from "./courses.dal";
+import { notifyUsers } from "@/server/notify";
 import * as dal from "./attendance.dal";
 
 const as = (id: string, role: Role) => {
@@ -77,6 +78,20 @@ describe("marking attendance", () => {
     const { attendance } = await getStore();
     expect(await attendance.findOne({ sessionId: "s1", studentId: "bek" })).toMatchObject({ status: "absent", markedBy: "mentor" });
     expect(await attendance.findOne({ sessionId: "s1", studentId: "anna" })).toMatchObject({ status: "present" });
+  });
+
+  it("tells a student once when they are newly marked absent, and nobody who is present", async () => {
+    as("mentor", "mentor");
+    const notify = vi.mocked(notifyUsers);
+    notify.mockClear();
+    const marks = [{ studentId: "anna", status: "present" as const }, { studentId: "carl", status: "absent" as const }];
+    await dal.saveAttendance("s1", marks);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(["carl"], { kind: "attendance-absent", params: { course: "ММТ", title: "Lesson s1" }, url: "/dashboard/courses/c1" });
+
+    notify.mockClear();
+    await dal.saveAttendance("s1", marks); // a retry changes nothing, so it says nothing
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("stays consistent when two people save the same lesson at once", async () => {

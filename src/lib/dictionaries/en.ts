@@ -326,6 +326,12 @@ export const en = {
       failed: "Could not change push notifications. Please try again.",
     },
     kinds: {
+      "session-cancelled": { title: "Class cancelled", body: "{course}: {title}" },
+      "session-reminder": { title: "Class starts soon", body: "{course}: {title} \u2014 in {min} min" },
+      "assignment-due": { title: "Assignment due soon", body: "{course}: {title}" },
+      "student-joined": { title: "New student", body: "{name} joined \u201c{course}\u201d" },
+      "attendance-absent": { title: "Marked absent", body: "{course}: {title}. If this is a mistake, tell your mentor." },
+      "mentor-assigned": { title: "You are a mentor now", body: "You look after the class of \u201c{course}\u201d." },
       message: { title: "New message", body: "{name}: {text}" },
       "course-approved": { title: "Course approved", body: "\u201c{course}\u201d is now published." },
       "course-rejected": { title: "Course needs changes", body: "\u201c{course}\u201d was not approved." },

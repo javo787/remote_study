@@ -373,6 +373,12 @@ export const uz: DeepPartial<Dictionary> = {
       failed: "Sozlamani oʻzgartirib boʻlmadi. Qayta urinib koʻring.",
     },
     kinds: {
+      "session-cancelled": { title: "Dars bekor qilindi", body: "{course}: {title}" },
+      "session-reminder": { title: "Dars tez orada boshlanadi", body: "{course}: {title} \u2014 {min} daqiqadan keyin" },
+      "assignment-due": { title: "Topshiriq muddati yaqin", body: "{course}: {title}" },
+      "student-joined": { title: "Yangi talaba", body: "{name} “{course}” kursiga qoʻshildi" },
+      "attendance-absent": { title: "Sizni yoʻq deb belgilashdi", body: "{course}: {title}. Xato boʻlsa, mentorga ayting." },
+      "mentor-assigned": { title: "Siz mentor etib tayinlandingiz", body: "Siz “{course}” sinfiga rahbarlik qilasiz." },
       message: {
         title: "Yangi xabar",
         body: "{name}: {text}",

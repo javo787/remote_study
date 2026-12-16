@@ -38,3 +38,6 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+      # Lets the scheduler call /api/cron/reminders (class and assignment reminders). Value: Render dashboard → Environment.
+      - key: CRON_SECRET
+        generateValue: true

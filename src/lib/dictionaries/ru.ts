@@ -318,6 +318,12 @@ export const ru: DeepPartial<Dictionary> = {
       failed: "Не удалось изменить настройку. Попробуйте ещё раз.",
     },
     kinds: {
+      "session-cancelled": { title: "Занятие отменено", body: "{course}: {title}" },
+      "session-reminder": { title: "Скоро занятие", body: "{course}: {title} \u2014 через {min} мин" },
+      "assignment-due": { title: "Скоро срок сдачи", body: "{course}: {title}" },
+      "student-joined": { title: "Новый студент", body: "{name} присоединился к \u00ab{course}\u00bb" },
+      "attendance-absent": { title: "Вас отметили отсутствующим", body: "{course}: {title}. Если это ошибка, скажите ментору." },
+      "mentor-assigned": { title: "Вы назначены ментором", body: "Вы ведёте класс \u00ab{course}\u00bb." },
       message: { title: "Новое сообщение", body: "{name}: {text}" },
       "course-approved": { title: "Курс одобрен", body: "\u00ab{course}\u00bb опубликован." },
       "course-rejected": { title: "Курс нужно доработать", body: "\u00ab{course}\u00bb не одобрен." },

@@ -2,6 +2,7 @@ import "server-only";
 import { parseMeetingUrl, type MeetingProvider } from "@/lib/meeting-url";
 import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
+import { notifyUsers } from "@/server/notify";
 import { patch } from "@/server/db/types";
 import type { Role } from "@/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
@@ -110,7 +111,7 @@ export async function startBroadcast(sessionId: string): Promise<{ url: string }
 async function managedCourse(courseId: string) {
   const user = await assertPermission("course:view-students");
   const { courses } = await getStore();
-  const course = await courses.findOne({ id: courseId }, { fields: ["id", "instructorId", "mentorIds"] });
+  const course = await courses.findOne({ id: courseId }, { fields: ["id", "title", "instructorId", "mentorIds"] });
   if (!course) throw new NotFoundError();
   if (!(await canManageInstructor(user, course.instructorId))) throw new ForbiddenError();
   return { course, user };
@@ -144,8 +145,10 @@ export async function assignMentor(courseId: string, email: string): Promise<voi
     const mine = await users.findOne({ id: user.id }, { fields: ["leadId"] });
     if (mine?.leadId !== mentor.leadId) throw new BroadcastError("mentorNotFound");
   }
+  const isNew = !course.mentorIds?.includes(mentor.id);
   const ids = [...new Set([...(course.mentorIds ?? []), mentor.id])];
   await courses.update({ id: course.id }, patch({ mentorIds: ids }));
+  if (isNew) notifyUsers([mentor.id], { kind: "mentor-assigned", params: { course: course.title }, url: "/mentor" });
 }
 
 export async function removeMentor(courseId: string, mentorId: string): Promise<void> {

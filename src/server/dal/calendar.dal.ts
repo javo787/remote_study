@@ -7,6 +7,7 @@ import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
 import { notifyUsers } from "@/server/notify";
+import { ASSIGNMENT_REMINDER_HOURS, SESSION_REMINDER_MIN } from "@/server/reminders";
 import { attendanceCounts } from "./attendance.dal";
 
 export interface CalendarEventDto {
@@ -168,6 +169,8 @@ export async function createSession(input: { courseId: string; title: string; st
     room: "In the app",
     status: "scheduled",
     ...(url ? { meetingUrl: url } : {}),
+    // Already about to start: the "new class" notice is the reminder, a second one would be noise.
+    ...(Date.parse(input.startsAt) - Date.now() <= SESSION_REMINDER_MIN * 60_000 ? { reminderSentAt: new Date().toISOString() } : {}),
   });
   await notifyEnrolled(input.courseId, "session-new", input.title);
   // The mentors of the class get the same news, but their link goes to the broadcast list.
@@ -197,11 +200,23 @@ async function notifyEnrolled(courseId: string, kind: "session-new" | "assignmen
 
 export async function cancelSession(id: string) {
   const ids = await ownCourseIds();
-  const { sessions } = await getStore();
-  const s = await sessions.findOne({ id }, { fields: ["id", "courseId"] });
+  const { sessions, courses, enrollments } = await getStore();
+  const s = await sessions.findOne({ id }, { fields: ["id", "courseId", "title", "startsAt", "status"] });
   if (!s) throw new NotFoundError();
   if (!ids.has(s.courseId)) throw new ForbiddenError();
+  if (s.status === "cancelled") return;
   await sessions.update({ id }, { $set: { status: "cancelled" } });
+
+  // A class that has already happened needs no notice; one that is still ahead tells the students and the mentors.
+  if (Date.parse(s.startsAt) <= Date.now()) return;
+  const [enrolled, course, titles] = await Promise.all([
+    enrollments.find({ courseId: s.courseId }, { fields: ["studentId"] }),
+    courses.findOne({ id: s.courseId }, { fields: ["mentorIds"] }),
+    titlesFor([s.courseId]),
+  ]);
+  const params = { course: titles.get(s.courseId) ?? "", title: s.title };
+  notifyUsers(enrolled.map((e) => e.studentId), { kind: "session-cancelled", params, url: "/dashboard/calendar" });
+  if (course?.mentorIds?.length) notifyUsers(course.mentorIds, { kind: "session-cancelled", params, url: "/mentor" });
 }
 
 export async function listTeacherAssignments() {
@@ -226,7 +241,16 @@ export async function createAssignment(input: { courseId: string; title: string;
   const ids = await ownCourseIds();
   if (!ids.has(input.courseId)) throw new ForbiddenError();
   const { assignments } = await getStore();
-  await assignments.insert({ id: newId("a"), courseId: input.courseId, title: input.title, dueAt: input.dueAt, maxScore: input.maxScore, status: "open" });
+  await assignments.insert({
+    id: newId("a"),
+    courseId: input.courseId,
+    title: input.title,
+    dueAt: input.dueAt,
+    maxScore: input.maxScore,
+    status: "open",
+    // Due within a day already: the "new assignment" notice is enough, no reminder on top of it.
+    ...(Date.parse(input.dueAt) - Date.now() <= ASSIGNMENT_REMINDER_HOURS * 3_600_000 ? { reminderSentAt: new Date().toISOString() } : {}),
+  });
   await notifyEnrolled(input.courseId, "assignment-new", input.title);
 }
 
