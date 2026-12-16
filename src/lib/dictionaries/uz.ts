@@ -9,7 +9,7 @@ export const uz: DeepPartial<Dictionary> = {
   seo: {
     courses: {
       title: "Onlayn kurslar: MMTga tayyorgarlik va ingliz tili",
-      description: "Tojikiston oʻquvchilari uchun kurslar: MMTga tayyorgarlik va ingliz tili. Jonli darslar va yozuvlar, narxlar somonida.",
+      description: "Tojikiston oʻquvchilari uchun kurslar: MMTga tayyorgarlik va ingliz tili. Jonli darslar va yozuvlar.",
     },
     category: {
       title: "{category}: Tojikistonda onlayn kurslar",
@@ -210,6 +210,7 @@ export const uz: DeepPartial<Dictionary> = {
       enrollNow: "Kursga yozilish",
       continue: "Oʻqishni davom ettirish",
       paidHint: "Kurs pullik: oʻqituvchi bergan kodni kiriting.",
+      codeOnlyHint: "Mentor bergan kodni kiriting va shu sinfga qoʻshiling.",
     },
     nav: {
       home: "Bosh sahifa",
@@ -1504,6 +1505,9 @@ export const uz: DeepPartial<Dictionary> = {
       supportEmail: "Yordam pochtasi",
       commission: "Platforma komissiyasi (%)",
       defaultLocale: "Standart til",
+      payments: "Toʻlov va narxlar",
+      paymentsHint: "Oʻchiq: platforma narxlar, moliya va daromadni koʻrsatmaydi. Oʻquvchilar mentor kodi bilan sinfga qoʻshiladi, oʻqituvchilar bilan platformadan tashqarida kelishasiz. Hech narsa oʻchirilmaydi: keyinroq yoqing va hammasi qaytadi.",
+      paymentsLabel: "Narxlar va moliyani koʻrsatish",
       saved: "Platforma sozlamalari saqlandi.",
     },
   },

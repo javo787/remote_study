@@ -26,4 +26,6 @@ export const platformSettingsSchema = z.object({
   supportEmail: z.string().trim().min(1, "required").email("invalidEmail"),
   commission: z.coerce.number({ message: "numberInvalid" }).min(0, "numberInvalid").max(100, "numberInvalid"),
   defaultLocale: z.enum(["en", "ru", "tg", "uz"]),
+  // An unchecked checkbox is simply absent from the form.
+  paymentsEnabled: z.preprocess((v) => v === "on", z.boolean()),
 });

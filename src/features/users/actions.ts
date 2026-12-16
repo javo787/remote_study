@@ -51,5 +51,6 @@ export async function updatePlatformSettingsAction(_prev: State, formData: FormD
     if (error instanceof UnauthorizedError || error instanceof ForbiddenError) return { ok: false, error: "forbidden", values };
     return { ok: false, error: "generic", values };
   }
+  revalidatePath("/", "layout"); // prices and the finance menu appear or disappear everywhere
   return { ok: true, message: "saved" };
 }

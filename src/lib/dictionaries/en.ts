@@ -15,7 +15,7 @@ export const en = {
   seo: {
     courses: {
       title: "Online courses: MMT prep and English",
-      description: "Courses for school students in Tajikistan: MMT entrance exam preparation and English. Live classes and recordings, prices in somoni.",
+      description: "Courses for school students in Tajikistan: MMT entrance exam preparation and English. Live classes and recordings.",
     },
     category: {
       title: "{category}: online courses in Tajikistan",
@@ -195,6 +195,7 @@ export const en = {
       enrollNow: "Enroll",
       continue: "Continue learning",
       paidHint: "This course is paid: enter the code your teacher gave you.",
+      codeOnlyHint: "Enter the code your mentor gave you to join this class.",
     },
     nav: { home: "Home", courses: "Courses", instructors: "Instructors", blog: "Blog", about: "About" },
     hero: {
@@ -1111,6 +1112,9 @@ export const en = {
       supportEmail: "Support email",
       commission: "Platform commission (%)",
       defaultLocale: "Default language",
+      payments: "Payments and prices",
+      paymentsHint: "Off: the platform shows no prices, finance or revenue. Students join a class with the code from the mentor, and teachers are paid outside the platform. Nothing is deleted: turn this on later and everything comes back.",
+      paymentsLabel: "Show prices and finance",
       saved: "Platform settings saved.",
     },
   },
