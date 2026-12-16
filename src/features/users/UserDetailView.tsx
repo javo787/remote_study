@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { getUserDetail } from "@/server/dal/users.dal";
 import type { Locale } from "@/types";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { UserUsageCard } from "@/features/usage/UserUsageCard";
 import type { UserUsage } from "@/server/dal/usage.dal";
 import { UserAccountControls } from "./UserRowActions";
@@ -17,10 +18,11 @@ import { roleTone } from "@/lib/rbac";
 
 type Detail = Awaited<ReturnType<typeof getUserDetail>>;
 
-export function UserDetailView({ detail, usage, locale, isSelf }: { detail: Detail; usage: UserUsage; locale: Locale; isSelf: boolean }) {
+export async function UserDetailView({ detail, usage, locale, isSelf }: { detail: Detail; usage: UserUsage; locale: Locale; isSelf: boolean }) {
   const t = getDictionary(locale);
   const d = t.admin.userDetail;
   const { user } = detail;
+  const showMoney = await arePaymentsEnabled();
 
   return (
     <>
@@ -83,11 +85,11 @@ export function UserDetailView({ detail, usage, locale, isSelf }: { detail: Deta
         </RimCard>
 
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={`grid gap-4 sm:grid-cols-2 ${showMoney ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
             <KpiStatCard label={d.enrolled} value={detail.enrolled.length} icon={<BookOpen />} />
             <KpiStatCard label={d.teaching} value={detail.teaching.length} icon={<GraduationCap />} />
             <KpiStatCard label={d.certificates} value={detail.certificates} icon={<Award />} />
-            <KpiStatCard label={d.spent} value={formatCurrency(detail.spent, locale)} icon={<Banknote />} />
+            {showMoney && <KpiStatCard label={d.spent} value={formatCurrency(detail.spent, locale)} icon={<Banknote />} />}
           </div>
 
           <UserUsageCard usage={usage} locale={locale} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
 import { Field, Input, Select } from "@/components/ui/Form";
@@ -13,6 +13,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
   const { t } = useI18n();
   const s = t.admin.settings;
   const [state, action] = useActionState(updatePlatformSettingsAction, null);
+  const [payments, setPayments] = useState(settings.paymentsEnabled);
   const failed = state && !state.ok ? state : null;
   const v = failed?.values;
   const fe = (key: string) => {
@@ -34,9 +35,13 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
         <Field label={s.supportEmail} htmlFor="psupport" error={fe("supportEmail")} required>
           <Input id="psupport" name="supportEmail" type="email" defaultValue={v?.supportEmail ?? settings.supportEmail} invalid={!!fe("supportEmail")} />
         </Field>
-        <Field label={s.commission} htmlFor="pcommission" error={fe("commission")} required>
-          <Input id="pcommission" name="commission" type="number" min={0} max={100} step={1} defaultValue={v?.commission ?? settings.commission} invalid={!!fe("commission")} />
-        </Field>
+        {payments ? (
+          <Field label={s.commission} htmlFor="pcommission" error={fe("commission")} required>
+            <Input id="pcommission" name="commission" type="number" min={0} max={100} step={1} defaultValue={v?.commission ?? settings.commission} invalid={!!fe("commission")} />
+          </Field>
+        ) : (
+          <input type="hidden" name="commission" value={v?.commission ?? settings.commission} />
+        )}
         <Field label={s.defaultLocale} htmlFor="plocale">
           <Select id="plocale" name="defaultLocale" defaultValue={v?.defaultLocale ?? settings.defaultLocale}>
             {LOCALES.map((l) => (
@@ -46,6 +51,14 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
             ))}
           </Select>
         </Field>
+      </div>
+      <div className="rounded-xl border border-line/70 p-4">
+        <h3 className="text-sm font-semibold text-ink">{s.payments}</h3>
+        <p className="mt-1 max-w-xl text-[13px] text-muted">{s.paymentsHint}</p>
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm font-medium text-ink">
+          <input type="checkbox" name="paymentsEnabled" checked={payments} onChange={(e) => setPayments(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+          {s.paymentsLabel}
+        </label>
       </div>
       <SubmitButton size="lg" pendingLabel={t.common.saving}>
         {t.common.save}

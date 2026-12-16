@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { NAV_BY_ROLE } from "@/config/navigation";
+import { navFor } from "@/config/navigation";
 import { getDictionary, fmt } from "@/lib/i18n";
 import type { SessionUser } from "@/server/auth";
 import { getStudentOverview } from "@/server/dal/analytics.dal";
 import { countMyUnreadNotifications } from "@/server/dal/notifications.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { getFirebaseWebConfig } from "@/server/firebase-config";
 import type { Locale } from "@/types";
 import { LearningTrendWidget } from "./LearningTrendWidget";
@@ -25,10 +26,11 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const t = getDictionary(locale);
-  const [overview, unread, firebase] = await Promise.all([
+  const [overview, unread, firebase, payments] = await Promise.all([
     user.role === "student" ? getStudentOverview() : Promise.resolve(null),
     user.role === "admin" ? Promise.resolve(0) : countMyUnreadNotifications(),
     getFirebaseWebConfig(),
+    arePaymentsEnabled(),
   ]);
   const weekTotal = overview ? overview.trend.reduce((a, b) => a + b, 0) : 0;
 
@@ -43,7 +45,7 @@ export async function AppShell({
       <ShellFrame
         sidebar={
           <SidebarNav
-            groups={NAV_BY_ROLE[user.role]}
+            groups={navFor(user.role, payments)}
             logoutAction={logoutAction}
             widget={
               overview ? (

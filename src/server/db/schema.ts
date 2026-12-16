@@ -255,6 +255,8 @@ export interface SettingsRecord {
   supportEmail: string;
   commission: number;
   defaultLocale: Locale;
+  /** Money on the platform (prices, finance, revenue) is off until an admin turns it on. Missing = off. */
+  paymentsEnabled?: boolean;
 }
 
 /**

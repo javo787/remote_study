@@ -12,6 +12,7 @@ import { dayPart, formatCurrency, formatDate, formatKey } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
 import { getAdminOverview } from "@/server/dal/analytics.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { resolveLocale } from "@/server/locale";
 import { roleTone } from "@/lib/rbac";
 
@@ -25,7 +26,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
   const t = getDictionary(locale);
   const o = t.admin.overview;
   const user = await verifySession(locale);
-  const d = await getAdminOverview();
+  const [d, payments] = await Promise.all([getAdminOverview(), arePaymentsEnabled()]);
   const vs = t.common.vsLastWeek;
   const maxTop = Math.max(1, ...d.topCourses.map((c) => c.amount));
 
@@ -33,10 +34,10 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
     <>
       <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${payments ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
         <KpiStatCard label={o.kpi.users} value={d.kpi.users} icon={<Users />} deltaPct={d.delta.users.pct} deltaLabel={vs} />
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpenCheck />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />
-        <KpiStatCard label={o.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<Banknote />} deltaPct={d.delta.revenue.pct} deltaLabel={vs} />
+        {payments && <KpiStatCard label={o.kpi.revenue} value={formatCurrency(d.kpi.revenue, locale)} icon={<Banknote />} deltaPct={d.delta.revenue.pct} deltaLabel={vs} />}
         <KpiStatCard label={o.kpi.pending} value={d.kpi.pending} icon={<ClipboardCheck />} />
       </div>
 
@@ -93,29 +94,31 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
             ))}
           </ul>
         </RimCard>
-        <RimCard>
-          <SectionTitle title={o.revenue.title} subtitle={o.revenue.subtitle} />
-          {d.topCourses.length === 0 ? (
-            <p className="text-sm text-muted">{t.common.empty}</p>
-          ) : (
-            <ol className="space-y-4">
-              {d.topCourses.map((c, i) => (
-                <li key={c.id}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 truncate font-medium text-ink">
-                      <span className="me-2 text-muted tabular-nums">{i + 1}.</span>
-                      {c.title}
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-ink">{formatCurrency(c.amount, locale)}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--st-neutral-bg)]" role="presentation">
-                    <div className="h-full rounded-full" style={{ width: `${(c.amount / maxTop) * 100}%`, background: `hsl(${c.hue} 85% 55%)` }} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </RimCard>
+        {payments && (
+          <RimCard>
+            <SectionTitle title={o.revenue.title} subtitle={o.revenue.subtitle} />
+            {d.topCourses.length === 0 ? (
+              <p className="text-sm text-muted">{t.common.empty}</p>
+            ) : (
+              <ol className="space-y-4">
+                {d.topCourses.map((c, i) => (
+                  <li key={c.id}>
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 truncate font-medium text-ink">
+                        <span className="me-2 text-muted tabular-nums">{i + 1}.</span>
+                        {c.title}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-ink">{formatCurrency(c.amount, locale)}</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-[var(--st-neutral-bg)]" role="presentation">
+                      <div className="h-full rounded-full" style={{ width: `${(c.amount / maxTop) * 100}%`, background: `hsl(${c.hue} 85% 55%)` }} />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </RimCard>
+        )}
       </div>
     </>
   );

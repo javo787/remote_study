@@ -12,7 +12,7 @@ import { createGroupAction } from "./actions";
 import { useTeamError } from "./useTeamError";
 
 /** Makes a new group (a hub room, a class) from a published course of the senior teacher or his team. */
-export function ResaleForm({ sources }: { sources: ResaleSourceDto[] }) {
+export function ResaleForm({ sources, showPrice }: { sources: ResaleSourceDto[]; showPrice: boolean }) {
   const { t, locale } = useI18n();
   const f = t.senior.resale.form;
   const text = useTeamError();
@@ -48,9 +48,11 @@ export function ResaleForm({ sources }: { sources: ResaleSourceDto[] }) {
           <Field label={f.name} htmlFor="groupName" error={field("groupName")} required>
             <Input id="groupName" name="groupName" maxLength={60} autoComplete="off" placeholder={f.namePlaceholder} defaultValue={failed?.values?.groupName} invalid={!!field("groupName")} />
           </Field>
-          <Field label={`${f.price}, ${currencyLabel(locale)}`} htmlFor="price" error={field("price")} required>
-            <Input id="price" name="price" inputMode="numeric" autoComplete="off" placeholder="0" defaultValue={failed?.values?.price} invalid={!!field("price")} />
-          </Field>
+          {showPrice && (
+            <Field label={`${f.price}, ${currencyLabel(locale)}`} htmlFor="price" error={field("price")} required>
+              <Input id="price" name="price" inputMode="numeric" autoComplete="off" placeholder="0" defaultValue={failed?.values?.price} invalid={!!field("price")} />
+            </Field>
+          )}
           <div className="sm:col-span-2">
             <SubmitButton pendingLabel={t.common.saving}>{f.create}</SubmitButton>
           </div>

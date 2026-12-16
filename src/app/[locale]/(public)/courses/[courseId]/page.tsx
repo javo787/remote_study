@@ -14,6 +14,7 @@ import { formatCurrency } from "@/lib/date";
 import { categoryName, fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { absoluteUrl, clip, localeUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
 import { getPublicCourse } from "@/server/dal/courses.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { resolveLocale } from "@/server/locale";
 
 const KIND_ICON = { video: PlayCircle, reading: FileText, quiz: CircleHelp, live: Radio } as const;
@@ -47,6 +48,7 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
   const p = t.public.coursePage;
   const category = categoryName(t, course.categoryId, course.categoryName);
   const url = localeUrl(locale, `/courses/${course.id}`);
+  const showMoney = await arePaymentsEnabled();
   const price = course.price === 0 ? t.common.free : formatCurrency(course.price, locale);
   const crumbs = [
     { name: t.public.nav.home, href: withLocale(locale, "/") },
@@ -66,7 +68,7 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
               description: course.summary || course.title,
               url,
               provider: { "@type": "EducationalOrganization", "@id": absoluteUrl("/#organization"), name: SITE_NAME, url: absoluteUrl("/") },
-              offers: { "@type": "Offer", price: course.price, priceCurrency: "TJS", category: course.price === 0 ? "Free" : "Paid", url },
+              ...(showMoney ? { offers: { "@type": "Offer", price: course.price, priceCurrency: "TJS", category: course.price === 0 ? "Free" : "Paid", url } } : {}),
               // Ratings are left out until real students can leave reviews.
             },
             {
@@ -121,8 +123,8 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line/70 pt-5">
-            <span className="text-2xl font-bold text-ink">{price}</span>
-            <EnrollPanel courseId={course.id} paid={course.price > 0} />
+            {showMoney && <span className="text-2xl font-bold text-ink">{price}</span>}
+            <EnrollPanel courseId={course.id} paid={course.price > 0} paymentsEnabled={showMoney} />
           </div>
         </div>
       </RimCard>

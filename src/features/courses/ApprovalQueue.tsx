@@ -8,13 +8,15 @@ import { formatCurrency, formatDate } from "@/lib/date";
 import { fmt, getDictionary } from "@/lib/i18n";
 import type { listApprovalQueue } from "@/server/dal/courses.dal";
 import type { Locale } from "@/types";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { ApprovalActions } from "./ApprovalActions";
 
 type Queue = Awaited<ReturnType<typeof listApprovalQueue>>;
 
-export function ApprovalQueue({ items, locale }: { items: Queue; locale: Locale }) {
+export async function ApprovalQueue({ items, locale }: { items: Queue; locale: Locale }) {
   const t = getDictionary(locale);
   const a = t.admin.approvals;
+  const showPrice = await arePaymentsEnabled();
   if (items.length === 0) {
     return (
       <RimCard pad="none">
@@ -34,7 +36,7 @@ export function ApprovalQueue({ items, locale }: { items: Queue; locale: Locale 
                   <Badge tone="brand">{c.categoryName}</Badge>
                   <Badge tone="neutral">{c.format === "live" ? t.format.live : t.format.recorded}</Badge>
                   <Badge tone="neutral">{t.common.levels[c.level]}</Badge>
-                  <Badge tone="info">{c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</Badge>
+                  {showPrice && <Badge tone="info">{c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</Badge>}
                 </div>
                 <h2 className="mt-3 text-lg font-semibold text-ink">{c.title}</h2>
                 <p className="mt-1.5 line-clamp-3 max-w-3xl text-sm text-ink-2">{c.summary}</p>

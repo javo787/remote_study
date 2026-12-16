@@ -26,7 +26,7 @@ interface ModuleDraft {
 }
 
 /** Basics + curriculum editor + pricing. One form, two intents (draft / submit), curriculum travels as JSON. */
-export function CourseBuilder({ categories }: { categories: Array<{ id: string; name: string }> }) {
+export function CourseBuilder({ categories, showPricing }: { categories: Array<{ id: string; name: string }>; showPricing: boolean }) {
   const { t, locale } = useI18n();
   const n = t.teacher.new;
   const [state, action] = useActionState(createCourseAction.bind(null, locale, true), null);
@@ -159,16 +159,20 @@ export function CourseBuilder({ categories }: { categories: Array<{ id: string; 
       </RimCard>
 
       <RimCard pad="lg">
-        <SectionTitle title={n.pricing} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={n.fields.price} htmlFor="price" error={fe("price")}>
-            <Input id="price" name="price" type="number" min={0} step="0.01" defaultValue={v.price ?? "0"} invalid={!!fe("price")} />
-          </Field>
-          <Field label={n.fields.compareAt} htmlFor="compareAtPrice" error={fe("compareAtPrice")}>
-            <Input id="compareAtPrice" name="compareAtPrice" type="number" min={0} step="0.01" defaultValue={v.compareAtPrice ?? ""} invalid={!!fe("compareAtPrice")} />
-          </Field>
-        </div>
-        <p className="mt-4 text-sm text-muted">{n.reviewNote}</p>
+        {showPricing && (
+          <>
+            <SectionTitle title={n.pricing} />
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label={n.fields.price} htmlFor="price" error={fe("price")}>
+                <Input id="price" name="price" type="number" min={0} step="0.01" defaultValue={v.price ?? "0"} invalid={!!fe("price")} />
+              </Field>
+              <Field label={n.fields.compareAt} htmlFor="compareAtPrice" error={fe("compareAtPrice")}>
+                <Input id="compareAtPrice" name="compareAtPrice" type="number" min={0} step="0.01" defaultValue={v.compareAtPrice ?? ""} invalid={!!fe("compareAtPrice")} />
+              </Field>
+            </div>
+          </>
+        )}
+        <p className={showPricing ? "mt-4 text-sm text-muted" : "text-sm text-muted"}>{n.reviewNote}</p>
       </RimCard>
 
       <div className="flex flex-wrap justify-end gap-3">
