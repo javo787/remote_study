@@ -76,6 +76,7 @@ export function ManagedCoursesTable({
                     </Link>
                     <p className="truncate text-xs text-muted">
                       {c.categoryName} · {c.format === "live" ? t.format.live : t.format.recorded}
+                      {c.resale && <span className="ms-2 rounded bg-brand-dim px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink">{t.senior.resale.badge}</span>}
                     </p>
                   </div>
                 </div>
@@ -95,7 +96,7 @@ export function ManagedCoursesTable({
               </TD>
               <TD className="text-center tabular-nums">{c.lessons}</TD>
               <TD className="text-center tabular-nums">{formatNumber(Math.max(c.studentsCount, c.enrolledCount), locale)}</TD>
-              <TD className="whitespace-nowrap text-end font-semibold tabular-nums text-ink">{c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</TD>
+              <TD className="whitespace-nowrap text-end font-semibold tabular-nums text-ink">{c.priceHidden ? "—" : c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</TD>
               <TD className="text-end">
                 <Dropdown
                   label={`${t.common.actions}: ${c.title}`}

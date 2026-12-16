@@ -68,6 +68,9 @@ export async function ensureIndexes(db: Db) {
     idx("enrollments", { courseId: 1 }),
     idx("sessions", { courseId: 1, startsAt: 1 }),
     idx("courses", { mentorIds: 1 }),
+    idx("courses", { resellerId: 1 }, { partialFilterExpression: { resellerId: { $type: "string" } } }),
+    // Only people on a team have a lead; the team list of a senior teacher is one lookup on this key.
+    idx("users", { leadId: 1 }, { partialFilterExpression: { leadId: { $type: "string" } } }),
     idx("assignments", { courseId: 1, dueAt: 1 }),
     idx("submissions", { assignmentId: 1, studentId: 1 }),
     idx("reviews", { courseId: 1, createdAt: -1 }),

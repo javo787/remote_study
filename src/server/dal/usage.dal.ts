@@ -63,10 +63,10 @@ async function buildOverview(range: UsageRange) {
   const prev = range * 2 <= USAGE_RETENTION_DAYS ? all.filter((r) => r.day >= prevFrom && r.day < from) : [];
 
   const { users: usersCol } = await getStore();
-  const [students, teachers, mentors, admins] = await Promise.all(
-    (["student", "teacher", "mentor", "admin"] as const).map((role) => usersCol.count({ role, status: "active" })),
+  const [students, teachers, seniors, mentors, admins] = await Promise.all(
+    (["student", "teacher", "senior", "mentor", "admin"] as const).map((role) => usersCol.count({ role, status: "active" })),
   );
-  const totalByRole: Record<Role, number> = { student: students, teacher: teachers, mentor: mentors, admin: admins };
+  const totalByRole: Record<Role, number> = { student: students, teacher: teachers, senior: seniors, mentor: mentors, admin: admins };
 
   const perDay = new Map<string, Row[]>();
   for (const r of rows) perDay.set(r.day, [...(perDay.get(r.day) ?? []), r]);
@@ -135,7 +135,7 @@ async function buildOverview(range: UsageRange) {
       .slice(0, 14)
       .map(([area, v]) => ({ area, seconds: v.seconds, users: v.users.size, share: totalSeconds ? Math.round((v.seconds / totalSeconds) * 100) : 0 })),
     byCourse: topCourses.flatMap(([id, v]) => (titles.has(id) ? [{ id, title: titles.get(id)!, seconds: v.seconds, learners: v.users.size }] : [])),
-    byRole: (["student", "teacher", "mentor", "admin"] as const).map((role) => ({ role, seconds: byRole.get(role)?.seconds ?? 0, users: byRole.get(role)?.users.size ?? 0, totalUsers: totalByRole[role] })),
+    byRole: (["student", "teacher", "senior", "mentor", "admin"] as const).map((role) => ({ role, seconds: byRole.get(role)?.seconds ?? 0, users: byRole.get(role)?.users.size ?? 0, totalUsers: totalByRole[role] })),
     byDevice: [
       { device: "mobile" as const, seconds: byDevice.mobile, share: totalSeconds ? Math.round((byDevice.mobile / totalSeconds) * 100) : 0 },
       { device: "desktop" as const, seconds: byDevice.desktop, share: totalSeconds ? Math.round((byDevice.desktop / totalSeconds) * 100) : 0 },

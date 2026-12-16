@@ -5,6 +5,7 @@ import { getStore, newId } from "@/server/db";
 import { parseMeetingUrl } from "@/lib/meeting-url";
 import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
+import { instructorScope } from "./_scope";
 import { notifyUsers } from "@/server/notify";
 
 export interface CalendarEventDto {
@@ -35,7 +36,7 @@ async function visibleCourseIds() {
   if (user.role === "student") {
     return { user, ids: (await enrollments.find({ studentId: user.id }, { fields: ["courseId"] })).map((e) => e.courseId) };
   }
-  const scope = user.role === "admin" ? {} : { instructorId: user.id };
+  const scope = await instructorScope(user);
   return { user, ids: (await courses.find(scope, { fields: ["id"] })).map((c) => c.id) };
 }
 
@@ -125,14 +126,14 @@ export async function markSubmitted(assignmentId: string) {
 async function ownCourseIds() {
   const user = await assertPermission("schedule:manage");
   const { courses } = await getStore();
-  const scope = user.role === "admin" ? {} : { instructorId: user.id };
+  const scope = await instructorScope(user);
   return new Set((await courses.find(scope, { fields: ["id"] })).map((c) => c.id));
 }
 
 export async function listTeacherCourseOptions() {
   const user = await assertPermission("schedule:manage");
   const { courses } = await getStore();
-  const scope = user.role === "admin" ? {} : { instructorId: user.id };
+  const scope = await instructorScope(user);
   return (await courses.find({ ...scope, status: { $ne: "archived" } }, { fields: ["id", "title", "format"] })).map((c) => ({ id: c.id, title: c.title, format: c.format }));
 }
 

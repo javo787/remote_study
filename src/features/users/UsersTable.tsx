@@ -7,6 +7,7 @@ import { getDictionary, withLocale } from "@/lib/i18n";
 import type { UserDto } from "@/server/dal/dto";
 import type { Locale } from "@/types";
 import { UserRowActions } from "./UserRowActions";
+import { roleTone } from "@/lib/rbac";
 
 export function UsersTable({ users, locale, currentUserId, footer }: { users: UserDto[]; locale: Locale; currentUserId: string; footer?: React.ReactNode }) {
   const t = getDictionary(locale);
@@ -40,7 +41,7 @@ export function UsersTable({ users, locale, currentUserId, footer }: { users: Us
                 </Link>
               </TD>
               <TD>
-                <Badge tone={u.role === "admin" ? "brand" : u.role === "teacher" ? "info" : "neutral"}>{t.common.roles[u.role]}</Badge>
+                <Badge tone={roleTone(u.role)}>{t.common.roles[u.role]}</Badge>
               </TD>
               <TD>
                 <div className="flex flex-wrap gap-1.5">

@@ -6,6 +6,7 @@ import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, Less
 import { courseMinutes, lessonCount } from "@/server/db/schema";
 import { notifyUsers } from "@/server/notify";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { LISTED_INSTRUCTORS, NOT_RESOLD, canManageInstructor, instructorScope } from "./_scope";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
 /* -------------------------------------------------------------------------- */
@@ -26,6 +27,10 @@ export interface ManagedCourseDto extends CourseDto {
   revenue: number;
   enrolledCount: number;
   completedCount: number;
+  /** A group a senior teacher resold from another course. */
+  resale?: boolean;
+  /** The price of a resold group belongs to the senior teacher and the group: the teacher who teaches it does not see it. */
+  priceHidden?: boolean;
 }
 
 export interface RosterEntryDto {
@@ -99,7 +104,7 @@ export async function listPublicCourses(opts: { category?: string; format?: Cour
 }
 
 async function loadPublicCourses(opts: { category?: string; format?: CourseFormat; q?: string; limit?: number }) {
-  const cards = await cardsWhere({ status: "published", ...(opts.category ? { categoryId: opts.category } : {}), ...(opts.format ? { format: opts.format } : {}) }, { studentsCount: -1 });
+  const cards = await cardsWhere({ status: "published", ...NOT_RESOLD, ...(opts.category ? { categoryId: opts.category } : {}), ...(opts.format ? { format: opts.format } : {}) }, { studentsCount: -1 });
   const lk = await lookupFor(cards);
   return cards
     .filter((c) => matches([c.title, c.summary, lk.users.get(c.instructorId)?.name ?? ""], opts.q))
@@ -117,7 +122,7 @@ export interface PublicCourseDto extends CourseDto {
  */
 export async function getPublicCourse(id: string): Promise<PublicCourseDto | null> {
   const { courses } = await getStore();
-  const course = await courses.findOne({ id, status: "published" });
+  const course = await courses.findOne({ id, status: "published", ...NOT_RESOLD });
   if (!course) return null;
   return {
     ...toCourseDto(course, await lookupFor([course])),
@@ -132,7 +137,7 @@ export async function getPublicCourse(id: string): Promise<PublicCourseDto | nul
 export async function publicCatalogStats() {
   return cached("public:stats", 60, async () => {
     const { courses, users } = await getStore();
-    const [c, instructors, students] = await Promise.all([courses.count({ status: "published" }), users.count({ role: "teacher" }), users.count({ role: "student" })]);
+    const [c, instructors, students] = await Promise.all([courses.count({ status: "published", ...NOT_RESOLD }), users.count(LISTED_INSTRUCTORS), users.count({ role: "student" })]);
     return { courses: c, instructors, students };
   });
 }
@@ -313,14 +318,22 @@ async function statsFor(cards: CourseCard[]) {
 }
 
 async function toManagedList(cards: CourseCard[]): Promise<ManagedCourseDto[]> {
-  const [dtos, stat] = await Promise.all([toDtos(cards), statsFor(cards)]);
-  return cards.map((c, i) => ({ ...dtos[i]!, ...stat(c) }));
+  const [dtos, stat, viewer] = await Promise.all([toDtos(cards), statsFor(cards), getCurrentUser()]);
+  return cards.map((c, i) => {
+    const hidden = !!c.resellerId && viewer?.role !== "admin" && viewer?.id !== c.resellerId;
+    return {
+      ...dtos[i]!,
+      ...(hidden ? { price: 0, compareAtPrice: undefined, priceHidden: true } : {}),
+      ...stat(c),
+      ...(c.resaleOf ? { resale: true } : {}),
+    };
+  });
 }
 
-/** Teachers see only their own courses; admins see everything. */
+/** Teachers see only their own courses, a senior teacher also his team's; admins see everything. */
 async function scopedCourses() {
   const user = await assertPermission("course:edit-own");
-  return { user, scope: user.role === "admin" ? {} : { instructorId: user.id } };
+  return { user, scope: await instructorScope(user) };
 }
 
 export async function listManagedCourses(f: CourseFilters = {}): Promise<ManagedCourseDto[]> {
@@ -336,7 +349,7 @@ async function ownedCourse(courseId: string): Promise<CourseRecord> {
   const { user } = await scopedCourses();
   const course = await fullCourse(courseId);
   if (!course) throw new NotFoundError();
-  if (user.role !== "admin" && course.instructorId !== user.id) throw new ForbiddenError();
+  if (!(await canManageInstructor(user, course.instructorId))) throw new ForbiddenError();
   return course;
 }
 

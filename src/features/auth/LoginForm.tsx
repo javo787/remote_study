@@ -8,12 +8,13 @@ import { Alert } from "@/components/ui/Alert";
 import { Field, Input } from "@/components/ui/Form";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { fmt, withLocale } from "@/lib/i18n";
+import type { Role } from "@/types";
 import { loginAction } from "./actions";
 import { PasswordInput } from "./PasswordInput";
 
 interface Demo {
   password: string;
-  accounts: Array<{ role: "student" | "teacher" | "mentor" | "admin"; email: string }>;
+  accounts: Array<{ role: Role; email: string }>;
 }
 
 export function LoginForm({ next, demo }: { next?: string; demo?: Demo }) {

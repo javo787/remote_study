@@ -35,6 +35,7 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
           accounts: [
             { role: "student" as const, email: "student@anvil.test" },
             { role: "teacher" as const, email: "teacher@anvil.test" },
+            { role: "senior" as const, email: "senior@anvil.test" },
             { role: "mentor" as const, email: "mentor@anvil.test" },
             { role: "admin" as const, email: "admin@anvil.test" },
           ],

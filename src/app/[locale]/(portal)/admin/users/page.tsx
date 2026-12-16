@@ -8,12 +8,11 @@ import { KpiStatCard } from "@/features/analytics/KpiStatCard";
 import { UsersTable } from "@/features/users/UsersTable";
 import { isValidKey } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
+import { ROLES } from "@/lib/rbac";
 import { verifySession } from "@/server/auth";
 import { listCountries, listUsers } from "@/server/dal/users.dal";
 import { resolveLocale } from "@/server/locale";
-import type { Role } from "@/types";
 
-const ROLES: Role[] = ["student", "teacher", "mentor", "admin"];
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);

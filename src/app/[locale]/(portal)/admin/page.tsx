@@ -13,6 +13,7 @@ import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
 import { getAdminOverview } from "@/server/dal/analytics.dal";
 import { resolveLocale } from "@/server/locale";
+import { roleTone } from "@/lib/rbac";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -87,7 +88,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
                   </Link>
                   <p className="text-xs text-muted">{formatDate(u.joinedAt, locale)}</p>
                 </div>
-                <Badge tone={u.role === "admin" ? "brand" : u.role === "teacher" ? "info" : "neutral"}>{t.common.roles[u.role]}</Badge>
+                <Badge tone={roleTone(u.role)}>{t.common.roles[u.role]}</Badge>
               </li>
             ))}
           </ul>

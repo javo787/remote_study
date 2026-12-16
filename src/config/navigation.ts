@@ -17,7 +17,9 @@ export type NavIcon =
   | "approvals"
   | "finance"
   | "tests"
-  | "broadcast";
+  | "broadcast"
+  | "team"
+  | "resale";
 
 export interface NavItem {
   id: string;
@@ -104,6 +106,50 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       id: "account",
       label: "account",
       items: [{ id: "settings", label: "settings", href: "/teacher/settings", icon: "settings" }],
+    },
+  ],
+  senior: [
+    {
+      id: "main",
+      label: "main",
+      items: [{ id: "overview", label: "overview", href: "/senior", icon: "overview", exact: true }],
+    },
+    {
+      id: "team",
+      label: "team",
+      items: [
+        { id: "team", label: "team", href: "/senior/team", icon: "team" },
+        { id: "resale", label: "resale", href: "/senior/resale", icon: "resale" },
+      ],
+    },
+    {
+      id: "teaching",
+      label: "teaching",
+      items: [
+        { id: "courses", label: "courses", href: "/teacher/courses", icon: "courses" },
+        { id: "schedule", label: "schedule", href: "/teacher/schedule", icon: "schedule" },
+        { id: "tests", label: "tests", href: "/teacher/tests", icon: "tests" },
+        { id: "assignments", label: "assignments", href: "/teacher/assignments", icon: "assignments" },
+        { id: "messages", label: "messages", href: "/teacher/messages", icon: "messages" },
+      ],
+    },
+    {
+      id: "people",
+      label: "people",
+      items: [{ id: "students", label: "students", href: "/teacher/students", icon: "students" }],
+    },
+    {
+      id: "insights",
+      label: "insights",
+      items: [
+        { id: "analytics", label: "analytics", href: "/teacher/analytics", icon: "analytics" },
+        { id: "reviews", label: "reviews", href: "/teacher/reviews", icon: "reviews" },
+      ],
+    },
+    {
+      id: "account",
+      label: "account",
+      items: [{ id: "settings", label: "settings", href: "/senior/settings", icon: "settings" }],
     },
   ],
   mentor: [

@@ -147,6 +147,25 @@ users.push({
   status: "active",
   joinedAt: localAt(-60, 9),
   hue: 205,
+  leadId: "u-senior",
+});
+
+// The senior teacher the admin appointed: leads the demo teacher and the demo mentor. Hidden from the public list
+// until he chooses otherwise. Also built by hand, for the same reason.
+users.push({
+  id: "u-senior",
+  name: "Demo Senior Teacher",
+  email: "senior@anvil.test",
+  role: "senior",
+  phone: "+992 900 00 00 05",
+  country: "Tajikistan",
+  passwordHash: DEMO_HASH,
+  verified: true,
+  status: "active",
+  joinedAt: localAt(-90, 9),
+  hue: 28,
+  headline: "Senior teacher",
+  showInDirectory: false,
 });
 
 // --- Instructors ---
@@ -161,7 +180,7 @@ const instructors: Array<Partial<UserRecord> & Pick<UserRecord, "id" | "name" | 
   { id: "u-michael", name: "Michael Chen", email: "michael.chen@anvil.test", headline: "Front-End Engineer", categoryId: "front-end", rating: 4.6, reviewsCount: 142, bio: "Builds design systems and fast interfaces. Teaches layout and component thinking from first principles." },
   { id: "u-nodira", name: "Nodira Ismoilova", email: "nodira.ismoilova@anvil.test", headline: "Digital Marketing Lead", categoryId: "digital-marketing", rating: 4.5, reviewsCount: 58, country: "Uzbekistan", bio: "Grows B2C products across Central Asia and the CIS. Her courses are built on real campaign post-mortems." },
 ];
-for (const i of instructors) addUser({ ...i, role: "teacher", country: i.country ?? "United States" });
+for (const i of instructors) addUser({ ...i, role: "teacher", country: i.country ?? "United States", ...(i.id === "u-teacher" ? { leadId: "u-senior" } : {}) });
 
 // --- Students ---
 const studentNames = [
