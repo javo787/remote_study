@@ -5,10 +5,12 @@ import { getStore } from "@/server/db";
 import { patch } from "@/server/db/types";
 import type { Role } from "@/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
+import { attendanceCounts, type AttendanceCounts } from "./attendance.dal";
+import { mayWorkWithCourse, SESSION_OPEN_EARLY_MIN } from "./session-access";
 import { canManageInstructor, instructorScope } from "./_scope";
 
 /** A mentor can open a lesson this long before it starts, and until this long after it should have ended. */
-export const BROADCAST_EARLY_MIN = 15;
+export const BROADCAST_EARLY_MIN = SESSION_OPEN_EARLY_MIN;
 export const BROADCAST_LATE_MIN = 60;
 /** How far ahead the mentor's list looks. */
 const LOOKAHEAD_DAYS = 7;
@@ -26,6 +28,8 @@ export interface BroadcastDto {
   provider: MeetingProvider | null;
   /** Set once somebody has opened the broadcast. */
   startedAt?: string;
+  /** How far the class register of this lesson is: students marked, present, and on the course. */
+  attendance: AttendanceCounts;
 }
 
 /** Which courses a person with the broadcast permission may work with. */
@@ -43,14 +47,15 @@ export async function listBroadcasts(): Promise<BroadcastDto[]> {
   const rows = await sessions.find({ courseId: { $in: [...titles.keys()] } });
 
   const now = Date.now();
-  return rows
+  const shown = rows
     .filter((s) => {
       if (s.status === "cancelled") return false;
       const start = Date.parse(s.startsAt);
       return start <= now + LOOKAHEAD_DAYS * 86_400_000 && start + (s.durationMin + KEEP_AFTER_END_MIN) * 60_000 >= now;
     })
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    .map((s) => ({
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const counts = await attendanceCounts(shown);
+  return shown.map((s) => ({
       id: s.id,
       title: s.title,
       courseId: s.courseId,
@@ -59,6 +64,7 @@ export async function listBroadcasts(): Promise<BroadcastDto[]> {
       durationMin: s.durationMin,
       provider: parseMeetingUrl(s.meetingUrl)?.provider ?? null,
       startedAt: s.startedAt,
+      attendance: counts.get(s.id) ?? { marked: 0, present: 0, total: 0 },
     }));
 }
 
@@ -75,8 +81,7 @@ export async function startBroadcast(sessionId: string): Promise<{ url: string }
   const course = await courses.findOne({ id: s.courseId }, { fields: ["id", "instructorId", "mentorIds"] });
   if (!course) throw new NotFoundError();
 
-  const allowed = user.role === "mentor" ? !!course.mentorIds?.includes(user.id) : await canManageInstructor(user, course.instructorId);
-  if (!allowed) throw new ForbiddenError();
+  if (!(await mayWorkWithCourse(user, course))) throw new ForbiddenError();
   if (s.status === "cancelled") throw new BroadcastError("cancelled");
 
   const link = parseMeetingUrl(s.meetingUrl);

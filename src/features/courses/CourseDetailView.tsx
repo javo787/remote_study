@@ -174,6 +174,29 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             </RimCard>
           )}
 
+          {detail.attendance.marked > 0 && (
+            <RimCard>
+              <SectionTitle title={c.attendance.title} />
+              <p className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold tabular-nums text-ink">{detail.attendance.rate}%</span>
+                <span className="text-sm text-muted">{fmt(c.attendance.of, { present: detail.attendance.present, marked: detail.attendance.marked })}</span>
+              </p>
+              <ul className="mt-4 space-y-2.5">
+                {detail.attendance.recent.map((r) => (
+                  <li key={r.sessionId} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                      <span className="text-xs text-muted">{formatDateTime(r.startsAt, locale)}</span>
+                    </span>
+                    <Badge tone={r.status === "present" ? "ok" : "bad"} dot>
+                      {r.status === "present" ? c.attendance.present : c.attendance.absent}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </RimCard>
+          )}
+
           <RimCard>
             <div className="flex items-start gap-3">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-dim text-brand">

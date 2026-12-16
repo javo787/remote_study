@@ -117,6 +117,18 @@ export interface LiveSession {
   startedBy?: string;
 }
 
+/** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
+export interface AttendanceRecord {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  studentId: string;
+  status: "present" | "absent";
+  /** Who marked it (the mentor in the room, or the teacher) and when it was last changed. */
+  markedBy: string;
+  markedAt: string;
+}
+
 export interface Assignment {
   id: string;
   courseId: string;
@@ -377,6 +389,7 @@ export interface Records {
   courses: CourseRecord;
   enrollments: Enrollment;
   sessions: LiveSession;
+  attendance: AttendanceRecord;
   assignments: Assignment;
   submissions: Submission;
   reviews: Review;
