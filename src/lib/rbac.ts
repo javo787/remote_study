@@ -1,6 +1,6 @@
 import type { Role } from "@/types";
 
-export const ROLES = ["student", "teacher", "mentor", "admin"] as const satisfies readonly Role[];
+export const ROLES = ["student", "teacher", "senior", "mentor", "admin"] as const satisfies readonly Role[];
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
@@ -32,6 +32,13 @@ const TEACHER = [
 ] as const;
 
 /**
+ * Senior teacher: appointed by an admin. Teaches like any teacher and, on top of that, runs a team of teachers and
+ * mentors (sees and manages their courses, schedule and mentors) and may resell the team's lessons to new groups.
+ * Course approval, finance and user management stay with the admin.
+ */
+const SENIOR = [...TEACHER, "team:manage", "resale:manage"] as const;
+
+/**
  * The person in the room with the students (the hub mentor). Not part of the student → teacher → admin ladder:
  * a mentor starts the lessons the teacher scheduled and marks who is in the room, nothing more.
  */
@@ -51,12 +58,13 @@ const ADMIN = [
   "settings:platform",
 ] as const;
 
-export type Permission = (typeof ADMIN)[number];
+export type Permission = (typeof ADMIN)[number] | (typeof SENIOR)[number];
 
-/** Permission matrix. Admin is a strict superset of teacher, teacher of student; the mentor stands apart. */
+/** Permission matrix. Admin ⊃ teacher ⊃ student and senior ⊃ teacher; the mentor stands apart. Only `senior` leads a team. */
 export const PERMISSIONS: Record<Role, readonly Permission[]> = {
   student: STUDENT,
   teacher: TEACHER,
+  senior: SENIOR,
   mentor: MENTOR,
   admin: ADMIN,
 };
@@ -70,9 +78,15 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 export const HOME_BY_ROLE: Record<Role, string> = {
   student: "/dashboard",
   teacher: "/teacher",
+  senior: "/senior",
   mentor: "/mentor",
   admin: "/admin",
 };
+
+/** Badge colour of a role in the admin lists. */
+export function roleTone(role: Role): "brand" | "info" | "neutral" {
+  return role === "admin" ? "brand" : role === "teacher" || role === "senior" ? "info" : "neutral";
+}
 
 export function homeForRole(role: Role): string {
   return HOME_BY_ROLE[role];
@@ -80,8 +94,10 @@ export function homeForRole(role: Role): string {
 
 /** First path segment of each private area → roles that may enter it. */
 export const AREA_ROLES: Record<string, readonly Role[]> = {
-  dashboard: ["student", "teacher", "admin"],
-  teacher: ["teacher", "admin"],
+  dashboard: ["student", "teacher", "senior", "admin"],
+  teacher: ["teacher", "senior", "admin"],
+  // The team area is for the person who leads a team; an admin has no team to look at.
+  senior: ["senior"],
   mentor: ["mentor", "admin"],
   admin: ["admin"],
 };

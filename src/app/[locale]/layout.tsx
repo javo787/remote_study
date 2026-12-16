@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "../globals.css";
 import { Providers } from "@/components/layout/Providers";
+import { PwaBoot } from "@/features/pwa/PwaBoot";
+import { CAPTURE_SCRIPT } from "@/features/pwa/useInstall";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { SITE_NAME, siteUrl } from "@/lib/seo";
 import { resolveLocale } from "@/server/locale";
@@ -34,7 +36,12 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const locale = await resolveLocale(params);
   return (
     <html lang={locale} suppressHydrationWarning>
+      <head>
+        {/* The browser fires its install event once, often before React is ready: catch it here. */}
+        <script dangerouslySetInnerHTML={{ __html: CAPTURE_SCRIPT }} />
+      </head>
       <body className="min-h-dvh">
+        <PwaBoot />
         <Providers locale={locale} dictionary={getDictionary(locale)}>
           {children}
         </Providers>

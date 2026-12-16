@@ -3,9 +3,11 @@ import { parseMeetingUrl, type MeetingProvider } from "@/lib/meeting-url";
 import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import { patch } from "@/server/db/types";
+import type { Role } from "@/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { attendanceCounts, type AttendanceCounts } from "./attendance.dal";
 import { mayWorkWithCourse, SESSION_OPEN_EARLY_MIN } from "./session-access";
+import { canManageInstructor, instructorScope } from "./_scope";
 
 /** A mentor can open a lesson this long before it starts, and until this long after it should have ended. */
 export const BROADCAST_EARLY_MIN = SESSION_OPEN_EARLY_MIN;
@@ -31,17 +33,15 @@ export interface BroadcastDto {
 }
 
 /** Which courses a person with the broadcast permission may work with. */
-function courseScope(user: { id: string; role: string }) {
-  if (user.role === "admin") return {};
-  if (user.role === "teacher") return { instructorId: user.id };
-  return { mentorIds: user.id };
+async function courseScope(user: { id: string; role: Role }) {
+  return user.role === "mentor" ? { mentorIds: user.id } : instructorScope(user);
 }
 
 /** The lessons the signed-in mentor (or teacher, or admin) can start soon, with no addresses in them. */
 export async function listBroadcasts(): Promise<BroadcastDto[]> {
   const user = await assertPermission("session:broadcast");
   const { courses, sessions } = await getStore();
-  const mine = await courses.find(courseScope(user), { fields: ["id", "title"] });
+  const mine = await courses.find(await courseScope(user), { fields: ["id", "title"] });
   if (!mine.length) return [];
   const titles = new Map(mine.map((c) => [c.id, c.title]));
   const rows = await sessions.find({ courseId: { $in: [...titles.keys()] } });
@@ -81,7 +81,7 @@ export async function startBroadcast(sessionId: string): Promise<{ url: string }
   const course = await courses.findOne({ id: s.courseId }, { fields: ["id", "instructorId", "mentorIds"] });
   if (!course) throw new NotFoundError();
 
-  if (!mayWorkWithCourse(user, course)) throw new ForbiddenError();
+  if (!(await mayWorkWithCourse(user, course))) throw new ForbiddenError();
   if (s.status === "cancelled") throw new BroadcastError("cancelled");
 
   const link = parseMeetingUrl(s.meetingUrl);
@@ -112,8 +112,8 @@ async function managedCourse(courseId: string) {
   const { courses } = await getStore();
   const course = await courses.findOne({ id: courseId }, { fields: ["id", "instructorId", "mentorIds"] });
   if (!course) throw new NotFoundError();
-  if (user.role !== "admin" && course.instructorId !== user.id) throw new ForbiddenError();
-  return course;
+  if (!(await canManageInstructor(user, course.instructorId))) throw new ForbiddenError();
+  return { course, user };
 }
 
 export interface MentorDto {
@@ -123,25 +123,33 @@ export interface MentorDto {
 }
 
 export async function listCourseMentors(courseId: string): Promise<MentorDto[]> {
-  const course = await managedCourse(courseId);
+  const { course } = await managedCourse(courseId);
   if (!course.mentorIds?.length) return [];
   const { users } = await getStore();
   const rows = await users.find({ id: { $in: course.mentorIds } }, { fields: ["id", "name", "email", "role"] });
   return rows.filter((u) => u.role === "mentor").map((u) => ({ id: u.id, name: u.name, email: u.email }));
 }
 
-/** Gives a mentor (found by email) this course. Only people the admin has made mentors can be added. */
+/**
+ * Gives a mentor (found by email) this course. Only people the admin has made mentors can be added. A mentor who
+ * belongs to a senior teacher's team can be given only by that senior teacher, by a teacher of the same team, or by an
+ * admin: nobody else may borrow the senior teacher's people.
+ */
 export async function assignMentor(courseId: string, email: string): Promise<void> {
-  const course = await managedCourse(courseId);
+  const { course, user } = await managedCourse(courseId);
   const { users, courses } = await getStore();
-  const mentor = await users.findOne({ email: email.trim().toLowerCase() }, { fields: ["id", "role", "status"] });
+  const mentor = await users.findOne({ email: email.trim().toLowerCase() }, { fields: ["id", "role", "status", "leadId"] });
   if (!mentor || mentor.role !== "mentor" || mentor.status !== "active") throw new BroadcastError("mentorNotFound");
+  if (mentor.leadId && user.role !== "admin" && mentor.leadId !== user.id) {
+    const mine = await users.findOne({ id: user.id }, { fields: ["leadId"] });
+    if (mine?.leadId !== mentor.leadId) throw new BroadcastError("mentorNotFound");
+  }
   const ids = [...new Set([...(course.mentorIds ?? []), mentor.id])];
   await courses.update({ id: course.id }, patch({ mentorIds: ids }));
 }
 
 export async function removeMentor(courseId: string, mentorId: string): Promise<void> {
-  const course = await managedCourse(courseId);
+  const { course } = await managedCourse(courseId);
   const { courses } = await getStore();
   const ids = (course.mentorIds ?? []).filter((id) => id !== mentorId);
   await courses.update({ id: course.id }, patch({ mentorIds: ids.length ? ids : undefined }));

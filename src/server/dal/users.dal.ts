@@ -7,6 +7,7 @@ import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/error
 import { localAuthEnabled } from "@/server/firebase-config";
 import { hashPassword, verifyPassword } from "@/server/password";
 import type { Role } from "@/types";
+import { LISTED_INSTRUCTORS, NOT_RESOLD } from "./_scope";
 import { containsRegex } from "./_util";
 import { USER_FIELDS, toUserDto, type PublicUser, type UserDto } from "./dto";
 
@@ -33,10 +34,10 @@ export async function listInstructors(opts: { category?: string; limit?: number 
 async function loadInstructors(opts: { category?: string; limit?: number }) {
   const { users, courses } = await getStore();
   const teachers = (await users.find(
-    { role: "teacher", status: "active", id: { $ne: "u-admin" }, ...(opts.category ? { categoryId: opts.category } : {}) },
+    { ...LISTED_INSTRUCTORS, status: "active", id: { $ne: "u-admin" }, ...(opts.category ? { categoryId: opts.category } : {}) },
     { fields: USER_FIELDS, sort: { reviewsCount: -1 }, limit: opts.limit ?? 100 },
   )) as unknown as PublicUser[];
-  const published = await courses.find({ instructorId: { $in: teachers.map((t) => t.id) }, status: "published" }, { fields: ["instructorId"] });
+  const published = await courses.find({ instructorId: { $in: teachers.map((t) => t.id) }, status: "published", ...NOT_RESOLD }, { fields: ["instructorId"] });
   const counts = new Map<string, number>();
   for (const c of published) counts.set(c.instructorId, (counts.get(c.instructorId) ?? 0) + 1);
   return teachers.map((u) => ({
@@ -145,7 +146,7 @@ export async function getUserDetail(id: string) {
   await assertPermission("user:view");
   const u = await loadUser(id);
   if (!u) throw new NotFoundError();
-  const { enrollments, courses, certificates, transactions } = await getStore();
+  const { users, enrollments, courses, certificates, transactions } = await getStore();
   const enrolled = await enrollments.find({ studentId: id }, { fields: ["courseId", "lessonsDone"] });
   const [enrolledCourses, teaching, certs, paid] = await Promise.all([
     courses.find({ id: { $in: enrolled.map((e) => e.courseId) } }, { fields: ["id", "title", "lessonsCount"] }),
@@ -154,8 +155,16 @@ export async function getUserDetail(id: string) {
     transactions.find({ studentId: id, status: "paid" }, { fields: ["amount"] }),
   ]);
   const byId = new Map(enrolledCourses.map((c) => [c.id, c]));
+  const leadId = (await users.findOne({ id }, { fields: ["leadId"] }))?.leadId;
+  const [team, lead] = await Promise.all([
+    u.role === "senior" ? users.find({ leadId: id }, { fields: ["id", "name", "role"], sort: { name: 1 } }) : [],
+    leadId ? users.findOne({ id: leadId }, { fields: ["id", "name"] }) : null,
+  ]);
   return {
     user: toUserDto(u),
+    /** A senior teacher's people, and the senior teacher a teacher or mentor belongs to. */
+    team: team.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+    lead: lead ? { id: lead.id, name: lead.name } : null,
     enrolled: enrolled.flatMap((e) => {
       const c = byId.get(e.courseId);
       return c ? [{ id: c.id, title: c.title, progress: c.lessonsCount ? Math.round((e.lessonsDone / c.lessonsCount) * 100) : 0 }] : [];
@@ -166,11 +175,30 @@ export async function getUserDetail(id: string) {
   };
 }
 
+/** Roles that can belong to a senior teacher's team. */
+const TEAM_ROLES: readonly Role[] = ["teacher", "mentor"];
+
+/**
+ * The admin appoints (or removes) senior teachers here. Keeps the team consistent with the new role: someone who
+ * stops being a teacher or mentor leaves their team, a senior teacher who stops being one releases his whole team,
+ * and a teacher who is promoted stays in the public list until he chooses otherwise.
+ */
 export async function setUserRole(id: string, role: Role) {
   const admin = await assertPermission("user:manage");
   if (admin.id === id) throw new ForbiddenError("self");
   const { users } = await getStore();
-  if (!(await users.update({ id }, patch({ role })))) throw new NotFoundError();
+  const before = await users.findOne({ id }, { fields: ["id", "role"] });
+  if (!before) throw new NotFoundError();
+  const promoted = role === "senior" && before.role !== "senior";
+  await users.update(
+    { id },
+    patch({
+      role,
+      ...(TEAM_ROLES.includes(role) ? {} : { leadId: undefined }),
+      ...(role === "senior" ? (promoted ? { showInDirectory: before.role === "teacher" } : {}) : { showInDirectory: undefined }),
+    }),
+  );
+  if (before.role === "senior" && role !== "senior") await users.update({ leadId: id }, patch({ leadId: undefined }), { many: true });
   await invalidate("public:");
 }
 

@@ -21,7 +21,7 @@ type Visitor = { role: Role | null; enrolled: boolean };
  * asks the server who it is and the button becomes what that student can actually do: enroll, enter the code of a
  * paid course, or carry on learning.
  */
-export function EnrollPanel({ courseId, paid }: { courseId: string; paid: boolean }) {
+export function EnrollPanel({ courseId, paid, paymentsEnabled }: { courseId: string; paid: boolean; paymentsEnabled: boolean }) {
   const { t, locale } = useI18n();
   const p = t.public.coursePage;
   const s = t.tests.student;
@@ -94,7 +94,7 @@ export function EnrollPanel({ courseId, paid }: { courseId: string; paid: boolea
   if (visitor?.role === "student") {
     return (
       <div className="w-full max-w-md space-y-3">
-        <p className="text-sm text-muted">{p.paidHint}</p>
+        <p className="text-sm text-muted">{paymentsEnabled ? p.paidHint : p.codeOnlyHint}</p>
         <form onSubmit={submitCode} className="flex flex-col gap-3 sm:flex-row">
           <div className="min-w-0 flex-1">
             <Input aria-label={s.joinHint} placeholder={s.joinHint} value={code} maxLength={16} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} />

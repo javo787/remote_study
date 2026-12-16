@@ -36,3 +36,11 @@ export class AttendanceError extends Error {
     this.name = "AttendanceError";
   }
 }
+
+/** A refusal in the senior teacher's area with a reason the screen can explain. */
+export class TeamError extends Error {
+  constructor(public readonly code: "memberNotFound" | "inAnotherTeam" | "notInTeam" | "sourceNotFound") {
+    super(code);
+    this.name = "TeamError";
+  }
+}

@@ -10,6 +10,7 @@ import { RimCard } from "@/components/ui/RimCard";
 import { formatCurrency } from "@/lib/date";
 import { categoryName, fmt, getDictionary } from "@/lib/i18n";
 import type { CourseDto } from "@/server/dal/dto";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import type { Locale } from "@/types";
 
 /**
@@ -17,7 +18,7 @@ import type { Locale } from "@/types";
  * `progress` switches the footer from price to a progress bar; `saveSlot` is a client button
  * rendered on top of the cover (kept outside the link so it stays a valid interactive element).
  */
-export function CourseCard({
+export async function CourseCard({
   course,
   locale,
   href,
@@ -35,6 +36,7 @@ export function CourseCard({
   const t = getDictionary(locale);
   const live = course.format === "live";
   const price = course.price === 0 ? t.common.free : formatCurrency(course.price, locale);
+  const showPrice = await arePaymentsEnabled();
 
   return (
     <RimCard as="article" pad="none" interactive className="group relative flex flex-col overflow-hidden">
@@ -87,10 +89,12 @@ export function CourseCard({
                 <ProgressBar value={progress} label={t.student.courses.table.progress} />
               </div>
             ) : (
-              <div className="flex items-end justify-between border-t border-line/70 pt-3">
-                <span className="text-lg font-bold text-ink">{price}</span>
-                {course.compareAtPrice ? <span className="text-sm text-muted line-through">{formatCurrency(course.compareAtPrice, locale)}</span> : null}
-              </div>
+              showPrice ? (
+                <div className="flex items-end justify-between border-t border-line/70 pt-3">
+                  <span className="text-lg font-bold text-ink">{price}</span>
+                  {course.compareAtPrice ? <span className="text-sm text-muted line-through">{formatCurrency(course.compareAtPrice, locale)}</span> : null}
+                </div>
+              ) : null
             ))}
         </div>
       </div>

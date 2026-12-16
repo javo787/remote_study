@@ -5,6 +5,7 @@ import { COUNTRIES } from "@/features/users/countries";
 import { ProfileForm } from "@/features/users/ProfileForm";
 import { localAuthEnabled } from "@/server/firebase-config";
 import { PushSection } from "@/features/notifications/PushSection";
+import { InstallCard } from "@/features/pwa/InstallCard";
 import { SecuritySection } from "@/features/users/SecuritySection";
 import { getDictionary } from "@/lib/i18n";
 import { getProfile } from "@/server/dal/users.dal";
@@ -30,6 +31,7 @@ export default async function TeacherSettingsPage({ params }: { params: Promise<
           <SecuritySection />
         </RimCard>
         <PushSection />
+        <InstallCard />
       </div>
     </>
   );

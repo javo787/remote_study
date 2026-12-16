@@ -13,7 +13,7 @@ export interface FirebaseSignInInput {
 }
 
 export type FirebaseSignIn =
-  | { ok: true; user: { id: string; name: string; email: string; role: Role } }
+  | { ok: true; user: { id: string; name: string; email: string; role: Role }; /** true only for the call that created the account */ created: boolean }
   | { ok: false; reason: "invalidToken" | "noEmail" | "suspended" | "emailTaken" };
 
 /** Comma-separated emails that become admins on a verified Firebase sign-in (the only way to bootstrap one). */
@@ -42,6 +42,7 @@ export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise
   const { users } = await getStore();
 
   let user = (await users.findOne({ firebaseUid: decoded.uid })) as UserRecord | null;
+  let isNew = false;
   if (!user) {
     const byEmail = (await users.findOne({ email })) as UserRecord | null;
     if (byEmail) {
@@ -63,6 +64,7 @@ export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise
       try {
         await users.insert(created);
         user = created;
+        isNew = true;
         await invalidate("public:stats");
       } catch (err) {
         if ((err as { code?: number }).code !== 11000) throw err;
@@ -82,5 +84,5 @@ export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise
     await users.update({ id: user.id }, patch(changes));
     user = { ...user, ...changes } as UserRecord;
   }
-  return { ok: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+  return { ok: true, user: { id: user.id, name: user.name, email: user.email, role: user.role }, created: isNew };
 }

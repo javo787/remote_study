@@ -15,7 +15,7 @@ export const en = {
   seo: {
     courses: {
       title: "Online courses: MMT prep and English",
-      description: "Courses for school students in Tajikistan: MMT entrance exam preparation and English. Live classes and recordings, prices in somoni.",
+      description: "Courses for school students in Tajikistan: MMT entrance exam preparation and English. Live classes and recordings.",
     },
     category: {
       title: "{category}: online courses in Tajikistan",
@@ -93,7 +93,7 @@ export const en = {
     by: "by",
     greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
     theme: { toggle: "Toggle theme", light: "Light", dark: "Dark" },
-    roles: { student: "Student", teacher: "Instructor", admin: "Admin", mentor: "Mentor" },
+    roles: { student: "Student", teacher: "Instructor", senior: "Senior teacher", admin: "Admin", mentor: "Mentor" },
     levels: { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" },
     hours: "{n}h",
     minutes: "{n} min",
@@ -138,9 +138,12 @@ export const en = {
       finance: "Finance",
       account: "Account",
       administration: "Administration",
+      team: "Team",
     },
     items: {
       broadcasts: "Broadcasts",
+      team: "Team",
+      resale: "Groups",
       overview: "Overview",
       myCourses: "My Courses",
       calendar: "Calendar",
@@ -192,6 +195,7 @@ export const en = {
       enrollNow: "Enroll",
       continue: "Continue learning",
       paidHint: "This course is paid: enter the code your teacher gave you.",
+      codeOnlyHint: "Enter the code your mentor gave you to join this class.",
     },
     nav: { home: "Home", courses: "Courses", instructors: "Instructors", blog: "Blog", about: "About" },
     hero: {
@@ -329,6 +333,24 @@ export const en = {
       "test-new": { title: "New test", body: "{course}: {title}" },
       "assignment-new": { title: "New assignment", body: "{course}: {title}" },
     },
+  },
+  /** "Install the app" offer (bottom sheet after registration, card in settings). */
+  pwa: {
+    title: "Install Anvil Academy",
+    subtitle: "Open your classes from the home screen, like any other app.",
+    benefits: ["Opens faster on a slow connection", "Class and homework reminders on your phone", "Full screen, no browser bars"],
+    install: "Install",
+    later: "Not now",
+    close: "Close",
+    done: "Got it",
+    ios: {
+      why: "On iPhone, class reminders arrive only in the installed app.",
+      intro: "In Safari it takes three taps:",
+      steps: ["Tap Share in the Safari toolbar", "Choose \u201cAdd to Home Screen\u201d", "Tap \u201cAdd\u201d in the top corner"],
+    },
+    inApp: "This browser cannot install apps. Open this page in Safari and add it from there.",
+    installed: "The app is installed on this device.",
+    card: { title: "App for your phone", subtitle: "Add Anvil Academy to your home screen and open the platform in one tap." },
   },
   auth: {
     login: {
@@ -564,6 +586,41 @@ export const en = {
       socialNote: "Signed in with Google or Apple? Your password is managed in that account.",
     },
     preferences: { title: "Preferences", language: "Interface language", theme: "Theme" },
+  },
+  senior: {
+    admin: { team: "Team", lead: "Team lead", empty: "No one on the team yet." },
+    overview: {
+      title: "Team overview",
+      greeting: "{greeting}, {name}!",
+      subtitle: "Your teachers, mentors and the lessons coming up.",
+      kpi: { teachers: "Teachers", mentors: "Mentors", courses: "Courses", students: "Students" },
+      attention: { title: "Needs attention", subtitle: "Lessons in the next 7 days that cannot start yet.", none: "All lessons in the next 7 days are ready to start.", noLink: "No meeting link", noMentor: "No mentor in the class" },
+      upcoming: { title: "Coming up", subtitle: "Your team's next lessons", empty: "No lessons in the next 7 days." },
+      team: { title: "Your team", open: "Open team", empty: "Your team is empty. Add teachers and mentors by email." },
+    },
+    team: {
+      title: "Team",
+      subtitle: "Teachers and mentors you manage. They keep their own courses; you see their work and help run it.",
+      add: { title: "Add to the team", hint: "An admin first gives a person the Instructor or Mentor role; here you add them by email. A person can be on one team only.", placeholder: "Email of a teacher or mentor", button: "Add" },
+      table: { person: "Person", role: "Role", courses: "Courses", students: "Students", lastActive: "Last active", status: "Status", actions: "Actions" },
+      active: { today: "Today", yesterday: "Yesterday", daysAgo: "{n} days ago", never: "No activity in 2 weeks" },
+      status: { active: "Active", suspended: "Suspended" },
+      remove: "Remove",
+      empty: "No one on the team yet.",
+    },
+    resale: {
+      badge: "Group",
+      title: "Groups",
+      subtitle: "Create a group for a hub room or a class from your team's lessons. Each group has its own join code, students and mentors; the same teacher teaches it.",
+      form: { title: "New group", hint: "Pick a published course and name the group, for example a hub room or a class. Students join with the code you get after creating it.", source: "Lessons of", sourcePlaceholder: "Choose a course", name: "Group name", namePlaceholder: "e.g. Rudaki hub", price: "Price for the group", create: "Create group", noSources: "No published courses yet. Groups are made from published courses of you and your team." },
+      list: { title: "Your groups", empty: "No groups yet.", code: "Join code", students: "Students", mentors: "Mentors", price: "Price", teacher: "Teaches", source: "Lessons of", manage: "Open group", close: "Close group", closed: "Closed", closeConfirm: "Close this group? Its code will stop working." },
+    },
+    settings: {
+      title: "Settings",
+      subtitle: "Your profile, security and how you appear on the site.",
+      directory: { title: "Public teachers list", hint: "Choose whether visitors see you in the site's list of teachers. Your name still appears on the courses you teach.", label: "Show me in the list of teachers", save: "Save", saved: "Saved." },
+    },
+    errors: { memberNotFound: "No active teacher or mentor with this email.", inAnotherTeam: "This person is already on another team.", notInTeam: "This person is not on your team.", sourceNotFound: "This course cannot be used for a group." },
   },
   mentor: {
     attendance: {
@@ -836,7 +893,7 @@ export const en = {
       notOpen: "This test is not open.",
       badCode: "There is no course with this code.",
       notStudent: "Only students can join with a code.",
-      paidCourse: "This course is paid: join it with the code from your teacher.",
+      paidCourse: "Join this course with the code from your teacher or mentor.",
     },
     results: {
       publish: "Open for students",
@@ -1084,6 +1141,9 @@ export const en = {
       supportEmail: "Support email",
       commission: "Platform commission (%)",
       defaultLocale: "Default language",
+      payments: "Payments and prices",
+      paymentsHint: "Off: the platform shows no prices, finance or revenue. Students join a class with the code from the mentor, and teachers are paid outside the platform. Nothing is deleted: turn this on later and everything comes back.",
+      paymentsLabel: "Show prices and finance",
       saved: "Platform settings saved.",
     },
   },

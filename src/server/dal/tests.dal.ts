@@ -8,6 +8,7 @@ import { assertPermission, getCurrentUser, type SessionUser } from "@/server/aut
 import { getStore, newId } from "@/server/db";
 import type { AnswerVisibility, AttemptRecord, TestRecord, TestStatus } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { canManageInstructor, instructorScope } from "./_scope";
 import { notifyUsers } from "@/server/notify";
 import type { Role } from "@/types";
 
@@ -82,7 +83,7 @@ async function settle(list: AttemptRecord[]): Promise<AttemptRecord[]> {
 
 async function managedCourses(user: SessionUser) {
   const { courses } = await getStore();
-  const scope = user.role === "admin" ? {} : { instructorId: user.id };
+  const scope = await instructorScope(user);
   return courses.find({ ...scope, status: { $ne: "archived" } }, { fields: ["id", "title"] });
 }
 
@@ -90,7 +91,7 @@ async function assertOwnCourse(user: SessionUser, courseId: string) {
   const { courses } = await getStore();
   const course = await courses.findOne({ id: courseId }, { fields: ["id", "title", "instructorId"] });
   if (!course) throw new NotFoundError();
-  if (user.role !== "admin" && course.instructorId !== user.id) throw new ForbiddenError();
+  if (!(await canManageInstructor(user, course.instructorId))) throw new ForbiddenError();
   return course;
 }
 

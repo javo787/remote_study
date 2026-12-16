@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RimCard } from "@/components/ui/RimCard";
 import { COUNTRIES } from "@/features/users/countries";
 import { PushSection } from "@/features/notifications/PushSection";
+import { InstallCard } from "@/features/pwa/InstallCard";
 import { ProfileForm } from "@/features/users/ProfileForm";
 import { localAuthEnabled } from "@/server/firebase-config";
 import { getDictionary } from "@/lib/i18n";
@@ -21,6 +22,7 @@ export default async function StudentSettingsPage() {
         <ProfileForm emailLocked={!localAuthEnabled()} profile={profile} countries={[...COUNTRIES]} showTeacherFields={false} />
       </RimCard>
       <PushSection />
+      <InstallCard />
     </div>
   );
 }

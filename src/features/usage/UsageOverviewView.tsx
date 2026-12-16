@@ -15,6 +15,7 @@ import { USAGE_RANGES, formatDuration, type UsageRange } from "@/lib/usage";
 import type { UsageOverview } from "@/server/dal/usage.dal";
 import type { Locale } from "@/types";
 import { ShareList } from "./ShareList";
+import { roleTone } from "@/lib/rbac";
 
 export function UsageOverviewView({ data, locale, range }: { data: UsageOverview; locale: Locale; range: UsageRange }) {
   const t = getDictionary(locale);
@@ -178,7 +179,7 @@ export function UsageOverviewView({ data, locale, range }: { data: UsageOverview
                           <Avatar name={u.name} hue={u.hue} size="sm" />
                           <span className="min-w-0">
                             <span className="block truncate font-semibold text-ink">{u.name}</span>
-                            <Badge tone={u.role === "admin" ? "brand" : u.role === "teacher" ? "info" : "neutral"} className="mt-0.5 !px-1.5 !py-0.5 text-[10px]">
+                            <Badge tone={roleTone(u.role)} className="mt-0.5 !px-1.5 !py-0.5 text-[10px]">
                               {t.common.roles[u.role]}
                             </Badge>
                           </span>

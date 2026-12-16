@@ -8,10 +8,9 @@ import { Button } from "@/components/ui/Button";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { cn } from "@/lib/cn";
 import { fmt } from "@/lib/i18n";
+import { ROLES } from "@/lib/rbac";
 import type { Role } from "@/types";
 import { changeRoleAction } from "./user-actions";
-
-const ROLES: Role[] = ["student", "teacher", "mentor", "admin"];
 
 export interface RoleModalUser {
   id: string;

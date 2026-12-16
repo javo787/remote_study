@@ -69,7 +69,7 @@ async function loadLesson(sessionId: string) {
   if (!s) throw new NotFoundError();
   const course = await courses.findOne({ id: s.courseId }, { fields: ["id", "title", "instructorId", "mentorIds"] });
   if (!course) throw new NotFoundError();
-  if (!mayWorkWithCourse(user, course)) throw new ForbiddenError();
+  if (!(await mayWorkWithCourse(user, course))) throw new ForbiddenError();
   return { user, s, course };
 }
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RoleHint } from "@/components/layout/RoleHint";
 import { logoutAction } from "@/features/auth/actions";
+import { InstallPrompt } from "@/features/pwa/InstallPrompt";
 import { verifySession } from "@/server/auth";
 import { resolveLocale } from "@/server/locale";
 
@@ -21,6 +22,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
       <AppShell user={user} locale={locale} logoutAction={logoutAction.bind(null, locale)}>
         {children}
       </AppShell>
+      <InstallPrompt />
     </div>
   );
 }

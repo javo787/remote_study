@@ -1,6 +1,6 @@
 /** Cross-cutting types only. Domain types live next to their schema (server/db/schema.ts). */
 
-export type Role = "student" | "teacher" | "mentor" | "admin";
+export type Role = "student" | "teacher" | "senior" | "mentor" | "admin";
 
 export type Locale = "en" | "ru" | "tg" | "uz";
 

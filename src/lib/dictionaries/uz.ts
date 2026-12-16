@@ -9,7 +9,7 @@ export const uz: DeepPartial<Dictionary> = {
   seo: {
     courses: {
       title: "Onlayn kurslar: MMTga tayyorgarlik va ingliz tili",
-      description: "Tojikiston oʻquvchilari uchun kurslar: MMTga tayyorgarlik va ingliz tili. Jonli darslar va yozuvlar, narxlar somonida.",
+      description: "Tojikiston oʻquvchilari uchun kurslar: MMTga tayyorgarlik va ingliz tili. Jonli darslar va yozuvlar.",
     },
     category: {
       title: "{category}: Tojikistonda onlayn kurslar",
@@ -98,6 +98,7 @@ export const uz: DeepPartial<Dictionary> = {
     roles: {
       student: "Talaba",
       teacher: "Oʻqituvchi",
+      senior: "Katta oʻqituvchi",
       admin: "Administrator",
       mentor: "Mentor",
     },
@@ -153,9 +154,12 @@ export const uz: DeepPartial<Dictionary> = {
       finance: "Moliya",
       account: "Hisob",
       administration: "Boshqaruv",
+      team: "Jamoa",
     },
     items: {
       broadcasts: "Jonli efir",
+      team: "Jamoa",
+      resale: "Guruhlar",
       overview: "Umumiy koʻrinish",
       myCourses: "Kurslarim",
       calendar: "Kalendar",
@@ -206,6 +210,7 @@ export const uz: DeepPartial<Dictionary> = {
       enrollNow: "Kursga yozilish",
       continue: "Oʻqishni davom ettirish",
       paidHint: "Kurs pullik: oʻqituvchi bergan kodni kiriting.",
+      codeOnlyHint: "Mentor bergan kodni kiriting va shu sinfga qoʻshiling.",
     },
     nav: {
       home: "Bosh sahifa",
@@ -390,6 +395,23 @@ export const uz: DeepPartial<Dictionary> = {
         body: "{course}: {title}",
       },
     },
+  },
+  pwa: {
+    title: "Anvil Academy ilovasini oʻrnating",
+    subtitle: "Darslar telefon ekranidan oddiy ilova kabi ochiladi.",
+    benefits: ["Internet sust boʻlganda tezroq ochiladi", "Dars va topshiriqlar haqida eslatmalar telefonga keladi", "Butun ekranda, manzil satrisiz"],
+    install: "Oʻrnatish",
+    later: "Hozir emas",
+    close: "Yopish",
+    done: "Tushunarli",
+    ios: {
+      why: "iPhone qurilmalarida dars eslatmalari faqat oʻrnatilgan ilovaga keladi.",
+      intro: "Safari orqali bu uch bosishda bajariladi:",
+      steps: ["Safari panelidagi \u201cUlashish\u201d tugmasini bosing", "\u201cBosh ekranga qoʻshish\u201dni tanlang", "Ekran burchagidagi \u201cQoʻshish\u201dni bosing"],
+    },
+    inApp: "Bu brauzerda ilovani oʻrnatib boʻlmaydi. Sahifani Safari brauzerida oching va oʻsha yerdan qoʻshing.",
+    installed: "Ilova bu qurilmada oʻrnatilgan.",
+    card: { title: "Telefon uchun ilova", subtitle: "Anvil Academy platformasini bosh ekranga qoʻshing va bir bosishda oching." },
   },
   auth: {
     login: {
@@ -676,6 +698,41 @@ export const uz: DeepPartial<Dictionary> = {
       language: "Interfeys tili",
       theme: "Mavzu",
     },
+  },
+  senior: {
+    admin: { team: "Jamoa", lead: "Katta oʻqituvchi", empty: "Jamoada hozircha hech kim yoʻq." },
+    overview: {
+      title: "Jamoa sharhi",
+      greeting: "{greeting}, {name}!",
+      subtitle: "Oʻqituvchilar, mentorlar va yaqin darslaringiz.",
+      kpi: { teachers: "Oʻqituvchilar", mentors: "Mentorlar", courses: "Kurslar", students: "Talabalar" },
+      attention: { title: "Eʼtibor kerak", subtitle: "Keyingi 7 kundagi, hali boshlab boʻlmaydigan darslar.", none: "Keyingi 7 kundagi barcha darslar boshlashga tayyor.", noLink: "Uchrashuv havolasi yoʻq", noMentor: "Sinfda mentor yoʻq" },
+      upcoming: { title: "Yaqinda", subtitle: "Jamoangizning navbatdagi darslari", empty: "Keyingi 7 kunda dars yoʻq." },
+      team: { title: "Jamoangiz", open: "Jamoani ochish", empty: "Jamoa hozircha boʻsh. Oʻqituvchi va mentorlarni pochta orqali qoʻshing." },
+    },
+    team: {
+      title: "Jamoa",
+      subtitle: "Siz boshqaradigan oʻqituvchilar va mentorlar. Kurslar ularda qoladi, siz ishini koʻrasiz va yuritishga yordam berasiz.",
+      add: { title: "Jamoaga qoʻshish", hint: "Avval administrator odamga «Oʻqituvchi» yoki «Mentor» rolini beradi, siz esa uni shu yerda pochta orqali qoʻshasiz. Odam faqat bitta jamoada boʻlishi mumkin.", placeholder: "Oʻqituvchi yoki mentor pochtasi", button: "Qoʻshish" },
+      table: { person: "Shaxs", role: "Rol", courses: "Kurslar", students: "Talabalar", lastActive: "Oxirgi faollik", status: "Holat", actions: "Amallar" },
+      active: { today: "Bugun", yesterday: "Kecha", daysAgo: "{n} kun oldin", never: "2 haftadan beri kirmagan" },
+      status: { active: "Faol", suspended: "Bloklangan" },
+      remove: "Chiqarish",
+      empty: "Jamoada hozircha hech kim yoʻq.",
+    },
+    resale: {
+      badge: "Guruh",
+      title: "Guruhlar",
+      subtitle: "Jamoangiz darslaridan guruh (xab yoki sinf) yarating. Har bir guruhning oʻz kirish kodi, talabalari va mentorlari bor, darsni oʻsha oʻqituvchi oʻtadi.",
+      form: { title: "Yangi guruh", hint: "Chop etilgan kursni tanlang va guruhga nom bering, masalan xab yoki sinf. Talabalar yaratilgandan keyin chiqadigan kod bilan kiradi.", source: "Kurs darslari", sourcePlaceholder: "Kursni tanlang", name: "Guruh nomi", namePlaceholder: "Masalan, «Rudakiy» xabi", price: "Guruh narxi", create: "Guruh yaratish", noSources: "Hozircha chop etilgan kurs yoʻq. Guruhlar sizning va jamoangizning chop etilgan kurslaridan yaratiladi." },
+      list: { title: "Guruhlaringiz", empty: "Hozircha guruh yoʻq.", code: "Kirish kodi", students: "Talabalar", mentors: "Mentorlar", price: "Narx", teacher: "Dars beradi", source: "Kurs darslari", manage: "Guruhni ochish", close: "Guruhni yopish", closed: "Yopilgan", closeConfirm: "Guruh yopilsinmi? Uning kodi ishlamay qoladi." },
+    },
+    settings: {
+      title: "Sozlamalar",
+      subtitle: "Profilingiz, xavfsizlik va saytda qanday koʻrinishingiz.",
+      directory: { title: "Saytdagi oʻqituvchilar roʻyxati", hint: "Mehmonlar sizni saytdagi oʻqituvchilar roʻyxatida koʻrishi yoki koʻrmasligini tanlang. Ismingiz dars berayotgan kurslarda baribir qoladi.", label: "Meni oʻqituvchilar roʻyxatida koʻrsatish", save: "Saqlash", saved: "Saqlandi." },
+    },
+    errors: { memberNotFound: "Bu pochta bilan faol oʻqituvchi yoki mentor topilmadi.", inAnotherTeam: "Bu odam allaqachon boshqa jamoada.", notInTeam: "Bu odam sizning jamoangizda emas.", sourceNotFound: "Bu kursdan guruh yaratib boʻlmaydi." },
   },
   mentor: {
     attendance: {
@@ -1084,7 +1141,7 @@ export const uz: DeepPartial<Dictionary> = {
       notOpen: "Bu test hozir yopiq.",
       badCode: "Bunday kodli kurs yoʻq.",
       notStudent: "Kod bilan faqat oʻquvchilar qoʻshiladi.",
-      paidCourse: "Kurs pullik: oʻqituvchining kodi bilan qoʻshiling.",
+      paidCourse: "Oʻqituvchi yoki mentor kodi bilan kursga qoʻshiling.",
     },
     results: {
       publish: "Oʻquvchilarga ochish",
@@ -1478,6 +1535,9 @@ export const uz: DeepPartial<Dictionary> = {
       supportEmail: "Yordam pochtasi",
       commission: "Platforma komissiyasi (%)",
       defaultLocale: "Standart til",
+      payments: "Toʻlov va narxlar",
+      paymentsHint: "Oʻchiq: platforma narxlar, moliya va daromadni koʻrsatmaydi. Oʻquvchilar mentor kodi bilan sinfga qoʻshiladi, oʻqituvchilar bilan platformadan tashqarida kelishasiz. Hech narsa oʻchirilmaydi: keyinroq yoqing va hammasi qaytadi.",
+      paymentsLabel: "Narxlar va moliyani koʻrsatish",
       saved: "Platforma sozlamalari saqlandi.",
     },
   },
