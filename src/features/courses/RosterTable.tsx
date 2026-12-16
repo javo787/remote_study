@@ -48,7 +48,7 @@ export function RosterTable({
                   <Avatar name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{r.student.name}</p>
-                    <p className="truncate text-xs text-muted">{r.student.email}</p>
+                    {r.student.email && <p className="truncate text-xs text-muted">{r.student.email}</p>}
                   </div>
                 </div>
               </TD>

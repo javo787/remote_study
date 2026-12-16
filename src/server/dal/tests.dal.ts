@@ -234,7 +234,8 @@ export async function deleteTest(testId: string): Promise<void> {
 export interface ResultRow {
   studentId: string;
   name: string;
-  email: string;
+  /** Admins only. */
+  email?: string;
   hue: number;
   attemptId?: string;
   state: "notStarted" | "inProgress" | "finished" | "stopped";
@@ -252,7 +253,7 @@ const stateOf = (a: AttemptRecord): ResultRow["state"] => (a.status === "in_prog
 
 /** Everyone in the course — also those who have not started, so nobody slips through — and the hardest questions. */
 export async function getTestResults(testId: string) {
-  const { test, course } = await ownTest(testId);
+  const { user, test, course } = await ownTest(testId);
   const { attempts, enrollments, users } = await getStore();
   const [list, enrolled] = await Promise.all([attempts.find({ testId }).then(settle), enrollments.find({ courseId: test.courseId }, { fields: ["studentId"] })]);
   const ids = [...new Set([...enrolled.map((e) => e.studentId), ...list.map((a) => a.studentId)])];
@@ -261,7 +262,7 @@ export async function getTestResults(testId: string) {
 
   const rows: ResultRow[] = people.map((p) => {
     const a = byStudent.get(p.id);
-    const base = { studentId: p.id, name: p.name, email: p.email, hue: p.hue };
+    const base = { studentId: p.id, name: p.name, ...(user.role === "admin" ? { email: p.email } : {}), hue: p.hue };
     if (!a) return { ...base, state: "notStarted", percent: null, passed: null, pending: false, violations: 0 };
     const done = a.status === "finished";
     return {
@@ -328,7 +329,7 @@ function reviewOf(questions: TestQuestion[], a: AttemptRecord, reveal: boolean):
 }
 
 export async function getAttemptForTeacher(testId: string, attemptId: string) {
-  const { test } = await ownTest(testId);
+  const { user, test } = await ownTest(testId);
   const { attempts, users } = await getStore();
   const found = await attempts.findOne({ id: attemptId, testId });
   if (!found) throw new NotFoundError();
@@ -337,7 +338,7 @@ export async function getAttemptForTeacher(testId: string, attemptId: string) {
   const done = a!.status === "finished";
   return {
     testTitle: test.title,
-    student: { name: student?.name ?? "", email: student?.email ?? "" },
+    student: { name: student?.name ?? "", ...(user.role === "admin" ? { email: student?.email ?? "" } : {}) },
     state: stateOf(a!),
     score: a!.score,
     total: a!.total,

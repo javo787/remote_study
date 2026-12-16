@@ -36,7 +36,8 @@ export interface ManagedCourseDto extends CourseDto {
 
 export interface RosterEntryDto {
   enrollmentId: string;
-  student: PersonDto & { email: string };
+  /** `email` is for admins only: a teacher knows a student by name and class, and these are school children. */
+  student: PersonDto & { email?: string };
   courseId: string;
   courseTitle: string;
   lessons: number;
@@ -371,7 +372,7 @@ export async function getManagedCourse(courseId: string): Promise<ManagedCourseD
 }
 
 /** Enrolments → roster rows (students and courses resolved with `$in` lookups). */
-async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
+async function toRosters(enrollments: Enrollment[], showEmail: boolean): Promise<RosterEntryDto[]> {
   if (!enrollments.length) return [];
   const cards = await cardsWhere({ id: { $in: [...new Set(enrollments.map((e) => e.courseId))] } });
   const courses = new Map(cards.map((c) => [c.id, c]));
@@ -382,7 +383,7 @@ async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
     if (!c || !s) return [];
     return [{
       enrollmentId: e.id,
-      student: { ...toPerson(s), email: s.email },
+      student: { ...toPerson(s), ...(showEmail ? { email: s.email } : {}) },
       courseId: c.id,
       courseTitle: c.title,
       lessons: c.lessonsCount,
@@ -395,10 +396,10 @@ async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
 }
 
 export async function listCourseRoster(courseId: string): Promise<RosterEntryDto[]> {
-  await assertPermission("course:view-students");
+  const user = await assertPermission("course:view-students");
   await ownedCourse(courseId);
   const { enrollments } = await getStore();
-  const [rows, register] = await Promise.all([toRosters(await enrollments.find({ courseId })), attendanceByStudent(courseId)]);
+  const [rows, register] = await Promise.all([toRosters(await enrollments.find({ courseId }), user.role === "admin"), attendanceByStudent(courseId)]);
   return rows
     .map((r) => ({ ...r, attendance: register.get(r.student.id) ?? { present: 0, marked: 0 } }))
     .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
@@ -413,13 +414,13 @@ async function scopedCourseIds(only?: string): Promise<string[]> {
 }
 
 export async function listManagedEnrollments(f: { q?: string; status?: string; courseId?: string } = {}): Promise<RosterEntryDto[]> {
-  await assertPermission("course:view-students");
+  const user = await assertPermission("course:view-students");
   const ids = await scopedCourseIds(f.courseId);
   if (!ids.length) return [];
   const { enrollments } = await getStore();
-  return (await toRosters(await enrollments.find({ courseId: { $in: ids } })))
+  return (await toRosters(await enrollments.find({ courseId: { $in: ids } }), user.role === "admin"))
     .filter((r) => !f.status || r.state === f.status)
-    .filter((r) => matches([r.student.name, r.student.email, r.courseTitle], f.q))
+    .filter((r) => matches([r.student.name, r.student.email ?? "", r.courseTitle], f.q))
     .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
 }
 

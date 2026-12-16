@@ -31,7 +31,7 @@ export default async function AttemptPage({ params }: { params: Promise<{ locale
       </Link>
       <PageHeader
         title={a.student.name}
-        subtitle={`${a.student.email} · ${formatDateTime(a.startedAt, locale)}`}
+        subtitle={[a.student.email, formatDateTime(a.startedAt, locale)].filter(Boolean).join(" · ")}
         actions={
           <>
             <Badge tone={STATUS_TONES[a.state]} dot>{r[a.state]}</Badge>

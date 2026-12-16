@@ -7,7 +7,6 @@ import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
 import { Field, Input } from "@/components/ui/Form";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { cn } from "@/lib/cn";
 import { withLocale } from "@/lib/i18n";
 import { registerAction } from "./actions";
 import { PasswordInput } from "./PasswordInput";

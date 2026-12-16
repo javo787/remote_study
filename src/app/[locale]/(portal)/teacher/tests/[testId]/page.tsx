@@ -70,7 +70,7 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
                     <Avatar name={row.name} hue={row.hue} size="md" />
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-ink">{row.name}</p>
-                      <p className="truncate text-xs text-muted">{row.email}</p>
+                      {row.email && <p className="truncate text-xs text-muted">{row.email}</p>}
                     </div>
                   </div>
                 </TD>

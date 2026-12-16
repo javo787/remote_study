@@ -6,7 +6,6 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Form";
 import Link from "@/components/ui/Link";
-import { cn } from "@/lib/cn";
 import { fieldErrors } from "@/lib/form";
 import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { withLocale } from "@/lib/i18n";

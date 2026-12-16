@@ -25,15 +25,15 @@ function RejectBody({ userId, close }: { userId: string; close: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && <Alert tone="bad">{t.auth.errors.generic}</Alert>}
-      <Field label={t.admin.approvals.reason} htmlFor={`reject-${userId}`} hint={t.teacherApply.admin.reasonHint}>
-        <Textarea id={`reject-${userId}`} rows={4} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.admin.approvals.reasonPlaceholder} />
+      <Field label={t.teacherApply.admin.reason} htmlFor={`reject-${userId}`} hint={t.teacherApply.admin.reasonHint}>
+        <Textarea id={`reject-${userId}`} rows={4} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.teacherApply.admin.reasonPlaceholder} />
       </Field>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={close}>
           {t.common.cancel}
         </Button>
         <Button type="submit" variant="danger" disabled={pending}>
-          {t.admin.approvals.confirmReject}
+          {t.teacherApply.admin.confirmReject}
         </Button>
       </div>
     </form>
@@ -57,9 +57,9 @@ export function DecideButtons({ userId, name }: { userId: string; name: string }
         }
       >
         <Check className="size-4" aria-hidden="true" />
-        {t.admin.approvals.approve}
+        {t.teacherApply.admin.approve}
       </Button>
-      <ModalButton label={t.admin.approvals.reject} title={`${t.admin.approvals.reject}: ${name}`} closeLabel={t.common.close} variant="outline" size="md" icon={<X className="size-4" aria-hidden="true" />}>
+      <ModalButton label={t.teacherApply.admin.reject} title={`${t.teacherApply.admin.reject}: ${name}`} closeLabel={t.common.close} variant="outline" size="md" icon={<X className="size-4" aria-hidden="true" />}>
         {(close) => <RejectBody userId={userId} close={close} />}
       </ModalButton>
       {error && (
