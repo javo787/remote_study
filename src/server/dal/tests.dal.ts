@@ -19,7 +19,7 @@ import type { Role } from "@/types";
 
 /** A rule of the test was broken; `code` is a key of the dictionary's `tests.errors`. */
 export class ExamError extends Error {
-  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse") {
+  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished") {
     super(code);
     this.name = "ExamError";
   }
@@ -89,7 +89,7 @@ async function managedCourses(user: SessionUser) {
 
 async function assertOwnCourse(user: SessionUser, courseId: string) {
   const { courses } = await getStore();
-  const course = await courses.findOne({ id: courseId }, { fields: ["id", "title", "instructorId"] });
+  const course = await courses.findOne({ id: courseId }, { fields: ["id", "title", "instructorId", "status"] });
   if (!course) throw new NotFoundError();
   if (!(await canManageInstructor(user, course.instructorId))) throw new ForbiddenError();
   return course;
@@ -234,7 +234,8 @@ export async function deleteTest(testId: string): Promise<void> {
 export interface ResultRow {
   studentId: string;
   name: string;
-  email: string;
+  /** Admins only. */
+  email?: string;
   hue: number;
   attemptId?: string;
   state: "notStarted" | "inProgress" | "finished" | "stopped";
@@ -252,7 +253,7 @@ const stateOf = (a: AttemptRecord): ResultRow["state"] => (a.status === "in_prog
 
 /** Everyone in the course — also those who have not started, so nobody slips through — and the hardest questions. */
 export async function getTestResults(testId: string) {
-  const { test, course } = await ownTest(testId);
+  const { user, test, course } = await ownTest(testId);
   const { attempts, enrollments, users } = await getStore();
   const [list, enrolled] = await Promise.all([attempts.find({ testId }).then(settle), enrollments.find({ courseId: test.courseId }, { fields: ["studentId"] })]);
   const ids = [...new Set([...enrolled.map((e) => e.studentId), ...list.map((a) => a.studentId)])];
@@ -261,7 +262,7 @@ export async function getTestResults(testId: string) {
 
   const rows: ResultRow[] = people.map((p) => {
     const a = byStudent.get(p.id);
-    const base = { studentId: p.id, name: p.name, email: p.email, hue: p.hue };
+    const base = { studentId: p.id, name: p.name, ...(user.role === "admin" ? { email: p.email } : {}), hue: p.hue };
     if (!a) return { ...base, state: "notStarted", percent: null, passed: null, pending: false, violations: 0 };
     const done = a.status === "finished";
     return {
@@ -328,7 +329,7 @@ function reviewOf(questions: TestQuestion[], a: AttemptRecord, reveal: boolean):
 }
 
 export async function getAttemptForTeacher(testId: string, attemptId: string) {
-  const { test } = await ownTest(testId);
+  const { user, test } = await ownTest(testId);
   const { attempts, users } = await getStore();
   const found = await attempts.findOne({ id: attemptId, testId });
   if (!found) throw new NotFoundError();
@@ -337,7 +338,7 @@ export async function getAttemptForTeacher(testId: string, attemptId: string) {
   const done = a!.status === "finished";
   return {
     testTitle: test.title,
-    student: { name: student?.name ?? "", email: student?.email ?? "" },
+    student: { name: student?.name ?? "", ...(user.role === "admin" ? { email: student?.email ?? "" } : {}) },
     state: stateOf(a!),
     score: a!.score,
     total: a!.total,
@@ -377,16 +378,20 @@ export async function resetAttempt(testId: string, attemptId: string): Promise<v
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export async function getJoinCode(courseId: string): Promise<string | null> {
-  const user = await assertPermission("test:manage");
+  const user = await assertPermission("course:join-code");
   await assertOwnCourse(user, courseId);
   const { joinCodes } = await getStore();
   return (await joinCodes.findOne({ courseId }))?.id ?? null;
 }
 
-/** Creates the course's code, or replaces it (the old one stops working). */
+/**
+ * Creates the course's code, or replaces it (the old one stops working). Only an approved (published) course gets one:
+ * a code is a way in, and a way in must not bypass the admin's approval of the course.
+ */
 export async function renewJoinCode(courseId: string): Promise<string> {
-  const user = await assertPermission("test:manage");
-  await assertOwnCourse(user, courseId);
+  const user = await assertPermission("course:join-code");
+  const course = await assertOwnCourse(user, courseId);
+  if (course.status !== "published") throw new ExamError("notPublished");
   const { joinCodes } = await getStore();
   const code = Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
   await joinCodes.remove({ courseId }, { many: true });
@@ -425,7 +430,8 @@ export async function joinCourse(rawCode: string, onlyCourseId?: string): Promis
   const { joinCodes, courses } = await getStore();
   const found = code ? await joinCodes.findOne({ id: code }) : null;
   const course = found ? await courses.findOne({ id: found.courseId }, { fields: ["id", "title", "status", "studentsCount", "instructorId", "resellerId", "mentorIds"] }) : null;
-  if (!course || course.status === "archived" || (onlyCourseId && course.id !== onlyCourseId)) throw new ExamError("badCode");
+  // Only an approved course can be joined, by any road: draft, pending, rejected and archived ones answer "no such code".
+  if (!course || course.status !== "published" || (onlyCourseId && course.id !== onlyCourseId)) throw new ExamError("badCode");
   await addEnrollment(user, course);
   return { courseTitle: course.title };
 }

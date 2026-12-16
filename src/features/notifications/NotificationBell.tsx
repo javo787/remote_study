@@ -25,6 +25,10 @@ const ICON: Record<NotificationDto["kind"], ReactNode> = {
   "student-joined": <UserPlus />,
   "attendance-absent": <UserX />,
   "mentor-assigned": <UserCheck />,
+  "teacher-approved": <UserCheck />,
+  "teacher-rejected": <CircleX />,
+  "work-graded": <CircleCheck />,
+  "work-returned": <ClipboardList />,
 };
 
 const POLL_MS = 60_000;

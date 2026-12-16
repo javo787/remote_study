@@ -3,6 +3,7 @@ import { addDays, dayKey, todayKey } from "@/lib/date";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import { parseMeetingUrl } from "@/lib/meeting-url";
+import { submissionState } from "@/server/db/schema";
 import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
@@ -55,9 +56,14 @@ export async function getCalendarEvents(fromKey: string, toKey: string): Promise
     user.role === "student" ? lessonLog.find({ studentId: user.id }) : [],
   ]);
   const visibleAssigns = assigns.filter((a) => inRange(a.dueAt));
+  // "Handed in" means waiting for the teacher or already graded; a piece sent back for a redo is still the student's to do.
   const submitted =
     user.role === "student" && visibleAssigns.length
-      ? new Set((await submissions.find({ studentId: user.id, assignmentId: { $in: visibleAssigns.map((a) => a.id) } }, { fields: ["assignmentId"] })).map((s) => s.assignmentId))
+      ? new Set(
+          (await submissions.find({ studentId: user.id, assignmentId: { $in: visibleAssigns.map((a) => a.id) } }, { fields: ["assignmentId", "state", "score"] }))
+            .filter((s) => submissionState(s) !== "returned")
+            .map((s) => s.assignmentId),
+        )
       : new Set<string>();
   const titles = await titlesFor(ids);
   const title = (id: string) => titles.get(id) ?? "";
@@ -108,17 +114,6 @@ export async function getStreak(): Promise<{ days: number; last7: boolean[] }> {
   }
   const last7 = Array.from({ length: 7 }, (_, i) => active.has(addDays(today, i - 6)));
   return { days, last7 };
-}
-
-export async function markSubmitted(assignmentId: string) {
-  const user = await assertPermission("calendar:view");
-  if (user.role !== "student") throw new ForbiddenError();
-  const { assignments, enrollments, submissions } = await getStore();
-  const a = await assignments.findOne({ id: assignmentId });
-  if (!a) throw new NotFoundError();
-  if (!(await enrollments.count({ studentId: user.id, courseId: a.courseId }))) throw new ForbiddenError();
-  if (await submissions.count({ assignmentId: a.id, studentId: user.id })) return;
-  await submissions.insert({ id: newId("sub"), assignmentId: a.id, studentId: user.id, submittedAt: new Date().toISOString() });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -226,13 +221,21 @@ export async function listTeacherAssignments() {
   const { assignments, submissions } = await getStore();
   const rows = await assignments.find({ courseId: { $in: [...ids] } }, { sort: { dueAt: -1 } });
   const [subs, titles] = await Promise.all([
-    submissions.find({ assignmentId: { $in: rows.map((a) => a.id) } }, { fields: ["assignmentId", "score"] }),
+    submissions.find({ assignmentId: { $in: rows.map((a) => a.id) } }, { fields: ["assignmentId", "score", "state"] }),
     titlesFor(rows.map((a) => a.courseId)),
   ]);
   return rows.map((a) => {
     const mine = subs.filter((s) => s.assignmentId === a.id);
-    const scored = mine.filter((s) => s.score !== undefined);
-    return { ...a, courseTitle: titles.get(a.courseId) ?? "", submissions: mine.length, graded: scored.length, avgScore: scored.reduce((n, s) => n + (s.score ?? 0) / scored.length, 0) };
+    const graded = mine.filter((s) => submissionState(s) === "graded" && s.score !== undefined);
+    return {
+      ...a,
+      courseTitle: titles.get(a.courseId) ?? "",
+      submissions: mine.length,
+      graded: graded.length,
+      /** Handed in and waiting for the teacher. */
+      toReview: mine.filter((s) => submissionState(s) === "submitted").length,
+      avgScore: graded.length ? graded.reduce((n, s) => n + (s.score ?? 0), 0) / graded.length : 0,
+    };
   });
 }
 

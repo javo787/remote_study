@@ -1,4 +1,5 @@
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import Link from "@/components/ui/Link";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { formatDateTime, formatTime } from "@/lib/date";
@@ -96,6 +97,7 @@ export function AssignmentsTable({ assignments, locale }: { assignments: Assignm
             <TH>{tt.due}</TH>
             <TH>{tt.submissions}</TH>
             <TH>{tt.graded}</TH>
+            <TH>{t.homework.review.toReview}</TH>
             <TH>{tt.status}</TH>
             <TH>
               <span className="sr-only">{tt.actions}</span>
@@ -115,10 +117,18 @@ export function AssignmentsTable({ assignments, locale }: { assignments: Assignm
               <TD className="tabular-nums">
                 {a.graded}/{a.submissions}
               </TD>
+              <TD className="tabular-nums">{a.toReview > 0 ? <Badge tone="warn">{a.toReview}</Badge> : 0}</TD>
               <TD>
                 <StatusBadge status={a.status} locale={locale} />
               </TD>
-              <TD className="text-end">{a.status === "open" && <CloseAssignmentButton id={a.id} />}</TD>
+              <TD className="text-end">
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <ButtonLink href={withLocale(locale, `/teacher/assignments/${a.id}`)} size="sm" variant="soft">
+                    {t.homework.review.open}
+                  </ButtonLink>
+                  {a.status === "open" && <CloseAssignmentButton id={a.id} />}
+                </span>
+              </TD>
             </TR>
           ))}
         </tbody>

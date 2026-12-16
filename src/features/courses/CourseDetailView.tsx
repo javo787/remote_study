@@ -9,6 +9,7 @@ import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
+import { CompleteLessonButton } from "./CompleteLessonButton";
 import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
@@ -138,10 +139,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               <div className="mt-5 rounded-2xl bg-raised p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">{c.nextLesson}</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{detail.nextLesson.title}</p>
-                <Button className="mt-3 w-full">
-                  <Play className="size-4" aria-hidden="true" />
-                  {c.continue}
-                </Button>
+                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} className="mt-3 w-full" />
               </div>
             )}
             <p className="mt-4 text-xs text-muted">{formatDate(detail.enrolledAt, locale)}</p>

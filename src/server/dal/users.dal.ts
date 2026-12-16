@@ -93,7 +93,7 @@ export async function findUserByEmail(email: string) {
   return u ? { id: u.id, role: u.role, status: u.status } : null;
 }
 
-export async function registerUser(input: { name: string; email: string; password: string; role: "student" | "teacher" }): Promise<boolean> {
+export async function registerUser(input: { name: string; email: string; password: string }): Promise<boolean> {
   const { users } = await getStore();
   const email = input.email.trim().toLowerCase();
   if (await users.findOne({ email }, { fields: ["id"] })) return false;
@@ -102,7 +102,8 @@ export async function registerUser(input: { name: string; email: string; passwor
       id: newId("u"),
       name: input.name,
       email,
-      role: input.role,
+      // Always a student: teaching is applied for (see teacher-applications.dal) and granted by an admin.
+      role: "student",
       passwordHash: hashPassword(input.password),
       verified: false,
       status: "active",

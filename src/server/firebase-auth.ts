@@ -7,8 +7,6 @@ import type { Role } from "@/types";
 
 export interface FirebaseSignInInput {
   idToken: string;
-  /** Only honoured when the account is created. Never changes an existing user's role. */
-  role?: "student" | "teacher";
   name?: string;
 }
 
@@ -29,7 +27,7 @@ const cleanName = (raw: string | undefined) => raw?.replace(/\s+/g, " ").trim().
  *   1. known `firebaseUid`                      → that user
  *   2. same email, address verified by Firebase → link the existing account to this uid
  *   3. same email, NOT verified / already linked → refuse (otherwise anyone could claim someone else's address)
- *   4. no such user                              → create one (role: student, or teacher if asked)
+ *   4. no such user                              → create one (always a student: teaching is applied for and granted by an admin)
  */
 export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise<FirebaseSignIn> {
   const decoded = await verifyFirebaseToken(input.idToken);
@@ -54,7 +52,7 @@ export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise
         id: newId("u"),
         name: cleanName(input.name) ?? cleanName(decoded.name) ?? email.split("@")[0]!,
         email,
-        role: makeAdmin ? "admin" : (input.role ?? "student"),
+        role: makeAdmin ? "admin" : "student",
         firebaseUid: decoded.uid,
         verified,
         status: "active",
