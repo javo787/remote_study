@@ -40,6 +40,10 @@ export interface UserRecord {
   categoryId?: string;
   rating?: number;
   reviewsCount?: number;
+  /** Team member (role "teacher" or "mentor"): the senior teacher who manages this person. */
+  leadId?: string;
+  /** Senior teacher only: appear in the public "our teachers" list. Teachers are always listed. */
+  showInDirectory?: boolean;
 }
 
 export interface Lesson {
@@ -80,6 +84,12 @@ export interface Course {
   rejectionReason?: string;
   /** Mentors (role "mentor") who sit with the class and start its live lessons. Never sent to the public site. */
   mentorIds?: string[];
+  /**
+   * A group created by a senior teacher from another course's programme (`resaleOf` = that course, `resellerId` = the
+   * senior teacher). It is joined by code only: it never appears in the public catalogue.
+   */
+  resaleOf?: string;
+  resellerId?: string;
 }
 
 export interface Enrollment {

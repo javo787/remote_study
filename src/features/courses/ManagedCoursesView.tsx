@@ -20,12 +20,15 @@ export async function ManagedCoursesView({
   courseBaseHref,
   searchParams,
   admin = false,
+  showInstructor = admin,
 }: {
   locale: Locale;
   basePath: string;
   courseBaseHref: string;
   searchParams: Record<string, string | undefined>;
   admin?: boolean;
+  /** A senior teacher sees his team's courses too, so he needs to see whose they are. */
+  showInstructor?: boolean;
 }) {
   const t = getDictionary(locale);
   const tc = t.teacher.courses;
@@ -109,7 +112,7 @@ export async function ManagedCoursesView({
       <ManagedCoursesTable
         courses={rows}
         locale={locale}
-        showInstructor={admin}
+        showInstructor={showInstructor}
         baseHref={courseBaseHref}
         footer={
           <Pagination

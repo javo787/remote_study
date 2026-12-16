@@ -5,6 +5,7 @@ import { getStore } from "@/server/db";
 import type { Enrollment } from "@/server/db/schema";
 import { COURSE_CARD_FIELDS, loadCategories, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard } from "./dto";
 import { countByDay, recentDayKeys, round1, round2, weeklyDelta } from "./_util";
+import { instructorScope } from "./_scope";
 
 /* -------------------------------------------------------------------------- */
 /* Student overview                                                           */
@@ -76,7 +77,7 @@ export async function getStudentOverview() {
 async function teacherScope() {
   const user = await assertPermission("analytics:view-own");
   const { courses: courseCol, enrollments: enrollmentCol } = await getStore();
-  const scope = user.role === "admin" ? {} : { instructorId: user.id };
+  const scope = await instructorScope(user);
   const courses = (await courseCol.find(scope, { fields: COURSE_CARD_FIELDS })) as unknown as CourseCard[];
   const ids = courses.map((c) => c.id);
   const enrollments = ids.length

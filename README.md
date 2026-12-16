@@ -20,6 +20,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 |---|---|---|
 | Студент | `student@anvil.test` | `/en/dashboard` |
 | Преподаватель | `teacher@anvil.test` | `/en/teacher` |
+| Старший учитель | `senior@anvil.test` | `/en/senior` |
 | Ментор | `mentor@anvil.test` | `/en/mentor` |
 | Админ | `admin@anvil.test` | `/en/admin` |
 
@@ -27,6 +28,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 
 - `src/app/[locale]/(public)` — лендинг, каталог курсов, преподаватели, вход/регистрация/сброс пароля
 - `src/app/[locale]/(portal)/dashboard` — студент: обзор, курсы (live/recorded), календарь, сохранённое, сертификаты, сообщения, настройки
+- `src/app/[locale]/(portal)/senior` — старший учитель (назначает админ): команда учителей и менторов, перепродажа уроков группам, видимость в списке преподавателей
 - `src/app/[locale]/(portal)/teacher` — курсы + конструктор, студенты, расписание, задания, аналитика, отзывы, сообщения
 - `src/app/[locale]/(portal)/admin` — пользователи, курсы + модерация, финансы, сертификаты, настройки платформы
 - `src/app/api` — `auth/[...nextauth]`, `certificates/[id]/pdf` (генерация PDF через pdf-lib)

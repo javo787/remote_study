@@ -12,7 +12,7 @@ export type CourseCard = Omit<CourseRecord, "modules">;
 export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "headline", "bio", "categoryId", "rating", "reviewsCount"] as const;
 export const COURSE_CARD_FIELDS = [
   "id", "title", "summary", "categoryId", "format", "status", "level", "instructorId", "price", "compareAtPrice",
-  "rating", "reviewsCount", "studentsCount", "badge", "hue", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes",
+  "rating", "reviewsCount", "studentsCount", "badge", "hue", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes", "resaleOf", "resellerId",
 ] as const;
 
 /** Users by id in one `$in` query. */

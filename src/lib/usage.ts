@@ -13,7 +13,7 @@ export const USAGE_RETENTION_DAYS = 90;
 export const parseRange = (raw: string | undefined): UsageRange => (USAGE_RANGES as readonly number[]).includes(Number(raw)) ? (Number(raw) as UsageRange) : 30;
 
 const SEGMENT = /^[a-z0-9-]{1,48}$/;
-const AREAS = new Set(["dashboard", "teacher", "mentor", "admin"]);
+const AREAS = new Set(["dashboard", "teacher", "senior", "mentor", "admin"]);
 
 export interface PortalLocation {
   /** "dashboard", "dashboard/courses", "teacher/schedule", "admin/users" … */
