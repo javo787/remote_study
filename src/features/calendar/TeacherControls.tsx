@@ -65,8 +65,8 @@ function SessionFormBody({ courses, today, close }: { courses: Option[]; today: 
           <Input id="s-duration" name="durationMin" type="number" min={15} max={480} step={5} defaultValue={v.durationMin ?? "60"} invalid={!!fe("durationMin")} />
         </Field>
       </div>
-      <Field label={t.teacher.schedule.meetingUrl} htmlFor="s-link" error={fe("meetingUrl")} hint={t.teacher.schedule.meetingUrlHint}>
-        <Input id="s-link" name="meetingUrl" type="url" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={v.meetingUrl} invalid={!!fe("meetingUrl")} />
+      <Field label={t.teacher.schedule.meetingUrl} htmlFor="s-link" error={fe("meetingUrl")} hint={t.teacher.schedule.liveReuse}>
+        <Input id="s-link" name="meetingUrl" type="text" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={v.meetingUrl} invalid={!!fe("meetingUrl")} />
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={close}>
@@ -98,7 +98,7 @@ function LinkFormBody({ id, current, close }: { id: string; current: string; clo
       <CloseOnSuccess ok={!!state?.ok} close={close} />
       {failed && failed.error !== "invalid" && <Alert tone="bad">{t.auth.errors[failed.error as keyof typeof t.auth.errors] ?? t.auth.errors.generic}</Alert>}
       <Field label={t.teacher.schedule.meetingUrl} htmlFor={`l-${id}`} error={fe("meetingUrl")} hint={t.teacher.schedule.meetingUrlHint}>
-        <Input id={`l-${id}`} name="meetingUrl" type="url" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={failed?.values?.meetingUrl ?? current} invalid={!!fe("meetingUrl")} />
+        <Input id={`l-${id}`} name="meetingUrl" type="text" inputMode="url" autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={failed?.values?.meetingUrl ?? current} invalid={!!fe("meetingUrl")} />
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={close}>

@@ -11,11 +11,15 @@ describe("parseMeetingUrl", () => {
     expect(parseMeetingUrl("https://school.zoom.us/my/teacher.room")?.provider).toBe("zoom");
   });
 
+  it("adds https to what people actually paste", () => {
+    for (const ok of ["meet.google.com/abc-defg-hij", "abc-defg-hij"]) expect(parseMeetingUrl(ok)?.url).toBe("https://meet.google.com/abc-defg-hij");
+    expect(parseMeetingUrl("us02web.zoom.us/j/12345678901")?.provider).toBe("zoom");
+  });
+
   it("refuses everything else", () => {
     for (const bad of [
       "",
       "   ",
-      "meet.google.com/abc-defg-hij", // no scheme
       "http://meet.google.com/abc-defg-hij", // not https
       "javascript:alert(1)",
       "data:text/html,<script>1</script>",

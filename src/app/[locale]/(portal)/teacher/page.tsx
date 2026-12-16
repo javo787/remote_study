@@ -1,3 +1,4 @@
+import { NextLessons } from "@/features/calendar/NextLessons";
 import { BookOpen, CalendarClock, Layers, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
@@ -32,6 +33,7 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
   return (
     <>
       <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
+      <NextLessons locale={locale} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpen />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />

@@ -130,6 +130,20 @@ export interface LiveSession {
   /** First time a mentor (or the teacher) opened the broadcast, and who. */
   startedAt?: string;
   startedBy?: string;
+  /** Set when the "class starts soon" reminder went out, so the scheduler never sends it twice. */
+  reminderSentAt?: string;
+}
+
+/** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
+export interface AttendanceRecord {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  studentId: string;
+  status: "present" | "absent";
+  /** Who marked it (the mentor in the room, or the teacher) and when it was last changed. */
+  markedBy: string;
+  markedAt: string;
 }
 
 export interface Assignment {
@@ -139,6 +153,8 @@ export interface Assignment {
   dueAt: string;
   maxScore: number;
   status: "open" | "closed";
+  /** Set when the "due soon" reminder went out (or was not needed because the deadline is already close). */
+  reminderSentAt?: string;
 }
 
 /**
@@ -310,7 +326,23 @@ export interface ActivityRecord {
   expireAt: Date;
 }
 
-export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new" | "test-new" | "teacher-approved" | "teacher-rejected" | "work-graded" | "work-returned";
+export type NotificationKind =
+  | "message"
+  | "course-approved"
+  | "course-rejected"
+  | "session-new"
+  | "session-cancelled"
+  | "session-reminder"
+  | "assignment-new"
+  | "assignment-due"
+  | "test-new"
+  | "student-joined"
+  | "attendance-absent"
+  | "mentor-assigned"
+  | "teacher-approved"
+  | "teacher-rejected"
+  | "work-graded"
+  | "work-returned";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -408,6 +440,7 @@ export interface Records {
   courses: CourseRecord;
   enrollments: Enrollment;
   sessions: LiveSession;
+  attendance: AttendanceRecord;
   assignments: Assignment;
   submissions: Submission;
   reviews: Review;

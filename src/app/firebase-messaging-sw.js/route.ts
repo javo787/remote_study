@@ -34,7 +34,7 @@ try {
   messaging.onBackgroundMessage((payload) => {
     const d = payload.data || {};
     if (!d.title) return;
-    return self.registration.showNotification(d.title, { body: d.body || "", data: { url: d.url || "/" }, tag: d.url || undefined });
+    return self.registration.showNotification(d.title, { body: d.body || "", icon: "/icons/icon-192.png", data: { url: d.url || "/" }, tag: d.tag || undefined });
   });
 } catch (e) {
   // push is unavailable until the Google script can be loaded

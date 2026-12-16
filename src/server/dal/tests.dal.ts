@@ -398,20 +398,27 @@ export async function renewJoinCode(courseId: string): Promise<string> {
   return code;
 }
 
+type JoinableCourse = { id: string; title: string; studentsCount: number; instructorId: string; resellerId?: string; mentorIds?: string[] };
+
 /**
  * Puts the student on the course. Safe to repeat and safe against two taps at once (the unique index decides);
  * the counter moves only for a new place.
  */
-async function addEnrollment(studentId: string, course: { id: string; studentsCount: number }): Promise<void> {
+async function addEnrollment(student: { id: string; name: string }, course: JoinableCourse): Promise<void> {
   const { courses, enrollments } = await getStore();
-  if (await enrollments.count({ studentId, courseId: course.id })) return;
+  if (await enrollments.count({ studentId: student.id, courseId: course.id })) return;
   try {
-    await enrollments.insert({ id: newId("e"), courseId: course.id, studentId, lessonsDone: 0, enrolledAt: now() });
+    await enrollments.insert({ id: newId("e"), courseId: course.id, studentId: student.id, lessonsDone: 0, enrolledAt: now() });
   } catch (error) {
     if ((error as { code?: number }).code === 11000) return; // the other tap won
     throw error;
   }
   await courses.update({ id: course.id }, { $set: { studentsCount: course.studentsCount + 1 } });
+
+  // Only a new place gets here: the teacher of the class and its mentors learn who joined.
+  const params = { name: student.name, course: course.title };
+  notifyUsers([course.instructorId, ...(course.resellerId ? [course.resellerId] : [])], { kind: "student-joined", params, url: "/teacher/students" });
+  if (course.mentorIds?.length) notifyUsers(course.mentorIds, { kind: "student-joined", params, url: "/mentor" });
 }
 
 /** `onlyCourseId`: the code is typed on that course's own page, so a code of another course is refused. */
@@ -421,10 +428,10 @@ export async function joinCourse(rawCode: string, onlyCourseId?: string): Promis
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const { joinCodes, courses } = await getStore();
   const found = code ? await joinCodes.findOne({ id: code }) : null;
-  const course = found ? await courses.findOne({ id: found.courseId }, { fields: ["id", "title", "status", "studentsCount"] }) : null;
+  const course = found ? await courses.findOne({ id: found.courseId }, { fields: ["id", "title", "status", "studentsCount", "instructorId", "resellerId", "mentorIds"] }) : null;
   // Only an approved course can be joined, by any road: draft, pending, rejected and archived ones answer "no such code".
   if (!course || course.status !== "published" || (onlyCourseId && course.id !== onlyCourseId)) throw new ExamError("badCode");
-  await addEnrollment(user.id, course);
+  await addEnrollment(user, course);
   return { courseTitle: course.title };
 }
 
@@ -436,10 +443,10 @@ export async function enrollInCourse(courseId: string): Promise<{ courseTitle: s
   const user = await assertPermission("course:enroll");
   if (user.role !== "student") throw new ExamError("notStudent");
   const { courses } = await getStore();
-  const course = await courses.findOne({ id: courseId, status: "published" }, { fields: ["id", "title", "price", "studentsCount"] });
+  const course = await courses.findOne({ id: courseId, status: "published" }, { fields: ["id", "title", "price", "studentsCount", "instructorId", "resellerId", "mentorIds"] });
   if (!course) throw new NotFoundError();
   if (course.price > 0) throw new ExamError("paidCourse");
-  await addEnrollment(user.id, course);
+  await addEnrollment(user, course);
   return { courseTitle: course.title };
 }
 

@@ -8,6 +8,8 @@ import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
 import { notifyUsers } from "@/server/notify";
+import { ASSIGNMENT_REMINDER_HOURS, SESSION_REMINDER_MIN } from "@/server/reminders";
+import { attendanceCounts } from "./attendance.dal";
 
 export interface CalendarEventDto {
   id: string;
@@ -141,7 +143,8 @@ export async function listTeacherSessions() {
   const starters = [...new Set(rows.flatMap((s) => (s.startedBy ? [s.startedBy] : [])))];
   const { users } = await getStore();
   const names = new Map((starters.length ? await users.find({ id: { $in: starters } }, { fields: ["id", "name"] }) : []).map((u) => [u.id, u.name]));
-  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined }));
+  const counts = await attendanceCounts(rows);
+  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined, attendance: counts.get(s.id) ?? { marked: 0, present: 0, total: 0 } }));
 }
 
 export async function createSession(input: { courseId: string; title: string; startsAt: string; durationMin: number; meetingUrl?: string }) {
@@ -150,6 +153,8 @@ export async function createSession(input: { courseId: string; title: string; st
   const link = input.meetingUrl ? parseMeetingUrl(input.meetingUrl) : null;
   if (input.meetingUrl && !link) throw new BroadcastError("invalidLink");
   const { sessions, courses } = await getStore();
+  // No link typed: the course keeps using the one from its latest lesson that had one.
+  const url = link?.url ?? (await sessions.find({ courseId: input.courseId }, { sort: { startsAt: -1 } })).find((s) => s.meetingUrl)?.meetingUrl;
   await sessions.insert({
     id: newId("s"),
     courseId: input.courseId,
@@ -158,7 +163,9 @@ export async function createSession(input: { courseId: string; title: string; st
     durationMin: input.durationMin,
     room: "In the app",
     status: "scheduled",
-    ...(link ? { meetingUrl: link.url } : {}),
+    ...(url ? { meetingUrl: url } : {}),
+    // Already about to start: the "new class" notice is the reminder, a second one would be noise.
+    ...(Date.parse(input.startsAt) - Date.now() <= SESSION_REMINDER_MIN * 60_000 ? { reminderSentAt: new Date().toISOString() } : {}),
   });
   await notifyEnrolled(input.courseId, "session-new", input.title);
   // The mentors of the class get the same news, but their link goes to the broadcast list.
@@ -188,11 +195,23 @@ async function notifyEnrolled(courseId: string, kind: "session-new" | "assignmen
 
 export async function cancelSession(id: string) {
   const ids = await ownCourseIds();
-  const { sessions } = await getStore();
-  const s = await sessions.findOne({ id }, { fields: ["id", "courseId"] });
+  const { sessions, courses, enrollments } = await getStore();
+  const s = await sessions.findOne({ id }, { fields: ["id", "courseId", "title", "startsAt", "status"] });
   if (!s) throw new NotFoundError();
   if (!ids.has(s.courseId)) throw new ForbiddenError();
+  if (s.status === "cancelled") return;
   await sessions.update({ id }, { $set: { status: "cancelled" } });
+
+  // A class that has already happened needs no notice; one that is still ahead tells the students and the mentors.
+  if (Date.parse(s.startsAt) <= Date.now()) return;
+  const [enrolled, course, titles] = await Promise.all([
+    enrollments.find({ courseId: s.courseId }, { fields: ["studentId"] }),
+    courses.findOne({ id: s.courseId }, { fields: ["mentorIds"] }),
+    titlesFor([s.courseId]),
+  ]);
+  const params = { course: titles.get(s.courseId) ?? "", title: s.title };
+  notifyUsers(enrolled.map((e) => e.studentId), { kind: "session-cancelled", params, url: "/dashboard/calendar" });
+  if (course?.mentorIds?.length) notifyUsers(course.mentorIds, { kind: "session-cancelled", params, url: "/mentor" });
 }
 
 export async function listTeacherAssignments() {
@@ -225,7 +244,16 @@ export async function createAssignment(input: { courseId: string; title: string;
   const ids = await ownCourseIds();
   if (!ids.has(input.courseId)) throw new ForbiddenError();
   const { assignments } = await getStore();
-  await assignments.insert({ id: newId("a"), courseId: input.courseId, title: input.title, dueAt: input.dueAt, maxScore: input.maxScore, status: "open" });
+  await assignments.insert({
+    id: newId("a"),
+    courseId: input.courseId,
+    title: input.title,
+    dueAt: input.dueAt,
+    maxScore: input.maxScore,
+    status: "open",
+    // Due within a day already: the "new assignment" notice is enough, no reminder on top of it.
+    ...(Date.parse(input.dueAt) - Date.now() <= ASSIGNMENT_REMINDER_HOURS * 3_600_000 ? { reminderSentAt: new Date().toISOString() } : {}),
+  });
   await notifyEnrolled(input.courseId, "assignment-new", input.title);
 }
 

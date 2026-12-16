@@ -29,6 +29,14 @@ export class BroadcastError extends Error {
   }
 }
 
+/** A refusal while marking attendance, with a reason the screen can explain. */
+export class AttendanceError extends Error {
+  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany") {
+    super(code);
+    this.name = "AttendanceError";
+  }
+}
+
 /** A refusal in the senior teacher's area with a reason the screen can explain. */
 export class TeamError extends Error {
   constructor(public readonly code: "memberNotFound" | "inAnotherTeam" | "notInTeam" | "sourceNotFound") {
