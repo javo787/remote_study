@@ -143,7 +143,7 @@ export const en = {
     items: {
       broadcasts: "Broadcasts",
       team: "Team",
-      resale: "Resale",
+      resale: "Groups",
       overview: "Overview",
       myCourses: "My Courses",
       calendar: "Calendar",
@@ -608,9 +608,9 @@ export const en = {
       empty: "No one on the team yet.",
     },
     resale: {
-      badge: "Resale group",
-      title: "Resale",
-      subtitle: "Sell your team's lessons to new groups. Each group has its own price, join code, students and mentors; the same teacher teaches it.",
+      badge: "Group",
+      title: "Groups",
+      subtitle: "Create a group for a hub room or a class from your team's lessons. Each group has its own join code, students and mentors; the same teacher teaches it.",
       form: { title: "New group", hint: "Pick a published course and name the group, for example a hub room or a class. Students join with the code you get after creating it.", source: "Lessons of", sourcePlaceholder: "Choose a course", name: "Group name", namePlaceholder: "e.g. Rudaki hub", price: "Price for the group", create: "Create group", noSources: "No published courses yet. Groups are made from published courses of you and your team." },
       list: { title: "Your groups", empty: "No groups yet.", code: "Join code", students: "Students", mentors: "Mentors", price: "Price", teacher: "Teaches", source: "Lessons of", manage: "Open group", close: "Close group", closed: "Closed", closeConfirm: "Close this group? Its code will stop working." },
     },
@@ -619,7 +619,7 @@ export const en = {
       subtitle: "Your profile, security and how you appear on the site.",
       directory: { title: "Public teachers list", hint: "Choose whether visitors see you in the site's list of teachers. Your name still appears on the courses you teach.", label: "Show me in the list of teachers", save: "Save", saved: "Saved." },
     },
-    errors: { memberNotFound: "No active teacher or mentor with this email.", inAnotherTeam: "This person is already on another team.", notInTeam: "This person is not on your team.", sourceNotFound: "This course cannot be resold." },
+    errors: { memberNotFound: "No active teacher or mentor with this email.", inAnotherTeam: "This person is already on another team.", notInTeam: "This person is not on your team.", sourceNotFound: "This course cannot be used for a group." },
   },
   mentor: {
     title: "Broadcasts",
@@ -864,7 +864,7 @@ export const en = {
       notOpen: "This test is not open.",
       badCode: "There is no course with this code.",
       notStudent: "Only students can join with a code.",
-      paidCourse: "This course is paid: join it with the code from your teacher.",
+      paidCourse: "Join this course with the code from your teacher or mentor.",
     },
     results: {
       publish: "Open for students",

@@ -159,7 +159,7 @@ export const uz: DeepPartial<Dictionary> = {
     items: {
       broadcasts: "Jonli efir",
       team: "Jamoa",
-      resale: "Qayta sotish",
+      resale: "Guruhlar",
       overview: "Umumiy koʻrinish",
       myCourses: "Kurslarim",
       calendar: "Kalendar",
@@ -720,9 +720,9 @@ export const uz: DeepPartial<Dictionary> = {
       empty: "Jamoada hozircha hech kim yoʻq.",
     },
     resale: {
-      badge: "Qayta sotish guruhi",
-      title: "Qayta sotish",
-      subtitle: "Jamoangiz darslarini yangi guruhlarga soting. Har bir guruhning oʻz narxi, kirish kodi, talabalari va mentorlari bor, darsni oʻsha oʻqituvchi oʻtadi.",
+      badge: "Guruh",
+      title: "Guruhlar",
+      subtitle: "Jamoangiz darslaridan guruh (xab yoki sinf) yarating. Har bir guruhning oʻz kirish kodi, talabalari va mentorlari bor, darsni oʻsha oʻqituvchi oʻtadi.",
       form: { title: "Yangi guruh", hint: "Chop etilgan kursni tanlang va guruhga nom bering, masalan xab yoki sinf. Talabalar yaratilgandan keyin chiqadigan kod bilan kiradi.", source: "Kurs darslari", sourcePlaceholder: "Kursni tanlang", name: "Guruh nomi", namePlaceholder: "Masalan, «Rudakiy» xabi", price: "Guruh narxi", create: "Guruh yaratish", noSources: "Hozircha chop etilgan kurs yoʻq. Guruhlar sizning va jamoangizning chop etilgan kurslaridan yaratiladi." },
       list: { title: "Guruhlaringiz", empty: "Hozircha guruh yoʻq.", code: "Kirish kodi", students: "Talabalar", mentors: "Mentorlar", price: "Narx", teacher: "Dars beradi", source: "Kurs darslari", manage: "Guruhni ochish", close: "Guruhni yopish", closed: "Yopilgan", closeConfirm: "Guruh yopilsinmi? Uning kodi ishlamay qoladi." },
     },
@@ -731,7 +731,7 @@ export const uz: DeepPartial<Dictionary> = {
       subtitle: "Profilingiz, xavfsizlik va saytda qanday koʻrinishingiz.",
       directory: { title: "Saytdagi oʻqituvchilar roʻyxati", hint: "Mehmonlar sizni saytdagi oʻqituvchilar roʻyxatida koʻrishi yoki koʻrmasligini tanlang. Ismingiz dars berayotgan kurslarda baribir qoladi.", label: "Meni oʻqituvchilar roʻyxatida koʻrsatish", save: "Saqlash", saved: "Saqlandi." },
     },
-    errors: { memberNotFound: "Bu pochta bilan faol oʻqituvchi yoki mentor topilmadi.", inAnotherTeam: "Bu odam allaqachon boshqa jamoada.", notInTeam: "Bu odam sizning jamoangizda emas.", sourceNotFound: "Bu kursni qayta sotib boʻlmaydi." },
+    errors: { memberNotFound: "Bu pochta bilan faol oʻqituvchi yoki mentor topilmadi.", inAnotherTeam: "Bu odam allaqachon boshqa jamoada.", notInTeam: "Bu odam sizning jamoangizda emas.", sourceNotFound: "Bu kursdan guruh yaratib boʻlmaydi." },
   },
   mentor: {
     title: "Jonli efir",
@@ -1111,7 +1111,7 @@ export const uz: DeepPartial<Dictionary> = {
       notOpen: "Bu test hozir yopiq.",
       badCode: "Bunday kodli kurs yoʻq.",
       notStudent: "Kod bilan faqat oʻquvchilar qoʻshiladi.",
-      paidCourse: "Kurs pullik: oʻqituvchining kodi bilan qoʻshiling.",
+      paidCourse: "Oʻqituvchi yoki mentor kodi bilan kursga qoʻshiling.",
     },
     results: {
       publish: "Oʻquvchilarga ochish",
