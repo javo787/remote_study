@@ -168,3 +168,13 @@ describe("teacher: links and mentors", () => {
     await expect(dal.listCourseMentors("c1")).rejects.toThrow("access");
   });
 });
+
+describe("lesson link", () => {
+  it("is taken from the course's last lesson when none is typed", async () => {
+    await addSession();
+    as("teacher", "teacher");
+    await createSession({ courseId: "c1", title: "Next", startsAt: new Date(T0.getTime() + 86_400_000).toISOString(), durationMin: 60 });
+    const { sessions } = await getStore();
+    expect(await sessions.findOne({ title: "Next" })).toMatchObject({ meetingUrl: MEET });
+  });
+});

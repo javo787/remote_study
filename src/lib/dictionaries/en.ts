@@ -763,6 +763,13 @@ export const en = {
       attendance: { column: "Attendance", of: "{present} of {total}", open: "Mark" },
       meetingUrl: "Meeting link (Google Meet or Zoom)",
       meetingUrlHint: "Students never see this link. The mentor in the room starts the lesson with one button.",
+      liveNext: "Next lessons",
+      liveStart: "Start lesson",
+      liveCopy: "Copy link",
+      liveCopied: "Copied",
+      liveCreate: "Create a Meet call",
+      liveSave: "Save link",
+      liveReuse: "Leave empty to reuse the link from this course’s last lesson.",
       link: {
         none: "No link yet",
         add: "Add link",

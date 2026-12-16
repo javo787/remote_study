@@ -1,3 +1,4 @@
+import { NextLessons } from "@/features/calendar/NextLessons";
 import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -23,6 +24,7 @@ export default async function TeacherSchedulePage({ params, searchParams }: { pa
   return (
     <>
       <PageHeader title={t.teacher.schedule.title} subtitle={t.teacher.schedule.subtitle} actions={courses.length > 0 ? <NewSessionModal courses={courses} today={todayKey()} /> : undefined} />
+      <NextLessons locale={locale} />
       <CalendarView locale={locale} basePath={withLocale(locale, "/teacher/schedule")} searchParams={await searchParams} courseHref={(id) => withLocale(locale, `/teacher/courses/${id}`)} />
       <section className="mt-8">
         <SectionTitle title={t.teacher.schedule.tabs.live} />

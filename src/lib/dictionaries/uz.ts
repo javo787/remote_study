@@ -939,6 +939,13 @@ export const uz: DeepPartial<Dictionary> = {
       attendance: { column: "Davomat", of: "{present} / {total}", open: "Belgilash" },
       meetingUrl: "Dars havolasi (Google Meet yoki Zoom)",
       meetingUrlHint: "Talabalar bu havolani koʻrmaydi. Sinfdagi mentor darsni bitta tugma bilan boshlaydi.",
+      liveNext: "Yaqin darslar",
+      liveStart: "Darsni boshlash",
+      liveCopy: "Havolani nusxalash",
+      liveCopied: "Nusxalandi",
+      liveCreate: "Meet uchrashuvi yaratish",
+      liveSave: "Havolani saqlash",
+      liveReuse: "Bo‘sh qoldirsangiz, shu kursning oldingi darsi havolasi olinadi.",
       link: {
         none: "Havola yoʻq",
         add: "Havola qoʻshish",
