@@ -66,7 +66,7 @@ export default async function AdminCertificatesPage({ params, searchParams }: { 
                 <TD className="font-mono text-xs font-semibold text-ink">{c.code}</TD>
                 <TD>
                   <span className="flex items-center gap-2.5">
-                    <Avatar name={c.student.name} hue={c.student.hue} size="sm" />
+                    <Avatar src={c.student.avatar} name={c.student.name} hue={c.student.hue} size="sm" />
                     <span className="truncate font-medium text-ink">{c.student.name}</span>
                   </span>
                 </TD>

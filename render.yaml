@@ -44,6 +44,8 @@ services:
       # Library files (LIBRARY.md). A service that already exists gets these by hand: Render dashboard → Environment.
       - key: S3_ENDPOINT
         sync: false
+      - key: CLOUDINARY_URL
+        sync: false
       - key: S3_BUCKET
         sync: false
       - key: S3_ACCESS_KEY_ID

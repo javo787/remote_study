@@ -97,7 +97,7 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
       </nav>
 
       <RimCard pad="none" className="mt-4 overflow-hidden">
-        <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-[3/1]" />
+        <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-[3/1]" />
         <div className="p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="brand">{category}</Badge>
@@ -114,7 +114,7 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
           </div>
 
           <div className="mt-6 flex items-center gap-3">
-            <Avatar name={course.instructor.name} hue={course.instructor.hue} size="md" />
+            <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="md" />
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-wide text-muted">{p.teacher}</p>
               <p className="font-semibold text-ink">{course.instructor.name}</p>

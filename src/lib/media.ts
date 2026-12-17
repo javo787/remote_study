@@ -25,6 +25,8 @@ export function parseYouTubeId(input: string | undefined | null): string | undef
   }
 }
 
+export const isUploadedVideo = (v: string) => /^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\/[\w,/-]+\.mp4$/.test(v);
+
 export const youTubeEmbedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
 
 /** Cloudinary delivery URL. Set NEXT_PUBLIC_CLOUDINARY_CLOUD to enable; otherwise returns undefined. */

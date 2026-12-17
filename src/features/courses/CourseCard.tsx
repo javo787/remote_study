@@ -40,7 +40,7 @@ export async function CourseCard({
 
   return (
     <RimCard as="article" pad="none" interactive className="group relative flex flex-col overflow-hidden">
-      <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]">
+      <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]">
         <div className="absolute start-3 top-3 flex flex-wrap gap-1.5">
           <Badge tone={live ? "brand" : "neutral"} className="bg-white/90 !text-[#1f2937] backdrop-blur">
             {live ? <Radio className="size-3" aria-hidden="true" /> : <Video className="size-3" aria-hidden="true" />}
@@ -63,7 +63,7 @@ export async function CourseCard({
           </Link>
         </h3>
         <div className="mt-3 flex items-center gap-2 text-[13px] text-muted">
-          <Avatar name={course.instructor.name} hue={course.instructor.hue} size="xs" />
+          <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="xs" />
           <span className="truncate">{course.instructor.name}</span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">

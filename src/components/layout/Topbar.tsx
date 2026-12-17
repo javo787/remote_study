@@ -24,7 +24,7 @@ export function Topbar({
   firebase,
   logoutAction,
 }: {
-  user: { id: string; name: string; email: string; hue: number; role: Role };
+  user: { id: string; name: string; email: string; hue: number; avatar?: string; role: Role };
   unread: number;
   firebase: FirebaseWebConfig | null;
   logoutAction: () => Promise<void>;
@@ -60,7 +60,7 @@ export function Topbar({
           triggerClassName="flex items-center gap-2.5 rounded-full bg-control p-1 pe-3 ring-1 ring-line transition hover:ring-brand/40"
           trigger={
             <>
-              <Avatar name={user.name} hue={user.hue} size="sm" />
+              <Avatar src={user.avatar} name={user.name} hue={user.hue} size="sm" />
               <span className="hidden max-w-32 truncate text-sm font-semibold text-ink md:inline">{user.name}</span>
               {user.role !== "student" && <Badge tone="brand" className="hidden md:inline-flex">{t.common.roles[user.role]}</Badge>}
             </>

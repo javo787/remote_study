@@ -63,7 +63,7 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
             <ul className="divide-y divide-line/70">
               {d.recent.map((r) => (
                 <li key={r.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <Avatar name={r.student.name} hue={r.student.hue} size="md" />
+                  <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{r.student.name}</p>
                     <p className="truncate text-xs text-muted">{r.courseTitle}</p>

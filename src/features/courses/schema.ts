@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseYouTubeId } from "@/lib/media";
+import { isUploadedVideo, parseYouTubeId } from "@/lib/media";
 
 // Messages are dictionary keys under `auth.errors` — the UI translates them.
 export const LESSON_KINDS = ["video", "reading", "quiz", "live"] as const;
@@ -20,10 +20,10 @@ const lessonSchema = z.object({
   video: z
     .string()
     .trim()
-    .max(200, "invalid")
+    .max(300, "invalid")
     .optional()
-    .refine((v) => !v || !!parseYouTubeId(v), "invalid")
-    .transform((v) => parseYouTubeId(v)),
+    .refine((v) => !v || !!parseYouTubeId(v) || isUploadedVideo(v), "invalid")
+    .transform((v) => (v && isUploadedVideo(v) ? v : parseYouTubeId(v))),
 });
 
 const moduleSchema = z.object({
