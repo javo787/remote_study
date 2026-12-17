@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sendDueReminders } from "@/server/reminders";
+import { sendWeeklyReports } from "@/server/parent-report";
 import { sendGuardianAlerts } from "@/server/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ function authorised(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ ok: false }, { status: 401 });
   try {
-    return NextResponse.json({ ok: true, ...(await sendDueReminders()), guardians: await sendGuardianAlerts() });
+    return NextResponse.json({ ok: true, ...(await sendDueReminders()), guardians: await sendGuardianAlerts(), weekly: await sendWeeklyReports() });
   } catch (err) {
     console.error("[cron/reminders] failed", err);
     return NextResponse.json({ ok: false }, { status: 500 });

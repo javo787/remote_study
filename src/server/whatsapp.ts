@@ -50,7 +50,7 @@ export async function handleParentMessage(phone: string, text: string) {
   }
   const secret = process.env.AUTH_SECRET;
   const id = secret ? readCode(text, secret) : null;
-  if (!id) return;
+  if (!id) return "question" as const;
   const [s] = await users.find({ id });
   if (!s || s.role !== "student" || tail(s.phone) === tail(phone)) return; // not the student's own number
   const list = s.guardians ?? [];

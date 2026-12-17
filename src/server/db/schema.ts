@@ -21,6 +21,8 @@ export interface Category {
 export interface UserRecord {
   /** Parents who asked for WhatsApp messages. */
   guardians?: Array<{ phone: string; linkedAt: string }>;
+  /** Sunday of the last weekly summary sent to the parents. */
+  guardianWeek?: string;
   id: string;
   name: string;
   email: string;
