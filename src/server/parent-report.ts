@@ -79,7 +79,7 @@ export async function answerParent(phone: string, question: string) {
   asked.set(phone, { day, count: used + 1 });
   const facts = (await Promise.all(children.map(async (c) => `${c.name.split(" ")[0]}:\n${(await weekFacts(c.id, new Date())) ?? "за 7 дней записей нет"}`))).join("\n");
   const context = `Сегодня ${dushanbeDay(new Date())}. Факты за 7 дней:\n${facts}`;
-  const answer = await askGemini(
+  const answer = question === "[голосовое сообщение]" ? null : await askGemini( // voice goes to a person
     `Ты помощник учебного центра и отвечаешь родителю в WhatsApp на языке вопроса (таджикский, русский или узбекский), 1–3 предложения. Только по фактам ниже, ничего не придумывай. Если ответа в фактах нет, это жалоба, оплата или расписание, ответь одним словом HANDOFF.\n${context}`,
     question.slice(0, 500),
   );
