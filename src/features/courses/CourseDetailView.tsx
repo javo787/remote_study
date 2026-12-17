@@ -10,10 +10,12 @@ import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { CompleteLessonButton } from "./CompleteLessonButton";
+import { MaterialGrid } from "@/features/library/MaterialCard";
 import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { LessonView, StudentCourseDetail } from "@/server/dal/courses.dal";
+import type { MaterialDto } from "@/server/dal/library.dal";
 import type { Locale } from "@/types";
 
 const KIND_ICON = { video: PlayCircle, reading: FileText, quiz: CircleHelp, live: Radio } as const;
@@ -42,8 +44,8 @@ function LessonRow({ lesson, locale }: { lesson: LessonView; locale: Locale }) {
   );
 }
 
-/** Course page for an enrolled student: player placeholder, curriculum, sidebar with progress / sessions / certificate. */
-export function CourseDetailView({ detail, locale }: { detail: StudentCourseDetail; locale: Locale }) {
+/** Course page for an enrolled student: player placeholder, curriculum, materials, sidebar with progress / sessions / certificate. */
+export function CourseDetailView({ detail, materials, locale }: { detail: StudentCourseDetail; materials: MaterialDto[]; locale: Locale }) {
   const t = getDictionary(locale);
   const c = t.student.course;
   const { course } = detail;
@@ -116,6 +118,18 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               ))}
             </div>
           </RimCard>
+
+          {/* The target of the "new in the library" notification. */}
+          <section id="materials" className="scroll-mt-24">
+            <SectionTitle title={t.library.courseMaterials} subtitle={materials.length ? t.library.courseMaterialsHint : undefined} />
+            {materials.length ? (
+              <MaterialGrid materials={materials} hue={course.hue} t={t} locale={locale} />
+            ) : (
+              <RimCard pad="sm">
+                <p className="text-sm text-muted">{t.library.emptyStudent}</p>
+              </RimCard>
+            )}
+          </section>
 
           <RimCard>
             <SectionTitle title={c.about} />

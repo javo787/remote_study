@@ -1,4 +1,5 @@
 import type { AttemptItem, OpenGrade, TestQuestion } from "@/lib/exam/engine";
+import type { MaterialKind } from "@/lib/library";
 import type { Locale, Role } from "@/types";
 
 /**
@@ -342,7 +343,8 @@ export type NotificationKind =
   | "teacher-approved"
   | "teacher-rejected"
   | "work-graded"
-  | "work-returned";
+  | "work-returned"
+  | "material-new";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -433,6 +435,35 @@ export interface JoinCodeRecord {
   courseId: string;
 }
 
+/**
+ * A book, presentation or other file of the library. The file itself is in object storage (see server/storage);
+ * the database keeps only what is needed to list it and to decide who may open it.
+ */
+export interface MaterialRecord {
+  id: string;
+  /** Students of any of these courses may open it, so one upload can serve several courses. */
+  courseIds: string[];
+  title: string;
+  author?: string;
+  description?: string;
+  kind: MaterialKind;
+  /** Students and mentors see only published material. */
+  published: boolean;
+  /** "uploading" until the file has arrived in storage and passed the checks. */
+  status: "uploading" | "ready";
+  ext: string;
+  size: number;
+  /** Object key in the bucket. Never sent to the browser. */
+  storageKey: string;
+  uploadedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Set when students were told about it, so hiding and showing it again stays quiet. */
+  announcedAt?: string;
+  /** Students who have opened or downloaded it. */
+  openedBy?: string[];
+}
+
 /** Collection name → record type. The single source of truth for the data store. */
 export interface Records {
   users: UserRecord;
@@ -458,6 +489,7 @@ export interface Records {
   tests: TestRecord;
   attempts: AttemptRecord;
   joinCodes: JoinCodeRecord;
+  materials: MaterialRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>

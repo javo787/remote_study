@@ -18,6 +18,7 @@ import {
   Video,
   UsersRound,
   Repeat2,
+  Library,
   type LucideIcon,
 } from "lucide-react";
 import type { NavIcon } from "@/config/navigation";
@@ -42,4 +43,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   broadcast: Video,
   team: UsersRound,
   resale: Repeat2,
+  library: Library,
 };

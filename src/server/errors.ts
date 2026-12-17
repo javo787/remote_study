@@ -45,6 +45,14 @@ export class TeamError extends Error {
   }
 }
 
+/** A library upload or change that was refused; `code` is a key of the dictionary's `library.errors`. */
+export class LibraryError extends Error {
+  constructor(public readonly code: "noStorage" | "badType" | "tooBig" | "full" | "noCourse" | "uploadMissing" | "badContent" | "storage") {
+    super(code);
+    this.name = "LibraryError";
+  }
+}
+
 /** A refusal while applying to teach, or while an admin decides an application. */
 export class ApplicationError extends Error {
   constructor(public readonly code: "alreadyPending" | "tooSoon" | "notStudent" | "notFound") {
