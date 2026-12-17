@@ -47,7 +47,7 @@ it("links a parent, reports the absence and the week, never invents numbers", as
   sent.length = 0;
   ai = "Нет, 18.12 его не было.";
   await answerParent("992911111111", "Был на уроке?");
-  expect(sent[0]!.text).toBe(ai);
+  expect(sent[0]!.text).toBe("Нет, 18.12 его не было"); // no final full stop
 
   await handleParentMessage("992911111111", "Стоп.");
   expect((await db.users.findOne({ id: "u_wa" }))!.guardians).toEqual([]);

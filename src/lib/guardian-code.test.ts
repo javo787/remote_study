@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { makeCode, onlyKnownNumbers, readCode } from "./guardian-code";
+import { makeCode, noFinalDot, onlyKnownNumbers, readCode } from "./guardian-code";
 
 it("accepts its own code, rejects forged and expired ones", () => {
   const code = makeCode("u_1", "s", 0);
@@ -11,4 +11,9 @@ it("accepts its own code, rejects forged and expired ones", () => {
 it("rejects invented numbers", () => {
   expect(onlyKnownNumbers("был на 3 из 4", "Уроки: 3 из 4")).toBe(true);
   expect(onlyKnownNumbers("оценка 5", "Уроки: 3 из 4")).toBe(false);
+});
+
+it("drops only a single final full stop", () => {
+  expect(noFinalDot("Да, был.\n")).toBe("Да, был");
+  expect(noFinalDot("Посмотрим...")).toBe("Посмотрим...");
 });
