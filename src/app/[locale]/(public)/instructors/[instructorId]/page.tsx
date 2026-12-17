@@ -5,12 +5,13 @@ import { Avatar } from "@/components/ui/Avatar";
 import Link from "@/components/ui/Link";
 import { Rating, Stars } from "@/components/ui/Rating";
 import { CourseCard } from "@/features/courses/CourseCard";
-import { instructorCopy } from "@/features/users/instructor-copy";
+import { instructorCopy, LANG_NAME } from "@/features/users/instructor-copy";
 import { youTubeEmbedUrl } from "@/lib/media";
 import { categoryName, getDictionary, withLocale } from "@/lib/i18n";
 import { clip, localeUrl, pageMetadata } from "@/lib/seo";
 import { listPublicCourses } from "@/server/dal/courses.dal";
-import { listInstructors, publicReviews } from "@/server/dal/users.dal";
+import { formatDateTime } from "@/lib/date";
+import { listInstructors, publicReviews, upcomingClasses } from "@/server/dal/users.dal";
 import { resolveLocale } from "@/server/locale";
 
 type Params = Promise<{ locale: string; instructorId: string }>;
@@ -33,6 +34,7 @@ export default async function InstructorPage({ params }: { params: Params }) {
   const c = instructorCopy[locale];
   const courses = (await listPublicCourses({ limit: 1000 })).filter((x) => x.instructor.id === i.id);
   const reviews = await publicReviews(courses.map((x) => x.id));
+  const classes = await upcomingClasses(courses.filter((x) => x.format === "live").map((x) => x.id));
   const stats = [
     { label: c.students, value: i.students },
     { label: c.courses, value: courses.length },
@@ -51,6 +53,7 @@ export default async function InstructorPage({ params }: { params: Params }) {
           <h1 className="text-balance text-3xl font-bold sm:text-4xl">{i.name}</h1>
           {i.headline && <p className="mt-1 text-white/85">{i.headline}</p>}
           <p className="mt-2 text-sm text-white/70">{i.subjects.map((id) => categoryName(t, id, id)).join(", ")}</p>
+          {!!i.languages?.length && <p className="mt-1 text-sm text-white/70">{i.languages.map((l) => LANG_NAME[l]).filter(Boolean).join(", ")}</p>}
           <div className="mt-3">
             {i.reviewsCount ? <Rating value={i.rating ?? 0} count={String(i.reviewsCount)} className="!text-white" /> : <span className="text-sm font-semibold">{c.fresh}</span>}
           </div>
@@ -78,6 +81,20 @@ export default async function InstructorPage({ params }: { params: Params }) {
         <section className="mt-10">
           <h2 className="text-xl font-bold text-ink">{c.about}</h2>
           <p className="mt-3 max-w-2xl whitespace-pre-line leading-relaxed text-ink-2">{i.bio}</p>
+        </section>
+      )}
+
+      {classes.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-bold text-ink">{c.next}</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {classes.map((s) => (
+              <li key={s.id} className="rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+                <p className="font-semibold text-ink">{formatDateTime(s.startsAt, locale)}</p>
+                <p className="mt-0.5 text-sm text-muted">{s.title} · {s.durationMin} {c.min}</p>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

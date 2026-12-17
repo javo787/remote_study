@@ -11,7 +11,7 @@ import { passwordSchema, platformSettingsSchema, profileSchema } from "./schema"
 type State = ActionResult | null;
 
 export async function updateProfileAction(_prev: State, formData: FormData): Promise<State> {
-  const values = formValues(formData);
+  const values = { ...formValues(formData), languages: formData.getAll("languages").join(",") };
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values };
   const { firstName, lastName, ...rest } = parsed.data;

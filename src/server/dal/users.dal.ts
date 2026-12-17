@@ -66,6 +66,13 @@ async function loadInstructors(opts: { category?: string; limit?: number }) {
     .slice(0, opts.limit ?? 100);
 }
 
+/** Next live classes of these courses, for the teacher's page. The room link stays private. */
+export async function upcomingClasses(courseIds: string[]) {
+  const { sessions } = await getStore();
+  const now = new Date().toISOString();
+  return (await sessions.find({ courseId: { $in: courseIds }, startsAt: { $gte: now } }, { sort: { startsAt: 1 }, limit: 4, fields: ["id", "courseId", "title", "startsAt", "durationMin"] })) as Array<{ id: string; courseId: string; title: string; startsAt: string; durationMin: number }>;
+}
+
 /** Latest published reviews of these courses. Students are school children, so only the first name is public. */
 export async function publicReviews(courseIds: string[]) {
   const { users, reviews } = await getStore();
@@ -84,7 +91,7 @@ export async function getProfile(): Promise<UserDto> {
   return toUserDto(rec);
 }
 
-export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string; introVideo?: string; experienceYears?: string }) {
+export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string; introVideo?: string; experienceYears?: string; languages?: string }) {
   const user = await assertPermission("profile:edit-own");
   const { users } = await getStore();
   // With Firebase the email is the account's identity there, so it cannot be edited here.
@@ -97,7 +104,7 @@ export async function updateProfile(input: { name: string; email: string; phone?
       ...(email ? { email } : {}),
       phone: input.phone || undefined,
       country: input.country || undefined,
-      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined, introVideo: parseYouTubeId(input.introVideo), experienceYears: input.experienceYears ? Number(input.experienceYears) : undefined } : {}),
+      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined, introVideo: parseYouTubeId(input.introVideo), languages: input.languages?.split(",").filter((l) => ["tg", "ru", "en", "uz"].includes(l)).slice(0, 4) || undefined, experienceYears: input.experienceYears ? Number(input.experienceYears) : undefined } : {}),
     }),
   );  await invalidate("public:instructors"); // the public instructors page shows name / headline
 }

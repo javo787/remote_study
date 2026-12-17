@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import type { UserDto } from "@/server/dal/dto";
-import { instructorCopy } from "./instructor-copy";
+import { instructorCopy, LANG_NAME } from "./instructor-copy";
 import { UploadButton } from "@/features/media/UploadButton";
 import { updateProfileAction } from "./actions";
 
@@ -81,6 +81,18 @@ export function ProfileForm({ profile, countries, showTeacherFields, emailLocked
             <Field label={c.experience} htmlFor="experienceYears" error={fe("experienceYears")}>
               <Input id="experienceYears" name="experienceYears" inputMode="numeric" maxLength={2} defaultValue={v?.experienceYears ?? profile.experienceYears?.toString() ?? ""} invalid={!!fe("experienceYears")} />
             </Field>
+            <fieldset className="sm:col-span-2">
+              <legend className="text-sm font-medium text-ink">{c.langs}</legend>
+              <p className="mt-0.5 text-xs text-muted">{c.langsHint}</p>
+              <div className="mt-2 flex flex-wrap gap-4">
+                {Object.entries(LANG_NAME).map(([code, name]) => (
+                  <label key={code} className="inline-flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" name="languages" value={code} defaultChecked={(v?.languages ? v.languages.split(",") : (profile.languages ?? [])).includes(code)} className="size-4 accent-[var(--primary)]" />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <Field label={c.video} htmlFor="introVideo" error={fe("introVideo")} hint={c.videoHint} className="sm:col-span-2">
               <Input id="introVideo" name="introVideo" type="url" placeholder="https://youtu.be/…" defaultValue={v?.introVideo ?? (profile.introVideo ? `https://youtu.be/${profile.introVideo}` : "")} invalid={!!fe("introVideo")} />
             </Field>
