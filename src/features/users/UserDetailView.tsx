@@ -35,7 +35,7 @@ export async function UserDetailView({ detail, usage, locale, isSelf }: { detail
       <div className="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
         <RimCard className="h-fit">
           <div className="flex flex-col items-center text-center">
-            <Avatar name={user.name} hue={user.hue} size="xl" />
+            <Avatar src={user.avatar} name={user.name} hue={user.hue} size="xl" />
             <p className="mt-4 text-lg font-semibold text-ink">{user.name}</p>
             <div className="mt-2 flex flex-wrap justify-center gap-1.5">
               <Badge tone={roleTone(user.role)}>{t.common.roles[user.role]}</Badge>

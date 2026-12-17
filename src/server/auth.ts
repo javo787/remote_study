@@ -94,11 +94,12 @@ export interface SessionUser {
   email: string;
   role: Role;
   hue: number;
+  avatar?: string;
   headline?: string;
 }
 
 function toSessionUser(u: UserRecord): SessionUser {
-  return { id: u.id, name: u.name, email: u.email, role: u.role, hue: u.hue, headline: u.headline };
+  return { id: u.id, name: u.name, email: u.email, role: u.role, hue: u.hue, avatar: u.avatar, headline: u.headline };
 }
 
 /**
@@ -110,7 +111,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const id = session?.user?.id;
   if (!id) return null;
   const { users } = await getStore();
-  const user = (await users.findOne({ id }, { fields: ["id", "name", "email", "role", "hue", "headline", "status"] })) as UserRecord | null;
+  const user = (await users.findOne({ id }, { fields: ["id", "name", "email", "role", "hue", "avatar", "headline", "status"] })) as UserRecord | null;
   if (!user || user.status !== "active") return null;
   return toSessionUser(user);
 });

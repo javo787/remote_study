@@ -20,7 +20,8 @@ export type NavIcon =
   | "broadcast"
   | "team"
   | "hubs"
-  | "resale";
+  | "resale"
+  | "library";
 
 export interface NavItem {
   id: string;
@@ -60,6 +61,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
           icon: "courses",
           match: ["/dashboard/courses"],
         },
+        { id: "library", label: "library", href: "/dashboard/library", icon: "library" },
         { id: "tests", label: "tests", href: "/dashboard/tests", icon: "tests" },
         { id: "assignments", label: "assignments", href: "/dashboard/assignments", icon: "assignments" },
         { id: "calendar", label: "calendar", href: "/dashboard/calendar", icon: "calendar" },
@@ -88,6 +90,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       label: "teaching",
       items: [
         { id: "courses", label: "courses", href: "/teacher/courses", icon: "courses" },
+        { id: "library", label: "library", href: "/teacher/library", icon: "library" },
         { id: "schedule", label: "schedule", href: "/teacher/schedule", icon: "schedule" },
         { id: "tests", label: "tests", href: "/teacher/tests", icon: "tests" },
         { id: "assignments", label: "assignments", href: "/teacher/assignments", icon: "assignments" },
@@ -132,6 +135,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       label: "teaching",
       items: [
         { id: "courses", label: "courses", href: "/teacher/courses", icon: "courses" },
+        { id: "library", label: "library", href: "/teacher/library", icon: "library" },
         { id: "schedule", label: "schedule", href: "/teacher/schedule", icon: "schedule" },
         { id: "tests", label: "tests", href: "/teacher/tests", icon: "tests" },
         { id: "assignments", label: "assignments", href: "/teacher/assignments", icon: "assignments" },
@@ -164,6 +168,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       items: [
         { id: "broadcasts", label: "broadcasts", href: "/mentor", icon: "broadcast", exact: true },
         { id: "class", label: "class", href: "/mentor/class", icon: "students" },
+        { id: "library", label: "library", href: "/mentor/library", icon: "library" },
       ],
     },
     {
@@ -197,6 +202,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
         { id: "courses", label: "courses", href: "/admin/courses", icon: "courses", exact: true },
         { id: "approvals", label: "approvals", href: "/admin/courses/approvals", icon: "approvals" },
         { id: "certificates", label: "certificates", href: "/admin/certificates", icon: "certificates" },
+        { id: "library", label: "library", href: "/admin/library", icon: "library" },
       ],
     },
     {

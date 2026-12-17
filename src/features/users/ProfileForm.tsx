@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import type { UserDto } from "@/server/dal/dto";
+import { UploadButton } from "@/features/media/UploadButton";
 import { updateProfileAction } from "./actions";
 
 export function ProfileForm({ profile, countries, showTeacherFields, emailLocked = false }: { profile: UserDto; countries: string[]; showTeacherFields: boolean; emailLocked?: boolean }) {
@@ -29,10 +30,15 @@ export function ProfileForm({ profile, countries, showTeacherFields, emailLocked
   return (
     <form action={action} noValidate className="space-y-6">
       <div className="flex items-center gap-4">
-        <Avatar name={profile.name} hue={profile.hue} size="xl" />
+        <Avatar src={profile.avatar} name={profile.name} hue={profile.hue} size="xl" />
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold text-ink">{profile.name}</p>
           <p className="truncate text-sm text-muted">{profile.email}</p>
+          {profile.role !== "student" && (
+            <div className="mt-2">
+              <UploadButton kind="avatar" />
+            </div>
+          )}
         </div>
       </div>
 

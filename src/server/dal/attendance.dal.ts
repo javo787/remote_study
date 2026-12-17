@@ -4,6 +4,7 @@ import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import { patch } from "@/server/db/types";
 import type { AttendanceStatus } from "@/server/db/schema";
+import { makeCode } from "@/lib/guardian-code";
 import { notifyUsers } from "@/server/notify";
 import { AttendanceError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { mayWorkWithCourse, SESSION_OPEN_EARLY_MIN } from "./session-access";
@@ -213,4 +214,15 @@ export async function attendanceByStudent(courseId: string): Promise<Map<string,
   const by = new Map<string, AttendanceStatus[]>();
   for (const l of await attendance.find({ courseId }, { fields: ["studentId", "status"] })) by.set(l.studentId, [...(by.get(l.studentId) ?? []), l.status]);
   return new Map([...by].map(([id, list]) => [id, (({ present, marked, rate }) => ({ present, marked, rate }))(tally(list))]));
+}
+
+/** WhatsApp invitation links for the parents of a lesson's students (same access rules as the register). */
+export async function parentLinks(sessionId: string) {
+  const { s } = await loadLesson(sessionId);
+  const secret = process.env.AUTH_SECRET;
+  const number = process.env.WHATSAPP_PARENT_NUMBER?.replace(/\D/g, "");
+  if (!secret || !number) return null;
+  const { enrollments, users } = await getStore();
+  const ids = (await enrollments.find({ courseId: s.courseId }, { fields: ["studentId"] })).map((e) => e.studentId);
+  return (await users.find({ id: { $in: ids } })).map((u) => ({ id: u.id, name: u.name, linked: u.guardians?.length ?? 0, url: `https://wa.me/${number}?text=${encodeURIComponent(makeCode(u.id, secret))}` }));
 }

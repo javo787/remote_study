@@ -10,6 +10,7 @@ export interface InstructorCardData {
   id: string;
   name: string;
   hue: number;
+  avatar?: string;
   headline?: string;
   rating?: number;
   reviewsCount?: number;
@@ -22,7 +23,7 @@ export function InstructorCard({ instructor, locale }: { instructor: InstructorC
   const href = `${withLocale(locale, "/courses")}?q=${encodeURIComponent(instructor.name)}`;
   return (
     <RimCard as="article" interactive className="group flex flex-col items-center text-center">
-      <Avatar name={instructor.name} hue={instructor.hue} size="xl" className="ring-4 ring-brand/15" />
+      <Avatar src={instructor.avatar} name={instructor.name} hue={instructor.hue} size="xl" className="ring-4 ring-brand/15" />
       <h3 className="mt-4 text-lg font-semibold text-ink">{instructor.name}</h3>
       {instructor.headline && <p className="mt-1 text-sm text-muted">{instructor.headline}</p>}
       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">

@@ -55,7 +55,7 @@ export async function AppShell({
           />
         }
       >
-        <Topbar user={{ id: user.id, name: user.name, email: user.email, hue: user.hue, role: user.role }} unread={unread} firebase={firebase} logoutAction={logoutAction} />
+        <Topbar user={{ id: user.id, name: user.name, email: user.email, hue: user.hue, avatar: user.avatar, role: user.role }} unread={unread} firebase={firebase} logoutAction={logoutAction} />
         <ActivityTracker />
         <main id="main-content" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto outline-none">
           <div className="mx-auto w-full max-w-[var(--content-max)] px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</div>

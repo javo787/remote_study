@@ -10,10 +10,12 @@ import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { CompleteLessonButton } from "./CompleteLessonButton";
+import { MaterialGrid } from "@/features/library/MaterialCard";
 import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { LessonView, StudentCourseDetail } from "@/server/dal/courses.dal";
+import type { MaterialDto } from "@/server/dal/library.dal";
 import type { Locale } from "@/types";
 
 const KIND_ICON = { video: PlayCircle, reading: FileText, quiz: CircleHelp, live: Radio } as const;
@@ -42,8 +44,8 @@ function LessonRow({ lesson, locale }: { lesson: LessonView; locale: Locale }) {
   );
 }
 
-/** Course page for an enrolled student: player placeholder, curriculum, sidebar with progress / sessions / certificate. */
-export function CourseDetailView({ detail, locale }: { detail: StudentCourseDetail; locale: Locale }) {
+/** Course page for an enrolled student: player placeholder, curriculum, materials, sidebar with progress / sessions / certificate. */
+export function CourseDetailView({ detail, materials, locale }: { detail: StudentCourseDetail; materials: MaterialDto[]; locale: Locale }) {
   const t = getDictionary(locale);
   const c = t.student.course;
   const { course } = detail;
@@ -63,7 +65,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             {detail.nextLesson?.youtubeId ? (
               <LessonPlayer id={detail.nextLesson.youtubeId} title={detail.nextLesson.title} />
             ) : (
-              <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-video">
+              <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-video">
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-center text-white">
                   <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/90 text-brand shadow-lg">
                     <Play className="size-7 translate-x-0.5 fill-current rtl:-translate-x-0.5 rtl:-scale-x-100" aria-hidden="true" />
@@ -82,7 +84,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{course.title}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                 <span className="inline-flex items-center gap-2">
-                  <Avatar name={course.instructor.name} hue={course.instructor.hue} size="sm" />
+                  <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="sm" />
                   {course.instructor.name}
                 </span>
                 <Rating value={course.rating} count={String(course.reviewsCount)} />
@@ -116,6 +118,18 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               ))}
             </div>
           </RimCard>
+
+          {/* The target of the "new in the library" notification. */}
+          <section id="materials" className="scroll-mt-24">
+            <SectionTitle title={t.library.courseMaterials} subtitle={materials.length ? t.library.courseMaterialsHint : undefined} />
+            {materials.length ? (
+              <MaterialGrid materials={materials} hue={course.hue} t={t} locale={locale} />
+            ) : (
+              <RimCard pad="sm">
+                <p className="text-sm text-muted">{t.library.emptyStudent}</p>
+              </RimCard>
+            )}
+          </section>
 
           <RimCard>
             <SectionTitle title={c.about} />

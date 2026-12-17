@@ -76,6 +76,13 @@ export async function updateProfile(input: { name: string; email: string; phone?
   );  await invalidate("public:instructors"); // the public instructors page shows name / headline
 }
 
+export async function setAvatar(url: string) {
+  const user = await assertPermission("profile:edit-own");
+  const { users } = await getStore();
+  await users.update({ id: user.id }, patch({ avatar: url }));
+  await invalidate("public:");
+}
+
 export async function changePassword(current: string, next: string): Promise<boolean> {
   const user = await assertPermission("profile:edit-own");
   const { users } = await getStore();

@@ -70,6 +70,10 @@ Push «Занятие начнётся через 30 минут» (студен�
 
 Для самих push нужны переменные Firebase из `.env.example` (`APP_ID`, `MESSAGING_SENDER_ID`, `VAPID_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`). На iPhone push приходят только из приложения, добавленного на экран «Домой».
 
+### Библиотека (книги и презентации)
+
+Чтобы учителя могли загружать файлы, нужны переменные `S3_*` (Cloudflare R2 или Backblaze B2): сервис → **Environment**. Пошагово — в [LIBRARY.md](LIBRARY.md).
+
 ## 3б. Oracle Cloud из GitHub Codespaces
 
 Что понадобится: домен (например `school.example.com`), аккаунт Oracle Cloud.

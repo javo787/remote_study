@@ -45,7 +45,7 @@ export function RosterTable({
             <TR key={r.enrollmentId}>
               <TD>
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={r.student.name} hue={r.student.hue} size="md" />
+                  <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{r.student.name}</p>
                     {r.student.email && <p className="truncate text-xs text-muted">{r.student.email}</p>}

@@ -29,7 +29,7 @@ export function ReviewsTable({ rows, locale, footer }: { rows: ReviewDto[]; loca
             <TR key={r.id} className="align-top">
               <TD className="align-top">
                 <div className="flex items-center gap-3">
-                  <Avatar name={r.student.name} hue={r.student.hue} size="sm" />
+                  <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="sm" />
                   <div className="min-w-0">
                     <p className="whitespace-nowrap font-semibold text-ink">{r.student.name}</p>
                     <p className="whitespace-nowrap text-xs text-muted">{formatDate(r.createdAt, locale)}</p>

@@ -51,7 +51,7 @@ export function StudentCoursesTable({ courses, locale, footer }: { courses: Enro
                 </TD>
                 <TD>
                   <div className="flex items-center gap-2.5">
-                    <Avatar name={course.instructor.name} hue={course.instructor.hue} size="sm" />
+                    <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="sm" />
                     <span className="whitespace-nowrap text-ink">{course.instructor.name}</span>
                   </div>
                 </TD>

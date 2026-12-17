@@ -33,7 +33,7 @@ export function UsersTable({ users, locale, currentUserId, footer }: { users: Us
             <TR key={u.id}>
               <TD>
                 <Link href={withLocale(locale, `/admin/users/${u.id}`)} className="flex items-center gap-3 hover:text-brand-ink">
-                  <Avatar name={u.name} hue={u.hue} size="md" />
+                  <Avatar src={u.avatar} name={u.name} hue={u.hue} size="md" />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-ink">{u.name}</span>
                     <span className="block truncate text-xs text-muted">{u.email}</span>

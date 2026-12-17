@@ -96,6 +96,7 @@ export async function createResaleGroup(input: { sourceId: string; groupName: st
     reviewsCount: 0,
     studentsCount: 0,
     hue: src.hue,
+    cover: src.cover,
     modules,
     lessonsCount: src.lessonsCount,
     minutes: src.minutes,

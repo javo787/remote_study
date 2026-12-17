@@ -105,6 +105,7 @@ export function AttendanceSheet({ sheet, savedAt, openMin }: { sheet: Attendance
         </RimCard>
       ) : (
         <ul className="grid gap-2.5">
+          <li><a className="text-sm underline" href={`${sheet.session.id}/parents`}>Подключить родителей (WhatsApp)</a></li>
           {sheet.students.map((s) => {
             const m = marks[s.id];
             const status = m?.status;

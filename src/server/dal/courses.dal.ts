@@ -362,6 +362,13 @@ async function ownedCourse(courseId: string): Promise<CourseRecord> {
   return course;
 }
 
+export async function setCourseCover(courseId: string, url: string) {
+  await ownedCourse(courseId);
+  const { courses } = await getStore();
+  await courses.update({ id: courseId }, patch({ cover: url }));
+  await invalidate("public:");
+}
+
 export interface ManagedCourseDetail extends ManagedCourseDto {
   modules: Array<{ id: string; title: string; lessons: Array<{ id: string; title: string; kind: LessonKind; durationMin: number }> }>;
 }

@@ -82,7 +82,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
           <ul className="divide-y divide-line/70">
             {d.newest.map((u) => (
               <li key={u.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <Avatar name={u.name} hue={u.hue} size="md" />
+                <Avatar src={u.avatar} name={u.name} hue={u.hue} size="md" />
                 <div className="min-w-0 flex-1">
                   <Link href={withLocale(locale, `/admin/users/${u.id}`)} className="block truncate text-sm font-semibold text-ink hover:text-brand-ink hover:underline">
                     {u.name}

@@ -34,7 +34,7 @@ export function TransactionsTable({ rows, locale }: { rows: Transactions; locale
               <TD className="font-mono text-xs">{r.id}</TD>
               <TD>
                 <span className="flex items-center gap-2.5">
-                  <Avatar name={r.student.name} hue={r.student.hue} size="sm" />
+                  <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="sm" />
                   <span className="truncate font-medium text-ink">{r.student.name}</span>
                 </span>
               </TD>
@@ -78,7 +78,7 @@ export function PayoutsPanel({ rows, locale }: { rows: Payouts; locale: Locale }
             <TR key={p.id}>
               <TD>
                 <span className="flex items-center gap-2.5">
-                  <Avatar name={p.instructor.name} hue={p.instructor.hue} size="sm" />
+                  <Avatar src={p.instructor.avatar} name={p.instructor.name} hue={p.instructor.hue} size="sm" />
                   <span className="truncate font-medium text-ink">{p.instructor.name}</span>
                 </span>
               </TD>
