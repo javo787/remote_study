@@ -21,3 +21,6 @@ export function onlyKnownNumbers(answer: string, facts: string) {
 
 export const dushanbeDay = (at: string | Date) =>
   new Date(at).toLocaleDateString("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit" });
+
+/** People rarely end a chat message with a full stop; an ellipsis stays. */
+export const noFinalDot = (text: string) => text.trimEnd().replace(/(?<!\.)\.$/, "");

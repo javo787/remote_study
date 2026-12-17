@@ -1,5 +1,5 @@
 import "server-only";
-import { dushanbeDay, onlyKnownNumbers } from "@/lib/guardian-code";
+import { dushanbeDay, noFinalDot, onlyKnownNumbers } from "@/lib/guardian-code";
 import { getStore } from "@/server/db";
 import { sendWhatsApp } from "@/server/whatsapp";
 
@@ -57,7 +57,7 @@ export async function sendWeeklyReports(now = new Date()): Promise<number> {
     const facts = await weekFacts(s.id, now);
     if (!facts) continue;
     const advice = await askGemini("Напиши родителю одно доброе предложение-совет по этим итогам недели, по-русски и затем по-таджикски. Без цифр и ссылок. Не добавляй фактов.", facts);
-    const text = [`Anvil Academy, неделя: ${s.name}`, facts, advice && !/\d|https?:/.test(advice) ? advice : "", "Отключить: СТОП"].filter(Boolean).join("\n\n");
+    const text = [`Anvil Academy, неделя: ${s.name}`, facts, advice && !/\d|https?:/.test(advice) ? noFinalDot(advice) : "", "Отключить: СТОП"].filter(Boolean).join("\n\n");
     let ok = false;
     for (const g of s.guardians) ok = (await sendWhatsApp(g.phone, text)) || ok;
     if (!ok) continue;

@@ -1,5 +1,5 @@
 import "server-only";
-import { dushanbeDay, readCode } from "@/lib/guardian-code";
+import { dushanbeDay, noFinalDot, readCode } from "@/lib/guardian-code";
 import { getStore } from "@/server/db";
 
 export async function sendWhatsApp(number: string, text: string): Promise<boolean> {
@@ -8,7 +8,7 @@ export async function sendWhatsApp(number: string, text: string): Promise<boolea
   const res = await fetch(`${url}/message/sendText/${instance}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: key },
-    body: JSON.stringify({ number, text, delay: 2000 + Math.floor(Math.random() * 3000) }),
+    body: JSON.stringify({ number, text: noFinalDot(text), delay: 2000 + Math.floor(Math.random() * 3000) }),
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   return !!res?.ok;
