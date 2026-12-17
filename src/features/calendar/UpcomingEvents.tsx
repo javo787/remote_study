@@ -1,13 +1,13 @@
+import { ButtonLink } from "@/components/ui/Button";
 import Link from "@/components/ui/Link";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime } from "@/lib/date";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale, Role } from "@/types";
 import { EVENT_STYLE, EventIcon } from "./EventChip";
-import { MarkSubmittedButton } from "./MarkSubmittedButton";
 
 export function UpcomingEvents({ events, locale, role, courseHref }: { events: CalendarEventDto[]; locale: Locale; role: Role; courseHref: (courseId: string) => string }) {
   const t = getDictionary(locale);
@@ -37,7 +37,9 @@ export function UpcomingEvents({ events, locale, role, courseHref }: { events: C
                 </div>
                 {e.kind === "assignment" && role === "student" && (
                   <div className="mt-3 ps-11">
-                    <MarkSubmittedButton assignmentId={e.id} />
+                    <ButtonLink href={withLocale(locale, `/dashboard/assignments/${e.id}`)} size="sm" variant="soft">
+                      {t.homework.turnIn}
+                    </ButtonLink>
                   </div>
                 )}
               </li>

@@ -9,6 +9,7 @@ import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
+import { CompleteLessonButton } from "./CompleteLessonButton";
 import { MaterialGrid } from "@/features/library/MaterialCard";
 import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
@@ -152,10 +153,7 @@ export function CourseDetailView({ detail, materials, locale }: { detail: Studen
               <div className="mt-5 rounded-2xl bg-raised p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">{c.nextLesson}</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{detail.nextLesson.title}</p>
-                <Button className="mt-3 w-full">
-                  <Play className="size-4" aria-hidden="true" />
-                  {c.continue}
-                </Button>
+                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} className="mt-3 w-full" />
               </div>
             )}
             <p className="mt-4 text-xs text-muted">{formatDate(detail.enrolledAt, locale)}</p>
@@ -185,6 +183,29 @@ export function CourseDetailView({ detail, materials, locale }: { detail: Studen
               ) : (
                 <p className="text-sm text-muted">{c.noUpcoming}</p>
               )}
+            </RimCard>
+          )}
+
+          {detail.attendance.marked > 0 && (
+            <RimCard>
+              <SectionTitle title={c.attendance.title} />
+              <p className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold tabular-nums text-ink">{detail.attendance.rate}%</span>
+                <span className="text-sm text-muted">{fmt(c.attendance.of, { present: detail.attendance.present, marked: detail.attendance.marked })}</span>
+              </p>
+              <ul className="mt-4 space-y-2.5">
+                {detail.attendance.recent.map((r) => (
+                  <li key={r.sessionId} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                      <span className="text-xs text-muted">{formatDateTime(r.startsAt, locale)}</span>
+                    </span>
+                    <Badge tone={r.status === "present" ? "ok" : "bad"} dot>
+                      {r.status === "present" ? c.attendance.present : c.attendance.absent}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
             </RimCard>
           )}
 

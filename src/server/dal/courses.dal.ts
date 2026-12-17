@@ -6,6 +6,7 @@ import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, Less
 import { courseMinutes, lessonCount } from "@/server/db/schema";
 import { notifyUsers } from "@/server/notify";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { attendanceByStudent, attendanceOf, type StudentAttendanceDto } from "./attendance.dal";
 import { LISTED_INSTRUCTORS, NOT_RESOLD, canManageInstructor, instructorScope } from "./_scope";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
@@ -35,7 +36,8 @@ export interface ManagedCourseDto extends CourseDto {
 
 export interface RosterEntryDto {
   enrollmentId: string;
-  student: PersonDto & { email: string };
+  /** `email` is for admins only: a teacher knows a student by name and class, and these are school children. */
+  student: PersonDto & { email?: string };
   courseId: string;
   courseTitle: string;
   lessons: number;
@@ -43,6 +45,8 @@ export interface RosterEntryDto {
   progress: number;
   state: "completed" | "inProgress" | "notStarted";
   enrolledAt: string;
+  /** Lessons attended / lessons marked in the class register. Only on the roster of one course. */
+  attendance?: { present: number; marked: number };
 }
 
 export interface ReviewDto {
@@ -214,6 +218,8 @@ export interface StudentCourseDetail {
   modules: Array<{ id: string; title: string; minutes: number; lessons: LessonView[] }>;
   nextLesson?: LessonView;
   sessions: Array<{ id: string; title: string; startsAt: string; durationMin: number; status: string }>;
+  /** What the mentor in the room has marked for this student. */
+  attendance: StudentAttendanceDto;
   certificateId?: string;
 }
 
@@ -235,11 +241,12 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
   }));
   const total = course.lessonsCount;
   const now = Date.now();
-  const [upcoming, cert, lk] = await Promise.all([
+  const [upcoming, cert, lk, register] = await Promise.all([
     // A lesson the mentor has already started ("live") is still on the list: that is exactly when students look for it.
     sessionCol.find({ courseId, status: { $in: ["scheduled", "live"] } }),
     certificates.findOne({ courseId, studentId: user.id, status: "issued" }, { fields: ["id"] }),
     lookupFor([course]),
+    attendanceOf(user.id, courseId),
   ]);
   return {
     course: toCourseDto(course, lk),
@@ -256,6 +263,7 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .slice(0, 4)
       .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, durationMin: s.durationMin, status: s.status })),
+    attendance: register,
     certificateId: cert?.id,
   };
 }
@@ -364,7 +372,7 @@ export async function getManagedCourse(courseId: string): Promise<ManagedCourseD
 }
 
 /** Enrolments → roster rows (students and courses resolved with `$in` lookups). */
-async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
+async function toRosters(enrollments: Enrollment[], showEmail: boolean): Promise<RosterEntryDto[]> {
   if (!enrollments.length) return [];
   const cards = await cardsWhere({ id: { $in: [...new Set(enrollments.map((e) => e.courseId))] } });
   const courses = new Map(cards.map((c) => [c.id, c]));
@@ -375,7 +383,7 @@ async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
     if (!c || !s) return [];
     return [{
       enrollmentId: e.id,
-      student: { ...toPerson(s), email: s.email },
+      student: { ...toPerson(s), ...(showEmail ? { email: s.email } : {}) },
       courseId: c.id,
       courseTitle: c.title,
       lessons: c.lessonsCount,
@@ -388,10 +396,13 @@ async function toRosters(enrollments: Enrollment[]): Promise<RosterEntryDto[]> {
 }
 
 export async function listCourseRoster(courseId: string): Promise<RosterEntryDto[]> {
-  await assertPermission("course:view-students");
+  const user = await assertPermission("course:view-students");
   await ownedCourse(courseId);
   const { enrollments } = await getStore();
-  return (await toRosters(await enrollments.find({ courseId }))).sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+  const [rows, register] = await Promise.all([toRosters(await enrollments.find({ courseId }), user.role === "admin"), attendanceByStudent(courseId)]);
+  return rows
+    .map((r) => ({ ...r, attendance: register.get(r.student.id) ?? { present: 0, marked: 0 } }))
+    .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
 }
 
 /** Ids of the courses the current user may manage, optionally narrowed to one course. */
@@ -403,13 +414,13 @@ async function scopedCourseIds(only?: string): Promise<string[]> {
 }
 
 export async function listManagedEnrollments(f: { q?: string; status?: string; courseId?: string } = {}): Promise<RosterEntryDto[]> {
-  await assertPermission("course:view-students");
+  const user = await assertPermission("course:view-students");
   const ids = await scopedCourseIds(f.courseId);
   if (!ids.length) return [];
   const { enrollments } = await getStore();
-  return (await toRosters(await enrollments.find({ courseId: { $in: ids } })))
+  return (await toRosters(await enrollments.find({ courseId: { $in: ids } }), user.role === "admin"))
     .filter((r) => !f.status || r.state === f.status)
-    .filter((r) => matches([r.student.name, r.student.email, r.courseTitle], f.q))
+    .filter((r) => matches([r.student.name, r.student.email ?? "", r.courseTitle], f.q))
     .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
 }
 
@@ -510,4 +521,61 @@ export async function decideCourse(courseId: string, decision: "approve" | "reje
 
 export async function listInstructorCourses(instructorId: string) {
   return toDtos(await cardsWhere({ instructorId, status: "published" }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Progress                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** How long a finished lesson stays in the learning log behind the streak and the calendar. */
+const LESSON_LOG_DAYS = 180;
+
+export interface LessonProgress {
+  lessonsDone: number;
+  total: number;
+  completed: boolean;
+}
+
+/**
+ * The student finishes the lesson they are on. Lessons go in order (the page already marks one as "current"), so
+ * skipping ahead is refused and a second tap on the same lesson changes nothing. Finishing the last one stamps the
+ * enrolment as completed. Every finished lesson is also written to the learning log (streak, calendar).
+ *
+ * A tap is self-reported, like Moodle's manual completion: the evidence of results is the graded tests and
+ * assignments and the attendance, not this counter.
+ */
+export async function completeLesson(courseId: string, lessonId: string, now = new Date()): Promise<LessonProgress> {
+  const user = await assertPermission("course:view-enrolled");
+  if (user.role !== "student") throw new ForbiddenError();
+  const { enrollments, lessonLog } = await getStore();
+  const [enrollment, course] = await Promise.all([enrollments.findOne({ courseId, studentId: user.id }), fullCourse(courseId)]);
+  if (!enrollment || !course) throw new NotFoundError();
+
+  const lessons = course.modules.flatMap((m) => m.lessons);
+  const total = lessons.length;
+  const at = lessons.findIndex((l) => l.id === lessonId);
+  if (at < 0) throw new NotFoundError();
+  const state = (done: number): LessonProgress => ({ lessonsDone: done, total, completed: done >= total });
+  if (at < enrollment.lessonsDone) return state(enrollment.lessonsDone); // already done: a second tap is harmless
+  if (at > enrollment.lessonsDone) throw new ForbiddenError("order");
+
+  const lesson = lessons[at]!;
+  const done = enrollment.lessonsDone + 1;
+  // The filter on `lessonsDone` makes two taps at once count once: the loser matches nothing.
+  const won = await enrollments.update(
+    { id: enrollment.id, lessonsDone: enrollment.lessonsDone },
+    patch({ lessonsDone: done, lastLessonId: lesson.id, ...(done >= total ? { completedAt: now.toISOString() } : {}) }),
+  );
+  if (!won) return state((await enrollments.findOne({ id: enrollment.id }, { fields: ["lessonsDone"] }))?.lessonsDone ?? done);
+  await lessonLog.insert({
+    id: newId("ll"),
+    studentId: user.id,
+    courseId,
+    lessonId: lesson.id,
+    title: lesson.title,
+    at: now.toISOString(),
+    durationMin: lesson.durationMin,
+    expireAt: new Date(now.getTime() + LESSON_LOG_DAYS * 86_400_000),
+  });
+  return state(done);
 }

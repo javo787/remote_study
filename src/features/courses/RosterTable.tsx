@@ -21,7 +21,9 @@ export function RosterTable({
 }) {
   const t = getDictionary(locale);
   const tt = t.teacher.students.table;
-  const cols = showCourse ? 6 : 5;
+  // The attendance column exists only on the roster of one course, where the class register is known.
+  const withAttendance = rows.some((r) => r.attendance);
+  const cols = (showCourse ? 6 : 5) + (withAttendance ? 1 : 0);
 
   return (
     <TableShell footer={footer}>
@@ -32,6 +34,7 @@ export function RosterTable({
             {showCourse && <TH>{tt.course}</TH>}
             <TH className="min-w-44">{tt.progress}</TH>
             <TH className="text-center">{tt.lessons}</TH>
+            {withAttendance && <TH className="text-center">{tt.attendance}</TH>}
             <TH>{tt.status}</TH>
             <TH>{tt.enrolled}</TH>
           </tr>
@@ -45,7 +48,7 @@ export function RosterTable({
                   <Avatar name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{r.student.name}</p>
-                    <p className="truncate text-xs text-muted">{r.student.email}</p>
+                    {r.student.email && <p className="truncate text-xs text-muted">{r.student.email}</p>}
                   </div>
                 </div>
               </TD>
@@ -63,6 +66,17 @@ export function RosterTable({
               <TD className="whitespace-nowrap text-center tabular-nums">
                 {r.lessonsDone}/{r.lessons}
               </TD>
+              {withAttendance && (
+                <TD className="whitespace-nowrap text-center tabular-nums">
+                  {r.attendance && r.attendance.marked > 0 ? (
+                    <Badge tone={r.attendance.present / r.attendance.marked >= 0.8 ? "ok" : r.attendance.present / r.attendance.marked >= 0.6 ? "warn" : "bad"}>
+                      {r.attendance.present}/{r.attendance.marked} · {Math.round((r.attendance.present / r.attendance.marked) * 100)}%
+                    </Badge>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </TD>
+              )}
               <TD>
                 <Badge tone={STATUS_TONE[r.state] ?? "neutral"} dot>
                   {t.status[r.state]}

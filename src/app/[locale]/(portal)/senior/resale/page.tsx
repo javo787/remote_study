@@ -10,6 +10,7 @@ import { ResaleForm } from "@/features/team/ResaleForm";
 import { formatCurrency } from "@/lib/date";
 import { getDictionary, withLocale } from "@/lib/i18n";
 import { listResaleGroups, listResaleSources } from "@/server/dal/resale.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { resolveLocale } from "@/server/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -21,12 +22,12 @@ export default async function SeniorResalePage({ params }: { params: Promise<{ l
   const locale = await resolveLocale(params);
   const t = getDictionary(locale);
   const r = t.senior.resale;
-  const [sources, groups] = await Promise.all([listResaleSources(), listResaleGroups()]);
+  const [sources, groups, showPrice] = await Promise.all([listResaleSources(), listResaleGroups(), arePaymentsEnabled()]);
 
   const facts = (g: (typeof groups)[number]): Array<[string, string]> => [
     [r.list.source, g.sourceTitle],
     [r.list.teacher, g.teacherName],
-    [r.list.price, g.price === 0 ? t.common.free : formatCurrency(g.price, locale)],
+    ...(showPrice ? ([[r.list.price, g.price === 0 ? t.common.free : formatCurrency(g.price, locale)]] as Array<[string, string]>) : []),
     [r.list.students, String(g.students)],
     [r.list.mentors, String(g.mentors)],
   ];
@@ -34,7 +35,7 @@ export default async function SeniorResalePage({ params }: { params: Promise<{ l
   return (
     <>
       <PageHeader title={r.title} subtitle={r.subtitle} />
-      <ResaleForm sources={sources} />
+      <ResaleForm sources={sources} showPrice={showPrice} />
       <h2 className="mb-3 text-sm font-semibold text-ink">{r.list.title}</h2>
       {groups.length === 0 ? (
         <EmptyState icon={<Repeat2 />} title={r.list.empty} />

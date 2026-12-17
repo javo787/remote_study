@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fieldErrors, formValues } from "@/lib/form";
 import { isLocale, withLocale } from "@/lib/i18n";
 import { closeResaleGroup, createResaleGroup } from "@/server/dal/resale.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { addTeamMember, removeTeamMember, setDirectoryVisibility } from "@/server/dal/team.dal";
 import { ForbiddenError, NotFoundError, TeamError, UnauthorizedError } from "@/server/errors";
 import type { ActionResult } from "@/types";
@@ -16,8 +17,8 @@ const emailSchema = z.object({ email: z.string().trim().toLowerCase().min(1, "re
 const groupSchema = z.object({
   sourceId: z.string().trim().min(1, "required").max(64, "invalid"),
   groupName: z.string().trim().min(2, "nameShort").max(60, "invalid"),
-  // Somoni, whole numbers: nobody sells a lesson for 12.5.
-  price: z.string().trim().min(1, "required").regex(/^\d{1,7}$/, "numberInvalid").transform(Number),
+  // Somoni, whole numbers: nobody sells a lesson for 12.5. The field is absent while payments are off (price 0).
+  price: z.string().trim().regex(/^\d{0,7}$/, "numberInvalid").default("").transform(Number),
 });
 
 /** Codes reach the screen as dictionary keys: `senior.errors` for the team's own, `auth.errors` for the common ones. */
@@ -72,6 +73,7 @@ export async function createGroupAction(locale: string, _prev: State, formData: 
   const values = formValues(formData);
   const parsed = groupSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values };
+  if (!values.price?.trim() && (await arePaymentsEnabled())) return { ok: false, error: "invalid", fieldErrors: { price: ["required"] }, values };
   try {
     await createResaleGroup(parsed.data);
   } catch (error) {

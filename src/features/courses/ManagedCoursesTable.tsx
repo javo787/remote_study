@@ -9,6 +9,7 @@ import { formatCurrency, formatNumber } from "@/lib/date";
 import { getDictionary, splitLocale, withLocale } from "@/lib/i18n";
 import type { ManagedCourseDto } from "@/server/dal/courses.dal";
 import type { CourseDto } from "@/server/dal/dto";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import type { Locale } from "@/types";
 
 /** Small generated cover used in tables and lists (same gradient as CourseCover). */
@@ -28,7 +29,7 @@ export function CourseThumb({ course }: { course: Pick<CourseDto, "hue" | "categ
  * Courses table shared by the instructor and admin areas.
  * `baseHref` may be given with or without the locale prefix; each row links to `${baseHref}/${course.id}`.
  */
-export function ManagedCoursesTable({
+export async function ManagedCoursesTable({
   courses,
   locale,
   showInstructor,
@@ -46,7 +47,8 @@ export function ManagedCoursesTable({
 }) {
   const t = getDictionary(locale);
   const base = splitLocale(baseHref).locale ? baseHref : withLocale(locale, baseHref);
-  const cols = showInstructor ? 7 : 6;
+  const showPrice = await arePaymentsEnabled();
+  const cols = (showInstructor ? 7 : 6) - (showPrice ? 0 : 1);
   const tt = t.teacher.courses.table;
 
   return (
@@ -59,7 +61,7 @@ export function ManagedCoursesTable({
             <TH>{tt.status}</TH>
             <TH className="text-center">{tt.lessons}</TH>
             <TH className="text-center">{tt.students}</TH>
-            <TH className="text-end">{tt.price}</TH>
+            {showPrice && <TH className="text-end">{tt.price}</TH>}
             <TH className="text-end">{tt.actions}</TH>
           </tr>
         </THead>
@@ -96,7 +98,7 @@ export function ManagedCoursesTable({
               </TD>
               <TD className="text-center tabular-nums">{c.lessons}</TD>
               <TD className="text-center tabular-nums">{formatNumber(Math.max(c.studentsCount, c.enrolledCount), locale)}</TD>
-              <TD className="whitespace-nowrap text-end font-semibold tabular-nums text-ink">{c.priceHidden ? "—" : c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</TD>
+              {showPrice && <TD className="whitespace-nowrap text-end font-semibold tabular-nums text-ink">{c.priceHidden ? "—" : c.price === 0 ? t.common.free : formatCurrency(c.price, locale)}</TD>}
               <TD className="text-end">
                 <Dropdown
                   label={`${t.common.actions}: ${c.title}`}

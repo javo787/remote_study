@@ -6,9 +6,11 @@ import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
 import { PayoutsPanel, TransactionsTable } from "@/features/finance/TransactionsTable";
 import { currencyLabel, formatCurrency, formatKey } from "@/lib/date";
-import { getDictionary } from "@/lib/i18n";
+import { getDictionary, withLocale } from "@/lib/i18n";
 import { getFinanceSummary, listPayouts, listTransactions } from "@/server/dal/finance.dal";
 import { resolveLocale } from "@/server/locale";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -17,6 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function AdminFinancePage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await resolveLocale(params);
+  if (!(await arePaymentsEnabled())) redirect(withLocale(locale, "/admin/settings")); // the switch lives there
   const f = getDictionary(locale).admin.finance;
   const [summary, transactions, payouts] = await Promise.all([getFinanceSummary(), listTransactions(30), listPayouts()]);
 

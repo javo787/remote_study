@@ -74,7 +74,7 @@ export function useFirebaseFlow(config: FirebaseWebConfig, next?: string) {
   };
 
   /** On success the server redirects, so this only returns when something went wrong. */
-  const finish = async (idToken: string, extra?: { role?: "student" | "teacher"; name?: string }) => {
+  const finish = async (idToken: string, extra?: { name?: string }) => {
     const res = await firebaseSignInAction({ locale, next, idToken, ...extra });
     if (!res.ok) setError(res.error);
   };

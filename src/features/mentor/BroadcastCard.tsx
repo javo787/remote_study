@@ -1,13 +1,13 @@
 "use client";
 
-import { Clock, Radio, Tv } from "lucide-react";
+import { ClipboardCheck, Clock, Radio, Tv } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { RimCard } from "@/components/ui/RimCard";
-import { fmt } from "@/lib/i18n";
+import { fmt, withLocale } from "@/lib/i18n";
 import type { BroadcastDto } from "@/server/dal/broadcast.dal";
 
 type Phase = "noLink" | "early" | "ready" | "over";
@@ -100,6 +100,13 @@ export function BroadcastCard({ s, texts, serverNow, earlyMin, lateMin }: { s: B
             </Button>
             <p className="text-xs text-muted sm:text-end">{phase === "early" ? fmt(m.opensAt, { time: texts.opensAt }) : m.noLink}</p>
           </>
+        )}
+        {now >= opensAt && (
+          <ButtonLink href={withLocale(locale, `/mentor/attendance/${s.id}`)} variant="outline" className="w-full">
+            <ClipboardCheck className="size-4" aria-hidden="true" />
+            {m.attendance.open}
+            <span className="tabular-nums text-muted">{s.attendance.marked}/{s.attendance.total}</span>
+          </ButtonLink>
         )}
       </div>
     </RimCard>

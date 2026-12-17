@@ -45,6 +45,21 @@ export interface UserRecord {
   leadId?: string;
   /** Senior teacher only: appear in the public "our teachers" list. Teachers are always listed. */
   showInDirectory?: boolean;
+  /** A student's request to become a teacher. Removed when it is approved; kept (as "rejected") with the reason otherwise. */
+  teacherApplication?: TeacherApplication;
+}
+
+/** Nobody becomes a teacher by ticking a box: they apply, and an admin decides (identity is checked before anything is taught). */
+export interface TeacherApplication {
+  status: "pending" | "rejected";
+  /** What the person teaches and the experience behind it. */
+  about: string;
+  /** Phone or Telegram the admin can reach them on. */
+  contact: string;
+  submittedAt: string;
+  decidedAt?: string;
+  /** Why it was rejected, shown to the applicant. */
+  note?: string;
 }
 
 export interface Lesson {
@@ -116,6 +131,20 @@ export interface LiveSession {
   /** First time a mentor (or the teacher) opened the broadcast, and who. */
   startedAt?: string;
   startedBy?: string;
+  /** Set when the "class starts soon" reminder went out, so the scheduler never sends it twice. */
+  reminderSentAt?: string;
+}
+
+/** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
+export interface AttendanceRecord {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  studentId: string;
+  status: "present" | "absent";
+  /** Who marked it (the mentor in the room, or the teacher) and when it was last changed. */
+  markedBy: string;
+  markedAt: string;
 }
 
 export interface Assignment {
@@ -125,15 +154,33 @@ export interface Assignment {
   dueAt: string;
   maxScore: number;
   status: "open" | "closed";
+  /** Set when the "due soon" reminder went out (or was not needed because the deadline is already close). */
+  reminderSentAt?: string;
 }
 
+/**
+ * One student's work on one assignment. `state` follows the classroom routine: "submitted" waits for the teacher,
+ * "graded" is final, "returned" asks the student to redo it. Rows written before `state` existed are read by
+ * `submissionState` (a score means graded).
+ */
 export interface Submission {
   id: string;
   assignmentId: string;
   studentId: string;
   submittedAt: string;
   score?: number;
+  /** Written answer. */
+  answer?: string;
+  /** Optional https link to the work (a document, photos of the notebook). */
+  link?: string;
+  /** Handed in after the deadline. Fixed when the work is handed in. */
+  late?: boolean;
+  state?: "submitted" | "graded" | "returned";
+  feedback?: string;
+  gradedAt?: string;
 }
+
+export const submissionState = (s: Pick<Submission, "state" | "score">): "submitted" | "graded" | "returned" => s.state ?? (s.score !== undefined ? "graded" : "submitted");
 
 export interface Review {
   id: string;
@@ -256,6 +303,8 @@ export interface SettingsRecord {
   supportEmail: string;
   commission: number;
   defaultLocale: Locale;
+  /** Money on the platform (prices, finance, revenue) is off until an admin turns it on. Missing = off. */
+  paymentsEnabled?: boolean;
 }
 
 /**
@@ -278,7 +327,24 @@ export interface ActivityRecord {
   expireAt: Date;
 }
 
-export type NotificationKind = "message" | "course-approved" | "course-rejected" | "session-new" | "assignment-new" | "test-new" | "material-new";
+export type NotificationKind =
+  | "message"
+  | "course-approved"
+  | "course-rejected"
+  | "session-new"
+  | "session-cancelled"
+  | "session-reminder"
+  | "assignment-new"
+  | "assignment-due"
+  | "test-new"
+  | "student-joined"
+  | "attendance-absent"
+  | "mentor-assigned"
+  | "teacher-approved"
+  | "teacher-rejected"
+  | "work-graded"
+  | "work-returned"
+  | "material-new";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -405,6 +471,7 @@ export interface Records {
   courses: CourseRecord;
   enrollments: Enrollment;
   sessions: LiveSession;
+  attendance: AttendanceRecord;
   assignments: Assignment;
   submissions: Submission;
   reviews: Review;

@@ -15,6 +15,17 @@ export interface NotifyInput {
 }
 
 const KEEP_DAYS = 60;
+
+/**
+ * How long the push service may hold a message for a phone that is offline, and how urgent it is. A class reminder
+ * that arrives after the class began is noise, so it expires fast; everything not listed lives for a day.
+ */
+const DELIVERY: Partial<Record<NotificationKind, { ttl: number; urgency: "high" | "normal" }>> = {
+  "session-reminder": { ttl: 20 * 60, urgency: "high" },
+  "session-cancelled": { ttl: 6 * 3600, urgency: "high" },
+  message: { ttl: 24 * 3600, urgency: "high" },
+};
+const DEFAULT_DELIVERY = { ttl: 24 * 3600, urgency: "normal" } as const;
 const DEAD_TOKEN_CODES = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token"]);
 
 async function store(userIds: string[], n: NotifyInput) {
@@ -43,7 +54,11 @@ async function push(userIds: string[], n: NotifyInput) {
   // Data-only messages: the service worker builds the notification, so the wording follows each browser's language.
   const messages = rows.map((r) => {
     const { title, body } = renderNotification(getDictionary(r.locale), n.kind, n.params ?? {});
-    return { token: r.token, data: { title, body, url: withLocale(r.locale, n.url) }, webpush: { headers: { TTL: "86400" } } };
+    const { ttl, urgency } = DELIVERY[n.kind] ?? DEFAULT_DELIVERY;
+    const url = withLocale(r.locale, n.url);
+    // Only chat messages are grouped (one notification per conversation); every other event is shown on its own.
+    const data: Record<string, string> = { title, body, url, ...(n.kind === "message" ? { tag: url } : {}) };
+    return { token: r.token, data, webpush: { headers: { TTL: String(ttl), Urgency: urgency } } };
   });
   const dead: string[] = [];
   const failures = new Map<string, number>();

@@ -14,6 +14,7 @@ import { formatCurrency, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getManagedCourse, type ManagedCourseDetail } from "@/server/dal/courses.dal";
 import { listManagedMaterials } from "@/server/dal/library.dal";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { resolveLocale } from "@/server/locale";
 
@@ -40,6 +41,7 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
   const d = t.teacher.detail;
   const course = await load(courseId);
   const materials = await listManagedMaterials({ courseId });
+  const showPrice = await arePaymentsEnabled();
 
   return (
     <>
@@ -151,7 +153,7 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
                 [t.common.category, course.categoryName],
                 [t.common.format, course.format === "live" ? t.format.live : t.format.recorded],
                 [t.common.level, t.common.levels[course.level]],
-                [t.common.price, course.priceHidden ? "—" : course.price === 0 ? t.common.free : formatCurrency(course.price, locale)],
+                ...(showPrice ? [[t.common.price, course.priceHidden ? "—" : course.price === 0 ? t.common.free : formatCurrency(course.price, locale)]] : []),
                 [t.common.instructor, course.instructor.name],
                 [t.student.course.duration, fmt(t.common.hours, { n: Math.max(1, Math.round(course.minutes / 60)) })],
                 [t.teacher.students.table.enrolled, formatDate(course.createdAt, locale)],

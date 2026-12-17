@@ -21,7 +21,6 @@ const credentialsSchema = z.object({
 
 const firebaseSchema = z.object({
   idToken: z.string().min(20).max(8000),
-  role: z.enum(["student", "teacher"]).optional().catch(undefined),
   name: z.string().max(200).optional().catch(undefined),
 });
 

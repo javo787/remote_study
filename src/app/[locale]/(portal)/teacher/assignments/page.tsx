@@ -26,7 +26,7 @@ export default async function TeacherAssignmentsPage({ params }: { params: Promi
     const k = dayKey(new Date(a.dueAt));
     return k >= today && k <= weekEnd;
   });
-  const toGrade = assignments.reduce((n, a) => n + (a.submissions - a.graded), 0);
+  const toGrade = assignments.reduce((n, a) => n + a.toReview, 0);
   const scored = assignments.filter((a) => a.graded > 0);
   const avg = scored.length ? Math.round(scored.reduce((n, a) => n + (a.maxScore ? (a.avgScore / a.maxScore) * 100 : 0), 0) / scored.length) : null;
 

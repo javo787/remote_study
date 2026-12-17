@@ -62,6 +62,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
         },
         { id: "library", label: "library", href: "/dashboard/library", icon: "library" },
         { id: "tests", label: "tests", href: "/dashboard/tests", icon: "tests" },
+        { id: "assignments", label: "assignments", href: "/dashboard/assignments", icon: "assignments" },
         { id: "calendar", label: "calendar", href: "/dashboard/calendar", icon: "calendar" },
         { id: "saved", label: "saved", href: "/dashboard/saved", icon: "saved" },
         { id: "certificates", label: "certificates", href: "/dashboard/certificates", icon: "certificates" },
@@ -71,7 +72,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     {
       id: "account",
       label: "account",
-      items: [{ id: "settings", label: "settings", href: "/dashboard/settings", icon: "settings" }],
+      items: [
+        { id: "teach", label: "teach", href: "/dashboard/teach", icon: "approvals" },
+        { id: "settings", label: "settings", href: "/dashboard/settings", icon: "settings" },
+      ],
     },
   ],
   teacher: [
@@ -183,7 +187,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     {
       id: "people",
       label: "people",
-      items: [{ id: "users", label: "users", href: "/admin/users", icon: "users" }],
+      items: [
+        { id: "users", label: "users", href: "/admin/users", icon: "users" },
+        { id: "applications", label: "applications", href: "/admin/applications", icon: "approvals" },
+      ],
     },
     {
       id: "catalog",
@@ -191,16 +198,14 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       items: [
         { id: "courses", label: "courses", href: "/admin/courses", icon: "courses", exact: true },
         { id: "approvals", label: "approvals", href: "/admin/courses/approvals", icon: "approvals" },
+        { id: "certificates", label: "certificates", href: "/admin/certificates", icon: "certificates" },
         { id: "library", label: "library", href: "/admin/library", icon: "library" },
       ],
     },
     {
       id: "finance",
       label: "finance",
-      items: [
-        { id: "finance", label: "finance", href: "/admin/finance", icon: "finance" },
-        { id: "certificates", label: "certificates", href: "/admin/certificates", icon: "certificates" },
-      ],
+      items: [{ id: "finance", label: "finance", href: "/admin/finance", icon: "finance" }],
     },
     {
       id: "account",
@@ -209,6 +214,12 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     },
   ],
 };
+
+/** The menu of a role. The money pages exist only while payments are switched on in the admin settings. */
+export function navFor(role: Role, paymentsEnabled: boolean): NavGroup[] {
+  if (paymentsEnabled) return NAV_BY_ROLE[role];
+  return NAV_BY_ROLE[role].map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "finance") })).filter((g) => g.items.length > 0);
+}
 
 /** Public header links (path without locale). */
 export const PUBLIC_NAV = [

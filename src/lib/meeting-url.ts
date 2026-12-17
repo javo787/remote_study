@@ -18,8 +18,11 @@ const ZOOM_HOST = /^(?:[a-z0-9-]+\.)?zoom\.us$/i;
  * here and again right before the redirect. Returns null when the text is not such a link.
  */
 export function parseMeetingUrl(raw: string | null | undefined): MeetingLink | null {
-  const text = (raw ?? "").trim();
+  let text = (raw ?? "").trim();
   if (!text || text.length > 500) return null;
+  // People paste what they see: a bare Meet code, or an address without "https://".
+  if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(text)) text = `meet.google.com/${text}`;
+  if (/^(?:meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us)\//i.test(text)) text = `https://${text}`;
   let url: URL;
   try {
     url = new URL(text);

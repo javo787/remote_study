@@ -6,7 +6,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "materials",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "materials",
 ];
 
 type Row = Record<string, unknown>;
@@ -46,6 +46,7 @@ const UNIQUE: Partial<Record<keyof Records, string[][]>> = {
   saved: [["studentId", "courseId"]],
   attempts: [["id"], ["testId", "studentId"]],
   joinCodes: [["id"], ["courseId"]],
+  attendance: [["id"], ["sessionId", "studentId"]],
 };
 
 class MemoryCol<T> implements Col<T> {

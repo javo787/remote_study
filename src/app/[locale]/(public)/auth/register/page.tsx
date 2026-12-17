@@ -16,17 +16,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata({ locale, path: "/auth/register", title: t.auth.register.title, description: t.meta.description, index: false });
 }
 
-export default async function RegisterPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ role?: string }> }) {
+export default async function RegisterPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await resolveLocale(params);
-  const { role } = await searchParams;
   const user = await getCurrentUser();
   if (user) redirect(withLocale(locale, homeForRole(user.role)));
   const t = getDictionary(locale);
   const firebase = await getFirebaseWebConfig();
-  const defaultRole = role === "teacher" ? "teacher" : "student";
   return (
     <AuthSplitCard logoHref={withLocale(locale, "/")} sideTitle={t.auth.sideTitle} sideBody={t.auth.sideBody}>
-      {firebase ? <FirebaseRegisterForm config={firebase} defaultRole={defaultRole} /> : <RegisterForm defaultRole={defaultRole} />}
+      {firebase ? <FirebaseRegisterForm config={firebase} /> : <RegisterForm />}
     </AuthSplitCard>
   );
 }

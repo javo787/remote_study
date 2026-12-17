@@ -7,7 +7,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "materials",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "materials",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -96,6 +96,9 @@ export async function ensureIndexes(db: Db) {
     idx("attempts", { testId: 1, studentId: 1 }, { unique: true }),
     idx("attempts", { studentId: 1, status: 1 }),
     idx("joinCodes", { courseId: 1 }, { unique: true }),
+    // One line per student per lesson; the second index serves a student's own register and the teacher's roster.
+    idx("attendance", { sessionId: 1, studentId: 1 }, { unique: true }),
+    idx("attendance", { courseId: 1, studentId: 1 }),
     idx("materials", { courseIds: 1, status: 1 }),
   ]);
 }
