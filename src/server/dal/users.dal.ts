@@ -7,6 +7,7 @@ import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/error
 import { localAuthEnabled } from "@/server/firebase-config";
 import { hashPassword, verifyPassword } from "@/server/password";
 import type { Role } from "@/types";
+import { parseYouTubeId } from "@/lib/media";
 import { LISTED_INSTRUCTORS, NOT_RESOLD } from "./_scope";
 import { containsRegex } from "./_util";
 import { USER_FIELDS, toUserDto, type PublicUser, type UserDto } from "./dto";
@@ -83,7 +84,7 @@ export async function getProfile(): Promise<UserDto> {
   return toUserDto(rec);
 }
 
-export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string }) {
+export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string; introVideo?: string; experienceYears?: string }) {
   const user = await assertPermission("profile:edit-own");
   const { users } = await getStore();
   // With Firebase the email is the account's identity there, so it cannot be edited here.
@@ -96,7 +97,7 @@ export async function updateProfile(input: { name: string; email: string; phone?
       ...(email ? { email } : {}),
       phone: input.phone || undefined,
       country: input.country || undefined,
-      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined } : {}),
+      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined, introVideo: parseYouTubeId(input.introVideo), experienceYears: input.experienceYears ? Number(input.experienceYears) : undefined } : {}),
     }),
   );  await invalidate("public:instructors"); // the public instructors page shows name / headline
 }

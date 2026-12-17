@@ -9,7 +9,7 @@ export type PublicUser = Omit<UserRecord, "passwordHash" | "firebaseUid">;
 export type CourseCard = Omit<CourseRecord, "modules">;
 
 /** Projections: explicit include-lists keep secrets and large arrays off the wire. */
-export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "avatar", "headline", "bio", "categoryId", "rating", "reviewsCount"] as const;
+export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "avatar", "headline", "bio", "introVideo", "experienceYears", "categoryId", "rating", "reviewsCount"] as const;
 export const COURSE_CARD_FIELDS = [
   "id", "title", "summary", "categoryId", "format", "status", "level", "instructorId", "price", "compareAtPrice",
   "rating", "reviewsCount", "studentsCount", "badge", "hue", "cover", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes", "resaleOf", "resellerId",
@@ -60,6 +60,8 @@ export interface UserDto extends PersonDto {
   status: UserRecord["status"];
   joinedAt: string;
   bio?: string;
+  introVideo?: string;
+  experienceYears?: number;
   rating?: number;
   reviewsCount?: number;
   categoryId?: string;
@@ -109,6 +111,8 @@ export function toUserDto(u: PublicUser): UserDto {
     status: u.status,
     joinedAt: u.joinedAt,
     bio: u.bio,
+    introVideo: u.introVideo,
+    experienceYears: u.experienceYears,
     rating: u.rating,
     reviewsCount: u.reviewsCount,
     categoryId: u.categoryId,

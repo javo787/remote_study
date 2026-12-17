@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseYouTubeId } from "@/lib/media";
 
 // Messages are dictionary keys under `auth.errors`.
 const optional = (max: number) => z.string().trim().max(max).optional();
@@ -11,6 +12,8 @@ export const profileSchema = z.object({
   country: optional(80),
   headline: optional(100),
   bio: optional(600),
+  introVideo: optional(200).refine((v) => !v || !!parseYouTubeId(v), "invalidVideo"),
+  experienceYears: z.string().trim().regex(/^\d{0,2}$/, "invalidYears").optional(),
 });
 
 export const passwordSchema = z

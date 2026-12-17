@@ -6,6 +6,7 @@ import Link from "@/components/ui/Link";
 import { Rating, Stars } from "@/components/ui/Rating";
 import { CourseCard } from "@/features/courses/CourseCard";
 import { instructorCopy } from "@/features/users/instructor-copy";
+import { youTubeEmbedUrl } from "@/lib/media";
 import { categoryName, getDictionary, withLocale } from "@/lib/i18n";
 import { clip, localeUrl, pageMetadata } from "@/lib/seo";
 import { listPublicCourses } from "@/server/dal/courses.dal";
@@ -36,6 +37,7 @@ export default async function InstructorPage({ params }: { params: Params }) {
     { label: c.students, value: i.students },
     { label: c.courses, value: courses.length },
     { label: c.reviews, value: i.reviewsCount },
+    { label: c.experience, value: i.experienceYears ?? 0 },
   ].filter((s) => s.value > 0);
 
   return (
@@ -64,6 +66,12 @@ export default async function InstructorPage({ params }: { params: Params }) {
             </div>
           ))}
         </dl>
+      )}
+
+      {i.introVideo && (
+        <div className="mt-6 aspect-video max-w-2xl overflow-hidden rounded-3xl bg-black ring-1 ring-line/70">
+          <iframe src={youTubeEmbedUrl(i.introVideo)} title={`${c.video}: ${i.name}`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen className="size-full" />
+        </div>
       )}
 
       {i.bio && (
