@@ -13,6 +13,7 @@ export const profileSchema = z.object({
   headline: optional(100),
   bio: optional(600),
   introVideo: optional(200).refine((v) => !v || !!parseYouTubeId(v), "invalidVideo"),
+  languages: z.string().trim().max(20).optional(),
   experienceYears: z.string().trim().regex(/^\d{0,2}$/, "invalidYears").optional(),
 });
 

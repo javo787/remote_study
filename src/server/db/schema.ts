@@ -47,6 +47,8 @@ export interface UserRecord {
   /** Teacher's short intro video: a YouTube id. */
   introVideo?: string;
   experienceYears?: number;
+  /** Languages the teacher teaches in (tg, ru, en, uz). */
+  languages?: string[];
   categoryId?: string;
   rating?: number;
   reviewsCount?: number;
