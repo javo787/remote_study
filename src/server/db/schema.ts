@@ -19,6 +19,8 @@ export interface Category {
 }
 
 export interface UserRecord {
+  /** Parents who asked for WhatsApp messages. */
+  guardians?: Array<{ phone: string; linkedAt: string }>;
   id: string;
   name: string;
   email: string;
@@ -121,6 +123,7 @@ export interface LiveSession {
 
 /** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
 export interface AttendanceRecord {
+  guardianNotifiedAt?: string;
   id: string;
   sessionId: string;
   courseId: string;
