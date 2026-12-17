@@ -41,6 +41,8 @@ export interface UserRecord {
   hue: number;
   /** Instructor-only profile fields */
   headline?: string;
+  /** Cloudinary photo URL. */
+  avatar?: string;
   bio?: string;
   categoryId?: string;
   rating?: number;
@@ -72,7 +74,7 @@ export interface Lesson {
   durationMin: number;
   kind: LessonKind;
   preview?: boolean;
-  /** YouTube (unlisted) video id for `video` lessons. */
+  /** `video` lessons: a YouTube (unlisted) id, or the URL of a file uploaded to Cloudinary. */
   youtubeId?: string;
 }
 
@@ -98,6 +100,8 @@ export interface Course {
   studentsCount: number;
   badge?: CourseBadge;
   hue: number;
+  /** Cloudinary cover URL; the generated art is shown without it. */
+  cover?: string;
   modules: Module[];
   createdAt: string;
   submittedAt?: string;

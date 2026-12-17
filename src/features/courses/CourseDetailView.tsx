@@ -65,7 +65,7 @@ export function CourseDetailView({ detail, materials, locale }: { detail: Studen
             {detail.nextLesson?.youtubeId ? (
               <LessonPlayer id={detail.nextLesson.youtubeId} title={detail.nextLesson.title} />
             ) : (
-              <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-video">
+              <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-video">
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-center text-white">
                   <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/90 text-brand shadow-lg">
                     <Play className="size-7 translate-x-0.5 fill-current rtl:-translate-x-0.5 rtl:-scale-x-100" aria-hidden="true" />
@@ -84,7 +84,7 @@ export function CourseDetailView({ detail, materials, locale }: { detail: Studen
               <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{course.title}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                 <span className="inline-flex items-center gap-2">
-                  <Avatar name={course.instructor.name} hue={course.instructor.hue} size="sm" />
+                  <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="sm" />
                   {course.instructor.name}
                 </span>
                 <Rating value={course.rating} count={String(course.reviewsCount)} />

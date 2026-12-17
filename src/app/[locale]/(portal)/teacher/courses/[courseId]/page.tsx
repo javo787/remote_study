@@ -1,4 +1,5 @@
 import { ArrowLeft, Plus, Star, Users, Video } from "lucide-react";
+import { UploadButton } from "@/features/media/UploadButton";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { notFound } from "next/navigation";
@@ -146,7 +147,10 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
           </RimCard>
 
           <RimCard pad="none" className="overflow-hidden">
-            <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]" />
+            <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]" />
+            <div className="px-5 pt-4">
+              <UploadButton kind="cover" courseId={course.id} />
+            </div>
             <dl className="space-y-3 p-5 text-sm">
               <p className="text-base font-semibold text-ink">{d.info}</p>
               {[

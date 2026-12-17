@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { SubmitButton } from "@/components/ui/SubmitButton";
+import { UploadButton } from "@/features/media/UploadButton";
 import { createCourseAction } from "./actions";
 import { COURSE_FORMATS, COURSE_LEVELS, LESSON_KINDS } from "./schema";
 
@@ -140,6 +141,9 @@ export function CourseBuilder({ categories, showPricing }: { categories: Array<{
                         <Field label={n.videoUrl} htmlFor={`v-${l.key}`} error={fe(`curriculum.${mi}.lessons.${li}.video`)}>
                           <Input id={`v-${l.key}`} type="url" inputMode="url" placeholder="https://youtu.be/…" value={l.video} onChange={(e) => patchLesson(mi, li, { video: e.target.value })} invalid={!!fe(`curriculum.${mi}.lessons.${li}.video`)} />
                         </Field>
+                        <div className="mt-2">
+                          <UploadButton kind="video" courseId={String(l.key)} onDone={(url) => patchLesson(mi, li, { video: url })} />
+                        </div>
                       </div>
                     )}
                   </li>
