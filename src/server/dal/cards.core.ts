@@ -9,7 +9,7 @@ import { canManageInstructor, instructorScope } from "./_scope";
 
 /** A rule of the cards was broken; `code` is a key of the dictionary's `cards.errors`. */
 export class CardsError extends Error {
-  constructor(readonly code: "noCards" | "tooManyCards" | "emptyImport" | "wrongMode" | "locked") {
+  constructor(readonly code: "noCards" | "tooManyCards" | "emptyImport" | "wrongMode" | "locked" | "wrongUser") {
     super(code);
     this.name = "CardsError";
   }

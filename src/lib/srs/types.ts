@@ -1,6 +1,7 @@
 /**
- * Vocabulary shared by the server and the browser. Nothing in here imports ts-fsrs: the browser never schedules a card,
- * it only shows what the server decided (see scheduler.ts, which is used on the server alone).
+ * Vocabulary shared by the server and the browser. Nothing in here imports ts-fsrs. The server decides how every card is
+ * scheduled; a browser that is working without a connection runs the same scheduler (scheduler.ts) on the same memory,
+ * and the server replays its answers when they arrive (see study.dal.ts, `syncAnswers`).
  */
 
 /** The four buttons of Anki: 1 Again, 2 Hard, 3 Good, 4 Easy. The numbers are ts-fsrs' own. */
@@ -42,6 +43,14 @@ export const SRS = {
   maxCardMs: 60_000,
   /** Cards sent to the browser in one go. */
   batch: 20,
+  /** The most a browser may ask for at once to keep a whole day's work on the device. */
+  prefetch: 300,
+  /** Answers the browser sends to the server in one sync request. */
+  syncBatch: 50,
+  /** The most answers the server accepts in one sync request. */
+  syncMax: 100,
+  /** How far back an answer given without a connection may be dated (a longer gap is dated this far back). */
+  maxOfflineDays: 7,
   /** A day keeps the streak alive when this many cards were answered, or when the whole queue was cleared. */
   streakMinAnswers: 10,
   /** A card is "mastered" once it will not come back for this many days (Anki calls it mature). */
@@ -92,6 +101,11 @@ export interface QueueCard {
   /** Seconds until a learning card's next step is due; 0 for a card that may be shown right now. */
   dueIn: number;
   intervals: Intervals;
+  /**
+   * What the student's memory of the card is (flip decks, and not for a card they have never answered). It lets the
+   * browser schedule the card by itself when there is no connection.
+   */
+  memory?: CardMemory;
 }
 
 export interface Counts {
@@ -106,6 +120,10 @@ export interface QueueResponse {
   remaining: Counts;
   /** Cards answered today before this call, not counting answers too quick to have read the card. */
   answeredToday: number;
+  /** Whose cards these are: a device may hold the work of several students, and answers go back to their owner. */
+  uid: string;
+  /** The server's clock (ms since epoch) when the queue was cut; the browser measures its own clock against it. */
+  serverNow: number;
 }
 
 export interface NextState {
@@ -131,4 +149,38 @@ export interface TypedResponse extends ReviewResponse {
   /** The card's answer, now that the student has given theirs. */
   expected: string;
   extra?: string;
+}
+
+/** One answer given on the student's own device, possibly without a connection. */
+export interface OfflineAnswer {
+  /** Made once per answer; an answer that is sent again (a lost reply) is recognised by it. */
+  key: string;
+  cardId: string;
+  rating: Rating;
+  durationMs: number;
+  /** When it was given: ms since epoch on the server's clock, as the browser estimated it. */
+  at: number;
+  /** This answer emptied the browser's queue. The server checks, and may mark the day as cleared. */
+  last?: boolean;
+}
+
+/**
+ * What became of an answer. `applied` is counted; `duplicate` had been counted before; the rest were refused for good:
+ * `stale` (the card has moved on, e.g. it was answered on another device later), `notDue` and `limit` (the daily rules)
+ * and `gone` (the card or deck is no longer there for this student, or is typed, which only works online).
+ */
+export type SyncStatus = "applied" | "duplicate" | "stale" | "notDue" | "limit" | "gone";
+
+export interface SyncResult {
+  key: string;
+  status: SyncStatus;
+}
+
+export interface SyncResponse {
+  /** One per answer sent, in the same order; every one of them is final and may leave the outbox. */
+  results: SyncResult[];
+  serverNow: number;
+  /** Only when an answer said `last`: where the queue stands now, and how many answers count today. */
+  remaining?: Counts;
+  answeredToday?: number;
 }

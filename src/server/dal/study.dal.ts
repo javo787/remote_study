@@ -1,7 +1,8 @@
 import "server-only";
 import { addDays } from "@/lib/date";
 import { isCorrectAnswer } from "@/lib/srs/answer";
-import { nextStudyDayStart, recentStudyDays, studyDay } from "@/lib/srs/day";
+import { recentStudyDays, studyDay } from "@/lib/srs/day";
+import { replayTimes } from "@/lib/srs/replay";
 import { emptyMemory, isDue, previewIntervals, review } from "@/lib/srs/scheduler";
 import { keepsStreak, streakOf, type DayTotals } from "@/lib/srs/streak";
 import { sumCounts, tally, totalOf, type StateLite, type Tally } from "@/lib/srs/tally";
@@ -13,11 +14,15 @@ import {
   type CardMemory,
   type Counts,
   type NextState,
+  type OfflineAnswer,
   type QueueCard,
   type QueueKind,
   type QueueResponse,
   type Rating,
   type ReviewResponse,
+  type SyncResponse,
+  type SyncResult,
+  type SyncStatus,
   type TypedResponse,
 } from "@/lib/srs/types";
 import { assertPermission, type SessionUser } from "@/server/auth";
@@ -31,6 +36,11 @@ import { CardsError, dayId, isDuplicateKey, iso, stateId } from "./cards.core";
  * counts what is left for today, checks typed answers, and keeps the day's totals the teacher reads.
  *
  * A student only ever reaches published decks of the courses they are on, and only through their own `studentId`.
+ *
+ * Studying has two ways in. Online, one answer at a time (`reviewCard`, `answerTyped`). From a device that keeps its own
+ * copy of the cards and may have been offline, many at once (`syncAnswers`): each is replayed here, in the order it was
+ * given and with the time it was given, through the same rules, so a card ends up exactly where it would have if the
+ * student had been online.
  */
 
 type Row = StateLite & { deckId: string };
@@ -176,19 +186,36 @@ function nextDue(states: readonly Row[], at: Date): { nextDueAt?: string } {
 /* The queue                                                                  */
 /* -------------------------------------------------------------------------- */
 
-const MAX_EXCLUDED = 300;
+const MAX_EXCLUDED = SRS.prefetch * 2;
+
+/** What FSRS remembers about a card, without the bookkeeping of the record it is stored in. */
+const memoryOf = (m: CardMemory): CardMemory => ({
+  state: m.state,
+  due: m.due,
+  stability: m.stability,
+  difficulty: m.difficulty,
+  scheduledDays: m.scheduledDays,
+  learningSteps: m.learningSteps,
+  reps: m.reps,
+  lapses: m.lapses,
+  ...(m.lastReview ? { lastReview: m.lastReview } : {}),
+});
+
+const duration = (ms: number): number => (Number.isFinite(ms) ? Math.max(0, Math.round(ms)) : 0);
 
 /**
  * The next cards to study: first cards on a learning step (the longest overdue first), then cards due for repetition,
  * then new cards in the order the teacher wrote them. `exclude` lists the cards the browser already holds, so a card
- * is never sent twice, and the daily limits count what it holds.
+ * is never sent twice, and the daily limits count what it holds. `limit` is how many to send: a few at a time while
+ * the student is online, a whole day's work when the device is going to keep it for working without a connection.
  */
-export async function loadQueue(input: { deckId?: string; exclude?: readonly string[] } = {}, at = new Date()): Promise<QueueResponse> {
+export async function loadQueue(input: { deckId?: string; exclude?: readonly string[]; limit?: number } = {}, at = new Date()): Promise<QueueResponse> {
   const user = await assertPermission("cards:study");
   const decks = await myDecks(user.id, input.deckId);
   if (input.deckId && !decks.length) throw new NotFoundError();
   const snaps = await snapshot(user.id, decks, at);
   const skip = new Set((input.exclude ?? []).slice(0, MAX_EXCLUDED));
+  const limit = Math.min(SRS.prefetch, Math.max(1, Number.isFinite(input.limit) ? Math.floor(input.limit as number) : SRS.batch));
   const { cards, cardStates } = await getStore();
 
   interface Pick {
@@ -198,7 +225,7 @@ export async function loadQueue(input: { deckId?: string; exclude?: readonly str
     due?: string;
   }
   const picks: Pick[] = [];
-  const room = () => SRS.batch - picks.length;
+  const room = () => limit - picks.length;
 
   const learning = snaps.flatMap((snap) => snap.t.learning.filter((s) => !skip.has(s.cardId)).map((s) => ({ snap, s })));
   learning.sort((a, b) => (a.s.due < b.s.due ? -1 : a.s.due > b.s.due ? 1 : 0));
@@ -219,7 +246,8 @@ export async function loadQueue(input: { deckId?: string; exclude?: readonly str
 
   const remaining = sumCounts(snaps.map((s) => s.t.left));
   const answeredToday = snaps.reduce((n, s) => n + attentive(s.today), 0);
-  if (!picks.length) return { cards: [], remaining, answeredToday };
+  const whose = { uid: user.id, serverNow: +at };
+  if (!picks.length) return { cards: [], remaining, answeredToday, ...whose };
 
   const ids = picks.map((p) => p.cardId);
   const [content, memory] = await Promise.all([cards.find({ id: { $in: ids } }), cardStates.find({ studentId: user.id, cardId: { $in: ids } })]);
@@ -244,9 +272,11 @@ export async function loadQueue(input: { deckId?: string; exclude?: readonly str
       ...(deck.answerMode === "type" ? {} : { back: card.back, ...(card.extra ? { extra: card.extra } : {}) }),
       dueIn: p.kind === "learning" && p.due ? seconds(p.due, at) : 0,
       intervals: mine ? previewIntervals(mine, at) : fresh,
+      // What a device needs to schedule the card without asking: in a typed deck the server is the judge, so nothing.
+      ...(mine && deck.answerMode === "flip" ? { memory: memoryOf(mine) } : {}),
     });
   }
-  return { cards: queue, remaining, answeredToday };
+  return { cards: queue, remaining, answeredToday, ...whose };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -318,6 +348,8 @@ async function bumpDay(studentId: string, deck: DeckRecord, at: Date, kind: "new
 interface Written {
   applied: boolean;
   memory: CardMemory;
+  /** Why an answer that was not counted was not counted. */
+  reason?: Exclude<SyncStatus, "applied" | "gone">;
 }
 
 /**
@@ -329,15 +361,19 @@ async function write(studentId: string, deck: DeckRecord, card: CardRecord, rati
   const { cardStates, reviewLogs } = await getStore();
   const id = stateId(studentId, card.id);
   const existing = (await cardStates.findOne({ id })) as CardStateRecord | null;
-  if (existing?.lastKey === key) return { applied: false, memory: existing };
+  if (existing?.lastKey === key) return { applied: false, memory: existing, reason: "duplicate" };
+  // An answer older than the card's last one was given before it (another device got there first): it cannot be put back in order.
+  if (existing?.lastReview && +at < Date.parse(existing.lastReview)) return { applied: false, memory: existing, reason: "stale" };
   // A card that is not up today (it was answered on another device, or the request was made by hand) changes nothing.
-  if (existing ? !isDue(existing, at) : await newLimitReached(studentId, deck, at)) return { applied: false, memory: existing ?? emptyMemory(at) };
+  if (existing && !isDue(existing, at)) return { applied: false, memory: existing, reason: "notDue" };
+  if (!existing && (await newLimitReached(studentId, deck, at))) return { applied: false, memory: emptyMemory(at), reason: "limit" };
 
   const before: CardMemory = existing ?? emptyMemory(at);
   const after = review(before, rating, at);
   const lost = async (): Promise<Written> => {
+    // Somebody else answered the card between the read and the write: the same answer sent twice, or another one.
     const now = (await cardStates.findOne({ id })) as CardStateRecord | null;
-    return { applied: false, memory: now ?? before };
+    return { applied: false, memory: now ?? before, reason: now?.lastKey === key ? "duplicate" : "stale" };
   };
 
   if (existing) {
@@ -367,19 +403,26 @@ async function write(studentId: string, deck: DeckRecord, card: CardRecord, rati
   return { applied: true, memory: after };
 }
 
-async function answer(user: SessionUser, deck: DeckRecord, card: CardRecord, rating: Rating, input: AnswerInput, at: Date): Promise<ReviewResponse> {
-  const durationMs = Number.isFinite(input.durationMs) ? Math.max(0, Math.round(input.durationMs)) : 0;
-  const written = await write(user.id, deck, card, rating, durationMs, input.key, at);
-  const next: NextState = { dueIn: seconds(written.memory.due, at), intervals: previewIntervals(written.memory, at) };
-  if (!input.last) return { applied: written.applied, next };
-
-  // The browser says the queue is empty. Believe it only as far as the data does: the day counts as cleared when
-  // nothing at all is left in any deck, and what is left (if anything) goes back so the browser can carry on.
+/**
+ * The browser says the queue is empty. Believe it only as far as the data does: the day counts as cleared when nothing
+ * at all is left in any deck. Returns what it looked at, so the caller can tell the browser what is left.
+ */
+async function closeDay(user: SessionUser, deck: DeckRecord, at: Date): Promise<Snap[]> {
   const snaps = await snapshot(user.id, await myDecks(user.id), at);
   if (totalOf(sumCounts(snaps.map((s) => s.t.left))) === 0) {
     const { studyDays } = await getStore();
     await studyDays.update({ id: dayId(user.id, deck.id, studyDay(at)) }, { $set: { cleared: true } });
   }
+  return snaps;
+}
+
+async function answer(user: SessionUser, deck: DeckRecord, card: CardRecord, rating: Rating, input: AnswerInput, at: Date): Promise<ReviewResponse> {
+  const written = await write(user.id, deck, card, rating, duration(input.durationMs), input.key, at);
+  const next: NextState = { dueIn: seconds(written.memory.due, at), intervals: previewIntervals(written.memory, at) };
+  if (!input.last) return { applied: written.applied, next };
+
+  // What is left (if anything) goes back, so the browser can carry on instead of showing the finish screen.
+  const snaps = await closeDay(user, deck, at);
   const scope = input.deckId ? snaps.filter((s) => s.deck.id === input.deckId) : snaps;
   return { applied: written.applied, next, remaining: sumCounts(scope.map((s) => s.t.left)) };
 }
@@ -401,4 +444,63 @@ export async function answerTyped(input: AnswerInput & { text: string }, at = ne
   const correct = isCorrectAnswer(input.text.slice(0, DECK_LIMITS.typed), card.back);
   const done = await answer(user, deck, card, correct ? 3 : 1, input, at);
   return { ...done, correct, expected: card.back, ...(card.extra ? { extra: card.extra } : {}) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Answers given on the student's device                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Answers a device kept while it had no connection (or kept for a moment before sending, which is the same thing).
+ * Every one is replayed through the rules of an online answer, in the order given and as of the time it was given, so
+ * the result is the schedule the device worked out for itself, and the daily totals land on the day the student studied.
+ * What the server cannot accept is refused for good, and each answer says what became of it; none is ever refused
+ * because the same list was sent before.
+ *
+ * `uid` says whose answers these are. A school computer may hold the work of several students, and an answer is only
+ * ever counted for the student who gave it, so a list that belongs to somebody else is sent back untouched.
+ */
+export async function syncAnswers(input: { uid: string; answers: readonly OfflineAnswer[] }, now = new Date()): Promise<SyncResponse> {
+  const user = await assertPermission("cards:study");
+  if (input.uid !== user.id) throw new CardsError("wrongUser");
+
+  const given = input.answers.slice(0, SRS.syncMax);
+  const { cards, decks, enrollments } = await getStore();
+  const found = given.length ? await cards.find({ id: { $in: [...new Set(given.map((a) => a.cardId))] } }) : [];
+  const published = found.length ? await decks.find({ id: { $in: [...new Set(found.map((c) => c.deckId))] }, status: "published" }) : [];
+  const joined = published.length ? await enrollments.find({ studentId: user.id, courseId: { $in: [...new Set(published.map((d) => d.courseId))] } }, { fields: ["courseId"] }) : [];
+  const cardOf = new Map(found.map((c) => [c.id, c]));
+  const deckOf = new Map(published.map((d) => [d.id, d]));
+  const courses = new Set(joined.map((e) => e.courseId));
+
+  const times = replayTimes(given.map((a) => a.at), +now).map((t) => new Date(t));
+  // Of the answers that say "the queue is empty", only the last of each study day is worth checking.
+  const closing = new Map<string, number>();
+  given.forEach((a, i) => {
+    const at = times[i];
+    if (a.last && at) closing.set(studyDay(at), i);
+  });
+
+  const results: SyncResult[] = [];
+  for (const [i, a] of given.entries()) {
+    const at = times[i] ?? now;
+    const card = cardOf.get(a.cardId);
+    const deck = card && deckOf.get(card.deckId);
+    // A typed card is judged by the server, so it cannot have been answered without it.
+    if (!card || !deck || deck.answerMode !== "flip" || !courses.has(deck.courseId)) {
+      results.push({ key: a.key, status: "gone" });
+      continue;
+    }
+    const written = await write(user.id, deck, card, a.rating, duration(a.durationMs), a.key, at);
+    results.push({ key: a.key, status: written.applied ? "applied" : (written.reason ?? "stale") });
+    if (written.applied && closing.get(studyDay(at)) === i) await closeDay(user, deck, at);
+  }
+
+  const response: SyncResponse = { results, serverNow: +now };
+  if (given.some((a) => a.last)) {
+    const snaps = await snapshot(user.id, await myDecks(user.id), now);
+    response.remaining = sumCounts(snaps.map((s) => s.t.left));
+    response.answeredToday = snaps.reduce((n, s) => n + attentive(s.today), 0);
+  }
+  return response;
 }

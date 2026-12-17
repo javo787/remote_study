@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { SRS, type Rating } from "@/lib/srs/types";
+import { emptyMemory, review } from "@/lib/srs/scheduler";
+import { SRS, type OfflineAnswer, type Rating } from "@/lib/srs/types";
 import type { Role } from "@/types";
 
 // Who is "signed in" for the next call.
@@ -779,5 +780,291 @@ describe("reminders", () => {
     await deck({}, words(2));
     as("teacher2", "teacher");
     await expect(progress.remindStudents("c1", AT)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Studying on the student's own device                                       */
+/* -------------------------------------------------------------------------- */
+
+describe("a device that keeps the cards", () => {
+  const HOUR = 60 * MIN;
+  const given = (cardId: string, rating: Rating, at: Date, over: Partial<OfflineAnswer> = {}): OfflineAnswer => ({ key: key(), cardId, rating, durationMs: 4000, at: +at, ...over });
+  const sync = (answers: OfflineAnswer[], now: Date, uid = "s1") => study.syncAnswers({ uid, answers }, now);
+  const statuses = (r: { results: Array<{ status: string }> }) => r.results.map((x) => x.status);
+  const stateOf = async (studentId: string, cardId: string) => (await getStore()).cardStates.findOne({ id: `${studentId}:${cardId}` });
+  const cardIds = async (deckId: string) => {
+    teacher();
+    return (await decks.listCards(deckId)).map((c) => c.id);
+  };
+
+  describe("the queue", () => {
+    it("can hold a whole day's work, and says whose it is and what time the server has", async () => {
+      await deck({ newPerDay: 30 }, words(40));
+      student();
+      const queue = await study.loadQueue({ limit: SRS.prefetch }, AT);
+      expect(queue.cards).toHaveLength(30);
+      expect(queue).toMatchObject({ uid: "s1", serverNow: +AT, remaining: { new: 30, learning: 0, review: 0 } });
+      expect(queue.cards.every((c) => c.memory === undefined)).toBe(true); // a card never answered has no memory yet
+
+      expect((await study.loadQueue({ limit: 5 }, AT)).cards).toHaveLength(5);
+      expect((await study.loadQueue({ limit: 0 }, AT)).cards).toHaveLength(1);
+      expect((await study.loadQueue({ limit: Number.NaN }, AT)).cards).toHaveLength(SRS.batch);
+      expect((await study.loadQueue({}, AT)).cards).toHaveLength(SRS.batch);
+    });
+
+    it("hands over what FSRS remembers of a card, so the device can schedule it", async () => {
+      await deck({}, words(2));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      await rate(a!.cardId, 1, AT);
+
+      const queue = await study.loadQueue({ limit: SRS.prefetch }, later(MIN));
+      const mine = queue.cards.find((c) => c.cardId === a!.cardId)!;
+      expect(mine.kind).toBe("learning");
+      expect(mine.memory).toEqual(review(emptyMemory(AT), 1, AT));
+      // Only what the scheduler needs, none of the bookkeeping of the record.
+      expect(Object.keys(mine.memory!).sort()).toEqual(["difficulty", "due", "lapses", "lastReview", "learningSteps", "reps", "scheduledDays", "stability", "state"]);
+    });
+
+    it("keeps typed decks to the server: no answer, and no memory", async () => {
+      await deck({ answerMode: "type" }, "capital of France | Paris");
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      await study.answerTyped({ cardId: a!.cardId, text: "london", durationMs: 4000, key: key() }, AT);
+      const [again] = (await study.loadQueue({ limit: SRS.prefetch }, later(MIN))).cards;
+      expect(again).toMatchObject({ cardId: a!.cardId, kind: "learning" });
+      expect(again!.back).toBeUndefined();
+      expect(again!.memory).toBeUndefined();
+    });
+  });
+
+  describe("syncing answers", () => {
+    it("leaves each card exactly where the device worked it out", async () => {
+      const id = await deck({}, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({ limit: SRS.prefetch }, AT)).cards;
+      const second = later(10 * MIN);
+      const third = later(12 * MIN);
+
+      const done = await sync([given(a!.cardId, 3, AT), given(a!.cardId, 3, second), given(b!.cardId, 1, third)], later(3 * HOUR));
+      expect(statuses(done)).toEqual(["applied", "applied", "applied"]);
+      expect(done.serverNow).toBe(+later(3 * HOUR));
+      expect(done.remaining).toBeUndefined();
+
+      expect(await stateOf("s1", a!.cardId)).toMatchObject(review(review(emptyMemory(AT), 3, AT), 3, second));
+      expect(await stateOf("s1", b!.cardId)).toMatchObject(review(emptyMemory(third), 1, third));
+      expect(await dayRecord("s1", id)).toMatchObject({ newCards: 2, learns: 3, reviews: 0, again: 1, rushed: 0 });
+      const { reviewLogs } = await getStore();
+      expect(await reviewLogs.count({ studentId: "s1" })).toBe(3);
+      expect((await reviewLogs.find({ studentId: "s1" })).map((l) => l.at).sort()).toEqual([AT, second, third].map((t) => t.toISOString()));
+    });
+
+    it("counts the work on the day it was done, so a streak survives a night without a connection", async () => {
+      const id = await deck({ newPerDay: 12 }, words(12));
+      student();
+      const { cards } = await study.loadQueue({ limit: SRS.prefetch }, AT);
+      const answers = cards.slice(0, 10).map((c, i) => given(c.cardId, 4, later(i * 20_000)));
+
+      await sync(answers, later(DAY)); // the next study day, once there is a connection again
+      expect(await dayRecord("s1", id, DAY1)).toMatchObject({ newCards: 10, learns: 10 });
+      expect(await dayRecord("s1", id, "2026-03-03")).toBeFalsy();
+      expect((await study.getStudyOverview(later(DAY))).streak).toEqual({ days: 1, todayCounts: false });
+    });
+
+    it("still counts too-quick answers as rushed, like an answer given online", async () => {
+      const id = await deck({}, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({}, AT)).cards;
+      await sync([given(a!.cardId, 3, AT, { durationMs: 400 }), given(b!.cardId, 3, later(MIN), { durationMs: -50 })], later(HOUR));
+      expect(await dayRecord("s1", id)).toMatchObject({ learns: 2, rushed: 2, ms: 400 });
+    });
+
+    it("counts a list that is sent again once, whatever happened to the reply", async () => {
+      const id = await deck({}, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({}, AT)).cards;
+      const answers = [given(a!.cardId, 3, AT), given(a!.cardId, 3, later(10 * MIN)), given(b!.cardId, 4, later(11 * MIN))];
+
+      expect(statuses(await sync(answers, later(HOUR)))).toEqual(["applied", "applied", "applied"]);
+      const again = await sync(answers, later(HOUR + 5 * MIN));
+      expect(again.results.map((r) => r.key)).toEqual(answers.map((x) => x.key));
+      expect(statuses(again)).toEqual(["stale", "duplicate", "duplicate"]); // all final: none has to be sent again
+
+      expect(await dayRecord("s1", id)).toMatchObject({ newCards: 2, learns: 3 });
+      const { reviewLogs } = await getStore();
+      expect(await reviewLogs.count({ studentId: "s1" })).toBe(3);
+    });
+
+    it("counts a list that two tabs send at the same moment once", async () => {
+      const id = await deck({}, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({}, AT)).cards;
+      const answers = [given(a!.cardId, 3, AT), given(a!.cardId, 3, later(10 * MIN)), given(b!.cardId, 4, later(11 * MIN))];
+
+      const [x, y] = await Promise.all([sync(answers, later(HOUR)), sync(answers, later(HOUR))]);
+      expect([...statuses(x), ...statuses(y)].filter((s) => s === "applied")).toHaveLength(3);
+      expect(await dayRecord("s1", id)).toMatchObject({ newCards: 2, learns: 3 });
+      expect(await stateOf("s1", a!.cardId)).toMatchObject(review(review(emptyMemory(AT), 3, AT), 3, later(10 * MIN)));
+    });
+
+    it("works through a mix of online and offline answers to one card, in order", async () => {
+      await deck({}, words(1));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      await rate(a!.cardId, 3, AT); // online: first step
+      const answers = [given(a!.cardId, 3, later(10 * MIN)), given(a!.cardId, 1, later(2 * DAY))]; // offline: graduates, then forgotten two days on
+      expect(statuses(await sync(answers, later(3 * DAY)))).toEqual(["applied", "applied"]);
+      expect(await stateOf("s1", a!.cardId)).toMatchObject({ state: 3, lapses: 1, reps: 3 }); // relearning
+    });
+
+    it("refuses an answer to a card that has moved on since, and says why", async () => {
+      await deck({}, words(1));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      await rate(a!.cardId, 4, later(5 * MIN)); // on another device, five minutes in, and it was easy
+
+      const early = given(a!.cardId, 3, AT); // given before that: it cannot be put back in order
+      const late = given(a!.cardId, 3, later(10 * MIN)); // after it, but the card is not due any more
+      expect(statuses(await sync([early, late], later(HOUR)))).toEqual(["stale", "notDue"]);
+    });
+
+    it("holds a device to the daily limit of new cards", async () => {
+      const id = await deck({ newPerDay: 2 }, words(5));
+      const cards = await cardIds(id);
+      student();
+      await rate(cards[0]!, 3, AT); // online
+      const result = await sync([given(cards[1]!, 3, later(MIN)), given(cards[2]!, 3, later(2 * MIN))], later(HOUR));
+      expect(statuses(result)).toEqual(["applied", "limit"]);
+      expect(await dayRecord("s1", id)).toMatchObject({ newCards: 2 });
+
+      // A new study day has a new allowance.
+      expect(statuses(await sync([given(cards[2]!, 3, later(DAY))], later(DAY + HOUR)))).toEqual(["applied"]);
+    });
+
+    it("refuses answers for cards the student cannot study, or cannot judge on their own", async () => {
+      const open = await deck();
+      const typed = await deck({ title: "Typed", answerMode: "type" }, "capital of France | Paris");
+      const draft = await deck({ title: "Draft" }, words(1, "d"), false);
+      as("teacher2", "teacher");
+      const elsewhere = await decks.saveDeck(null, { courseId: "c2", title: "Other", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100 }, AT);
+      await decks.importCards(elsewhere, words(1, "o"), AT);
+      await decks.setDeckStatus(elsewhere, "published", AT);
+      const otherCard = (await decks.listCards(elsewhere))[0]!.id;
+      const [mine, typedCard, draftCard] = [(await cardIds(open))[0]!, (await cardIds(typed))[0]!, (await cardIds(draft))[0]!];
+
+      student();
+      const result = await sync(
+        [given(mine, 3, later(1000)), given(typedCard, 3, later(2000)), given(draftCard, 3, later(3000)), given(otherCard, 3, later(4000)), given("no-such-card", 3, later(5000))],
+        later(HOUR),
+      );
+      expect(statuses(result)).toEqual(["applied", "gone", "gone", "gone", "gone"]);
+      const { cardStates } = await getStore();
+      expect(await cardStates.count({ studentId: "s1" })).toBe(1);
+    });
+
+    it("never dates an answer in the future, nor more than a week back", async () => {
+      const id = await deck({}, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({}, AT)).cards;
+      const now = later(20 * DAY);
+      const result = await sync([given(a!.cardId, 3, AT), given(b!.cardId, 3, later(21 * DAY))], now);
+      expect(statuses(result)).toEqual(["applied", "applied"]);
+
+      expect((await stateOf("s1", a!.cardId))!.lastReview).toBe(later(13 * DAY).toISOString()); // a week before the sync
+      expect((await stateOf("s1", b!.cardId))!.lastReview).toBe(now.toISOString());
+      expect(await dayRecord("s1", id, "2026-03-15")).toMatchObject({ learns: 1 });
+      expect(await dayRecord("s1", id, "2026-03-22")).toMatchObject({ learns: 1 });
+      expect(await dayRecord("s1", id, DAY1)).toBeFalsy();
+    });
+
+    it("keeps the order in which the answers were given, even if the device's clock stepped back", async () => {
+      await deck({}, words(1));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      const result = await sync([given(a!.cardId, 3, later(10 * MIN)), given(a!.cardId, 3, later(10 * MIN - 5000))], later(HOUR));
+      expect(statuses(result)).toEqual(["applied", "applied"]);
+    });
+
+    it("takes nothing from a list that belongs to somebody else, or from somebody who cannot study", async () => {
+      const id = await deck({}, words(1));
+      const [card] = await cardIds(id);
+      student("s1");
+      await expect(sync([given(card!, 3, AT)], later(HOUR), "s2")).rejects.toMatchObject({ code: "wrongUser" });
+      await expect(sync([given(card!, 3, AT)], later(HOUR), "s2")).rejects.toBeInstanceOf(CardsError);
+      const { cardStates } = await getStore();
+      expect(await cardStates.count({})).toBe(0);
+
+      mentor();
+      await expect(sync([], later(HOUR), "mentor")).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("accepts at most one request's worth, and an empty list is fine", async () => {
+      await deck({ newPerDay: 50 }, words(50));
+      student();
+      const { cards } = await study.loadQueue({ limit: SRS.prefetch }, AT);
+      expect(cards).toHaveLength(50);
+      expect((await sync([], later(HOUR))).results).toEqual([]);
+
+      const many = Array.from({ length: SRS.syncMax + 20 }, (_, i) => given(cards[i % 50]!.cardId, 3, later(i * 1000)));
+      expect((await sync(many, later(DAY))).results).toHaveLength(SRS.syncMax);
+    });
+  });
+
+  describe("the end of the queue", () => {
+    it("clears the day when the answer that emptied the queue is checked and nothing is left", async () => {
+      const id = await deck({ newPerDay: 2 }, words(2));
+      student();
+      const [a, b] = (await study.loadQueue({ limit: SRS.prefetch }, AT)).cards;
+      const result = await sync([given(a!.cardId, 4, AT), given(b!.cardId, 4, later(MIN), { last: true })], later(HOUR));
+
+      expect(result.remaining).toEqual({ new: 0, learning: 0, review: 0 });
+      expect(result.answeredToday).toBe(2);
+      expect(await dayRecord("s1", id)).toMatchObject({ cleared: true });
+    });
+
+    it("believes a device only as far as the data does", async () => {
+      const id = await deck({ newPerDay: 2 }, words(2));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      const result = await sync([given(a!.cardId, 4, AT, { last: true })], later(HOUR)); // the other card is still waiting
+
+      expect(result.remaining).toEqual({ new: 1, learning: 0, review: 0 });
+      expect(await dayRecord("s1", id)).toMatchObject({ cleared: false });
+    });
+
+    it("clears each study day the list covers, by what was left on that day", async () => {
+      const id = await deck({ newPerDay: 1 }, words(2));
+      const [a, b] = await cardIds(id);
+      student();
+      const result = await sync([given(a!, 4, AT, { last: true }), given(b!, 4, later(DAY), { last: true })], later(2 * DAY));
+
+      expect(statuses(result)).toEqual(["applied", "applied"]);
+      expect(await dayRecord("s1", id, DAY1)).toMatchObject({ cleared: true });
+      expect(await dayRecord("s1", id, "2026-03-03")).toMatchObject({ cleared: true });
+    });
+
+    it("says nothing about what is left unless the device asked", async () => {
+      await deck({}, words(2));
+      student();
+      const [a] = (await study.loadQueue({}, AT)).cards;
+      const result = await sync([given(a!.cardId, 3, AT)], later(HOUR));
+      expect(result).not.toHaveProperty("remaining");
+      expect(result).not.toHaveProperty("answeredToday");
+    });
+  });
+
+  it("shows the teacher the work of an offline student like any other", async () => {
+    const id = await deck({ newPerDay: 12 }, words(12));
+    student();
+    const { cards } = await study.loadQueue({ limit: SRS.prefetch }, AT);
+    await sync(cards.slice(0, 10).map((c, i) => given(c.cardId, 3, later(i * 30_000), { durationMs: 5000 })), later(2 * HOUR));
+
+    teacher();
+    const board = await progress.getClassBoard("c1", later(2 * HOUR));
+    const row = board.rows.find((r) => r.studentId === "s1")!;
+    expect(row).toMatchObject({ answersToday: 10, status: "started" });
+    const deckRows = await progress.getDeckProgress(id, later(2 * HOUR));
+    expect(deckRows.rows.find((r) => r.studentId === "s1")).toMatchObject({ seen: 10 });
   });
 });
