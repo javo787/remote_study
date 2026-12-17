@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { cleanUploads } from "@/server/cleanup";
 import { sendDueReminders } from "@/server/reminders";
 import { sendWeeklyReports } from "@/server/parent-report";
 import { sendGuardianAlerts } from "@/server/whatsapp";
@@ -21,6 +22,7 @@ function authorised(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ ok: false }, { status: 401 });
   try {
+    after(() => cleanUploads().catch((err) => console.error("[cron/cleanup] failed", err)));
     // Sent after the reply: WhatsApp pauses would make an external scheduler time out.
   after(async () => {
     await sendGuardianAlerts();
