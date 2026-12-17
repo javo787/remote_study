@@ -8,11 +8,13 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import type { UserDto } from "@/server/dal/dto";
+import { instructorCopy } from "./instructor-copy";
 import { UploadButton } from "@/features/media/UploadButton";
 import { updateProfileAction } from "./actions";
 
 export function ProfileForm({ profile, countries, showTeacherFields, emailLocked = false }: { profile: UserDto; countries: string[]; showTeacherFields: boolean; emailLocked?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const c = instructorCopy[locale];
   const p = t.settings.profile;
   const [state, action] = useActionState(updateProfileAction, null);
   const failed = state && !state.ok ? state : null;
@@ -24,7 +26,7 @@ export function ProfileForm({ profile, countries, showTeacherFields, emailLocked
   const fe = (key: string) => {
     const code = failed?.fieldErrors?.[key]?.[0];
     if (!code) return undefined;
-    return code === "emailTaken" ? p.emailTaken : (t.auth.errors[code as keyof typeof t.auth.errors] ?? code);
+    return code === "emailTaken" ? p.emailTaken : code === "invalidVideo" ? c.videoInvalid : code === "invalidYears" ? c.years : (t.auth.errors[code as keyof typeof t.auth.errors] ?? code);
   };
 
   return (
@@ -75,6 +77,12 @@ export function ProfileForm({ profile, countries, showTeacherFields, emailLocked
             </Field>
             <Field label={p.bio} htmlFor="bio" error={fe("bio")} className="sm:col-span-2">
               <Textarea id="bio" name="bio" rows={5} placeholder={p.bioPlaceholder} defaultValue={v?.bio ?? profile.bio ?? ""} />
+            </Field>
+            <Field label={c.experience} htmlFor="experienceYears" error={fe("experienceYears")}>
+              <Input id="experienceYears" name="experienceYears" inputMode="numeric" maxLength={2} defaultValue={v?.experienceYears ?? profile.experienceYears?.toString() ?? ""} invalid={!!fe("experienceYears")} />
+            </Field>
+            <Field label={c.video} htmlFor="introVideo" error={fe("introVideo")} hint={c.videoHint} className="sm:col-span-2">
+              <Input id="introVideo" name="introVideo" type="url" placeholder="https://youtu.be/…" defaultValue={v?.introVideo ?? (profile.introVideo ? `https://youtu.be/${profile.introVideo}` : "")} invalid={!!fe("introVideo")} />
             </Field>
           </>
         )}

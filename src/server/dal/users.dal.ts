@@ -7,6 +7,7 @@ import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/error
 import { localAuthEnabled } from "@/server/firebase-config";
 import { hashPassword, verifyPassword } from "@/server/password";
 import type { Role } from "@/types";
+import { parseYouTubeId } from "@/lib/media";
 import { LISTED_INSTRUCTORS, NOT_RESOLD } from "./_scope";
 import { containsRegex } from "./_util";
 import { USER_FIELDS, toUserDto, type PublicUser, type UserDto } from "./dto";
@@ -32,20 +33,45 @@ export async function listInstructors(opts: { category?: string; limit?: number 
 }
 
 async function loadInstructors(opts: { category?: string; limit?: number }) {
-  const { users, courses } = await getStore();
+  const { users, courses, reviews } = await getStore();
   const teachers = (await users.find(
-    { ...LISTED_INSTRUCTORS, status: "active", id: { $ne: "u-admin" }, ...(opts.category ? { categoryId: opts.category } : {}) },
-    { fields: USER_FIELDS, sort: { reviewsCount: -1 }, limit: opts.limit ?? 100 },
+    { ...LISTED_INSTRUCTORS, status: "active", id: { $ne: "u-admin" } },
+    { fields: USER_FIELDS, sort: { reviewsCount: -1 } },
   )) as unknown as PublicUser[];
-  const published = await courses.find({ instructorId: { $in: teachers.map((t) => t.id) }, status: "published", ...NOT_RESOLD }, { fields: ["instructorId"] });
-  const counts = new Map<string, number>();
-  for (const c of published) counts.set(c.instructorId, (counts.get(c.instructorId) ?? 0) + 1);
-  return teachers.map((u) => ({
-    ...toUserDto(u),
-    email: "", // never expose contact details on the public site
-    phone: undefined,
-    courses: counts.get(u.id) ?? 0,
-  }));
+  const published = await courses.find(
+    { instructorId: { $in: teachers.map((t) => t.id) }, status: "published", ...NOT_RESOLD },
+    { fields: ["id", "instructorId", "categoryId", "studentsCount", "price"] },
+  );
+  const marks = await reviews.find({ courseId: { $in: published.map((c) => c.id) }, status: "published" }, { fields: ["courseId", "rating"] });
+  return teachers
+    .map((u) => {
+      const own = published.filter((c) => c.instructorId === u.id);
+      const ids = new Set(own.map((c) => c.id));
+      const got = marks.filter((r) => ids.has(r.courseId));
+      // Subjects come from what the person actually teaches: approved teachers have no category of their own.
+      const subjects = [...new Set([...own.map((c) => c.categoryId), ...(u.categoryId ? [u.categoryId] : [])])];
+      return {
+        ...toUserDto(u),
+        email: "", // never expose contact details on the public site
+        phone: undefined,
+        rating: got.length ? got.reduce((n, r) => n + r.rating, 0) / got.length : u.rating,
+        reviewsCount: got.length || u.reviewsCount || 0,
+        subjects,
+        courses: own.length,
+        students: own.reduce((n, c) => n + (c.studentsCount ?? 0), 0),
+        priceFrom: own.length ? Math.min(...own.map((c) => c.price)) : undefined,
+      };
+    })
+    .filter((t) => !opts.category || t.subjects.includes(opts.category))
+    .slice(0, opts.limit ?? 100);
+}
+
+/** Latest published reviews of these courses. Students are school children, so only the first name is public. */
+export async function publicReviews(courseIds: string[]) {
+  const { users, reviews } = await getStore();
+  const list = await reviews.find({ courseId: { $in: courseIds }, status: "published" }, { sort: { createdAt: -1 }, limit: 6 });
+  const people = await users.find({ id: { $in: list.map((r) => r.studentId) } }, { fields: ["id", "name"] });
+  return list.map((r) => ({ id: r.id, rating: r.rating, title: r.title, text: r.text, author: people.find((p) => p.id === r.studentId)?.name.split(" ")[0] ?? "" }));
 }
 
 /* Self */
@@ -58,7 +84,7 @@ export async function getProfile(): Promise<UserDto> {
   return toUserDto(rec);
 }
 
-export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string }) {
+export async function updateProfile(input: { name: string; email: string; phone?: string; country?: string; headline?: string; bio?: string; introVideo?: string; experienceYears?: string }) {
   const user = await assertPermission("profile:edit-own");
   const { users } = await getStore();
   // With Firebase the email is the account's identity there, so it cannot be edited here.
@@ -71,7 +97,7 @@ export async function updateProfile(input: { name: string; email: string; phone?
       ...(email ? { email } : {}),
       phone: input.phone || undefined,
       country: input.country || undefined,
-      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined } : {}),
+      ...(user.role !== "student" ? { headline: input.headline || undefined, bio: input.bio || undefined, introVideo: parseYouTubeId(input.introVideo), experienceYears: input.experienceYears ? Number(input.experienceYears) : undefined } : {}),
     }),
   );  await invalidate("public:instructors"); // the public instructors page shows name / headline
 }

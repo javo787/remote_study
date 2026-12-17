@@ -4,7 +4,9 @@ import Link from "@/components/ui/Link";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageBanner } from "@/features/landing/PageBanner";
-import { InstructorCard } from "@/features/users/InstructorCard";
+import { instructorCopy } from "@/features/users/instructor-copy";
+import { InstructorRow } from "@/features/users/InstructorRow";
+import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { cn } from "@/lib/cn";
 import { categoryName, getDictionary, withLocale } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
@@ -25,6 +27,7 @@ export default async function PublicInstructorsPage({ params, searchParams }: { 
   const categories = await listCategories();
   const category = categories.find((c) => c.id === sp.category)?.id;
   const instructors = await listInstructors({ category });
+  const showPrice = await arePaymentsEnabled();
   const base = withLocale(locale, "/instructors");
   const pill = (on: boolean) =>
     cn(
@@ -34,8 +37,8 @@ export default async function PublicInstructorsPage({ params, searchParams }: { 
 
   return (
     <>
-      <PageBanner eyebrow={t.catalog.instructors.eyebrow} title={t.catalog.instructors.title} subtitle={t.catalog.instructors.subtitle} />
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <PageBanner eyebrow={t.catalog.instructors.eyebrow} title={t.catalog.instructors.title} subtitle={instructorCopy[locale].subtitle} />
+      <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
         <nav aria-label={t.common.category} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
           <Link href={base} className={pill(!category)} aria-current={!category ? "true" : undefined}>
             {t.catalog.instructors.all}
@@ -47,11 +50,12 @@ export default async function PublicInstructorsPage({ params, searchParams }: { 
             </Link>
           ))}
         </nav>
+        <p className="mt-4 text-sm text-muted">{instructorCopy[locale].trust}</p>
         {instructors.length > 0 ? (
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="mt-8 grid gap-4">
             {instructors.map((i) => (
-              <li key={i.id} className="relative flex">
-                <InstructorCard instructor={i} locale={locale} />
+              <li key={i.id}>
+                <InstructorRow teacher={i} locale={locale} showPrice={showPrice} />
               </li>
             ))}
           </ul>

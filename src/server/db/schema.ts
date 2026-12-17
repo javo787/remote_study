@@ -44,6 +44,9 @@ export interface UserRecord {
   /** Cloudinary photo URL. */
   avatar?: string;
   bio?: string;
+  /** Teacher's short intro video: a YouTube id. */
+  introVideo?: string;
+  experienceYears?: number;
   categoryId?: string;
   rating?: number;
   reviewsCount?: number;
