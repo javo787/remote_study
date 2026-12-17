@@ -29,6 +29,7 @@ const ICON: Record<NotificationDto["kind"], ReactNode> = {
   "teacher-rejected": <CircleX />,
   "work-graded": <CircleCheck />,
   "work-returned": <ClipboardList />,
+  "class-absences": <CircleX />,
 };
 
 const POLL_MS = 60_000;

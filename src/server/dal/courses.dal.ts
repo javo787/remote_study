@@ -46,7 +46,8 @@ export interface RosterEntryDto {
   state: "completed" | "inProgress" | "notStarted";
   enrolledAt: string;
   /** Lessons attended / lessons marked in the class register. Only on the roster of one course. */
-  attendance?: { present: number; marked: number };
+  /** In the room / lessons that count, and the percentage (a late arrival is half a lesson, an excused lesson is left out). */
+  attendance?: { present: number; marked: number; rate: number };
 }
 
 export interface ReviewDto {
@@ -401,7 +402,7 @@ export async function listCourseRoster(courseId: string): Promise<RosterEntryDto
   const { enrollments } = await getStore();
   const [rows, register] = await Promise.all([toRosters(await enrollments.find({ courseId }), user.role === "admin"), attendanceByStudent(courseId)]);
   return rows
-    .map((r) => ({ ...r, attendance: register.get(r.student.id) ?? { present: 0, marked: 0 } }))
+    .map((r) => ({ ...r, attendance: register.get(r.student.id) ?? { present: 0, marked: 0, rate: 0 } }))
     .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
 }
 

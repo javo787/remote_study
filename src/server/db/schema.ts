@@ -44,6 +44,8 @@ export interface UserRecord {
   leadId?: string;
   /** Senior teacher only: appear in the public "our teachers" list. Teachers are always listed. */
   showInDirectory?: boolean;
+  /** Mentor only: the hub room this person sits in. Set by an admin. */
+  hubId?: string;
   /** A student's request to become a teacher. Removed when it is approved; kept (as "rejected") with the reason otherwise. */
   teacherApplication?: TeacherApplication;
 }
@@ -99,6 +101,8 @@ export interface Course {
   rejectionReason?: string;
   /** Mentors (role "mentor") who sit with the class and start its live lessons. Never sent to the public site. */
   mentorIds?: string[];
+  /** The hub room this group studies in. Set by an admin; courses nobody put in a room have none. */
+  hubId?: string;
   /**
    * A group created by a senior teacher from another course's programme (`resaleOf` = that course, `resellerId` = the
    * senior teacher). It is joined by code only: it never appears in the public catalogue.
@@ -134,13 +138,30 @@ export interface LiveSession {
   reminderSentAt?: string;
 }
 
+/**
+ * Moodle's four marks. Present and late were in the room; excused was not, but is not held against the student
+ * (an illness is not a skipped lesson); absent is a skipped lesson.
+ */
+export type AttendanceStatus = "present" | "late" | "excused" | "absent";
+
+/** A hub: one room with a screen, a camera and a mentor, where a group studies. The unit the owner compares results by. */
+export interface HubRecord {
+  id: string;
+  name: string;
+  city: string;
+  status: "active" | "archived";
+  createdAt: string;
+}
+
 /** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
 export interface AttendanceRecord {
   id: string;
   sessionId: string;
   courseId: string;
   studentId: string;
-  status: "present" | "absent";
+  status: AttendanceStatus;
+  /** What the mentor saw ("on the phone", "doctor's note"). Visible to the mentor, the teacher and the admin, never to the student. */
+  remark?: string;
   /** Who marked it (the mentor in the room, or the teacher) and when it was last changed. */
   markedBy: string;
   markedAt: string;
@@ -339,6 +360,7 @@ export type NotificationKind =
   | "student-joined"
   | "attendance-absent"
   | "mentor-assigned"
+  | "class-absences"
   | "teacher-approved"
   | "teacher-rejected"
   | "work-graded"
@@ -441,6 +463,7 @@ export interface Records {
   enrollments: Enrollment;
   sessions: LiveSession;
   attendance: AttendanceRecord;
+  hubs: HubRecord;
   assignments: Assignment;
   submissions: Submission;
   reviews: Review;

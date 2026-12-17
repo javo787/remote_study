@@ -1,7 +1,7 @@
 import { ArrowLeft, Award, BookOpen, CircleHelp, FileText, Play, PlayCircle, Radio, CircleCheck, Clock } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, type Tone } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CourseCover } from "@/components/ui/CourseCover";
 import { ProgressBar, ProgressRing } from "@/components/ui/Progress";
@@ -172,7 +172,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             </RimCard>
           )}
 
-          {detail.attendance.marked > 0 && (
+          {detail.attendance.recent.length > 0 && (
             <RimCard>
               <SectionTitle title={c.attendance.title} />
               <p className="flex items-baseline gap-2">
@@ -186,8 +186,8 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
                       <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
                       <span className="text-xs text-muted">{formatDateTime(r.startsAt, locale)}</span>
                     </span>
-                    <Badge tone={r.status === "present" ? "ok" : "bad"} dot>
-                      {r.status === "present" ? c.attendance.present : c.attendance.absent}
+                    <Badge tone={{ present: "ok", late: "warn", excused: "info", absent: "bad" }[r.status] as Tone} dot>
+                      {c.attendance[r.status]}
                     </Badge>
                   </li>
                 ))}
