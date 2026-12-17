@@ -15,6 +15,7 @@ const STUDENT = [
   "message:send",
   "profile:edit-own",
   "test:take",
+  "material:read",
 ] as const;
 
 const TEACHER = [
@@ -28,6 +29,7 @@ const TEACHER = [
   "review:view-own",
   "test:manage",
   "session:broadcast",
+  "material:manage",
 ] as const;
 
 /**
@@ -39,9 +41,9 @@ const SENIOR = [...TEACHER, "team:manage", "resale:manage"] as const;
 
 /**
  * The person in the room with the students (the hub mentor). Not part of the student → teacher → admin ladder:
- * a mentor starts the lessons the teacher scheduled, nothing more.
+ * a mentor starts the lessons the teacher scheduled and opens the materials of those classes, nothing more.
  */
-const MENTOR = ["session:broadcast", "profile:edit-own"] as const;
+const MENTOR = ["session:broadcast", "material:read", "profile:edit-own"] as const;
 
 const ADMIN = [
   ...TEACHER,

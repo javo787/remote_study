@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarClock, CircleCheck, CircleX, ClipboardList, FileCheck2, MessageSquare } from "lucide-react";
+import { Bell, CalendarClock, CircleCheck, CircleX, ClipboardList, FileCheck2, Library, MessageSquare } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import Link from "@/components/ui/Link";
@@ -19,6 +19,7 @@ const ICON: Record<NotificationDto["kind"], ReactNode> = {
   "session-new": <CalendarClock />,
   "assignment-new": <ClipboardList />,
   "test-new": <FileCheck2 />,
+  "material-new": <Library />,
 };
 
 const POLL_MS = 60_000;

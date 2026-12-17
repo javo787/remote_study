@@ -36,3 +36,11 @@ export class TeamError extends Error {
     this.name = "TeamError";
   }
 }
+
+/** A library upload or change that was refused; `code` is a key of the dictionary's `library.errors`. */
+export class LibraryError extends Error {
+  constructor(public readonly code: "noStorage" | "badType" | "tooBig" | "full" | "noCourse" | "uploadMissing" | "badContent" | "storage") {
+    super(code);
+    this.name = "LibraryError";
+  }
+}
