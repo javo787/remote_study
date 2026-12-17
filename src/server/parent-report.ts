@@ -1,5 +1,5 @@
 import "server-only";
-import { onlyKnownNumbers } from "@/lib/guardian-code";
+import { dushanbeDay, onlyKnownNumbers } from "@/lib/guardian-code";
 import { getStore } from "@/server/db";
 import { sendWhatsApp } from "@/server/whatsapp";
 
@@ -7,7 +7,7 @@ const WEEK = 7 * 86_400_000;
 
 /** The last seven days of one student, counted by code (never by the AI). Null when there is nothing to tell. */
 async function weekFacts(studentId: string, now: Date): Promise<string | null> {
-  const { attendance, enrollments, assignments, submissions, attempts } = await getStore();
+  const { attendance, sessions, enrollments, assignments, submissions, attempts } = await getStore();
   const from = new Date(now.getTime() - WEEK).toISOString();
   const courseIds = (await enrollments.find({ studentId })).map((e) => e.courseId);
   const marks = await attendance.find({ studentId, markedAt: { $gte: from } });
@@ -15,10 +15,13 @@ async function weekFacts(studentId: string, now: Date): Promise<string | null> {
   const done = await submissions.find({ studentId, assignmentId: { $in: due.map((a) => a.id) } });
   const tests = (await attempts.find({ studentId, status: "finished", finishedAt: { $gte: from } })).filter((t) => t.scored && !t.pending && t.total > 0);
   if (!marks.length && !due.length && !tests.length) return null;
-  const lines = [
-    `Уроки / Дарсҳо: ${marks.filter((m) => m.status === "present").length} из ${marks.length}`,
-    `Задания в срок этой недели, сдано / Вазифаҳо: ${done.length} из ${due.length}`,
-  ];
+  const lines: string[] = [];
+  if (marks.length) {
+    lines.push(`Уроки / Дарсҳо: ${marks.filter((m) => m.status === "present").length} из ${marks.length}`);
+    const held = await sessions.find({ id: { $in: marks.map((m) => m.sessionId) } });
+    for (const l of held) lines.push(`${dushanbeDay(l.startsAt)}: ${marks.find((m) => m.sessionId === l.id)?.status === "present" ? "был(а)" : "не был(а)"}`);
+  }
+  if (due.length) lines.push(`Задания в срок этой недели, сдано / Вазифаҳо: ${done.length} из ${due.length}`);
   if (tests.length) lines.push(`Тесты / Санҷишҳо: ${tests.length}, средний результат ${Math.round((tests.reduce((s, t) => s + t.score / t.total, 0) / tests.length) * 100)}%`);
   return lines.join("\n");
 }
@@ -75,11 +78,12 @@ export async function answerParent(phone: string, question: string) {
   if (used >= 10) return;
   asked.set(phone, { day, count: used + 1 });
   const facts = (await Promise.all(children.map(async (c) => `${c.name.split(" ")[0]}:\n${(await weekFacts(c.id, new Date())) ?? "за 7 дней записей нет"}`))).join("\n");
+  const context = `Сегодня ${dushanbeDay(new Date())}. Факты за 7 дней:\n${facts}`;
   const answer = await askGemini(
-    `Ты помощник учебного центра и отвечаешь родителю в WhatsApp на языке вопроса (таджикский, русский или узбекский), 1–3 предложения. Только по фактам ниже, ничего не придумывай. Если ответа в фактах нет, это жалоба, оплата или расписание, ответь одним словом HANDOFF.\nФакты за 7 дней:\n${facts}`,
+    `Ты помощник учебного центра и отвечаешь родителю в WhatsApp на языке вопроса (таджикский, русский или узбекский), 1–3 предложения. Только по фактам ниже, ничего не придумывай. Если ответа в фактах нет, это жалоба, оплата или расписание, ответь одним словом HANDOFF.\n${context}`,
     question.slice(0, 500),
   );
-  if (answer && !answer.includes("HANDOFF") && !/https?:/.test(answer) && onlyKnownNumbers(answer, facts)) {
+  if (answer && !answer.includes("HANDOFF") && !/https?:/.test(answer) && onlyKnownNumbers(answer, context)) {
     await sendWhatsApp(phone, answer);
     return;
   }

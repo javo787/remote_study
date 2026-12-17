@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sendDueReminders } from "@/server/reminders";
@@ -20,7 +21,12 @@ function authorised(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ ok: false }, { status: 401 });
   try {
-    return NextResponse.json({ ok: true, ...(await sendDueReminders()), guardians: await sendGuardianAlerts(), weekly: await sendWeeklyReports() });
+    // Sent after the reply: WhatsApp pauses would make an external scheduler time out.
+  after(async () => {
+    await sendGuardianAlerts();
+    await sendWeeklyReports();
+  });
+  return NextResponse.json({ ok: true, ...(await sendDueReminders()) });
   } catch (err) {
     console.error("[cron/reminders] failed", err);
     return NextResponse.json({ ok: false }, { status: 500 });

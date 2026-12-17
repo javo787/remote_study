@@ -1,5 +1,5 @@
 import "server-only";
-import { readCode } from "@/lib/guardian-code";
+import { dushanbeDay, readCode } from "@/lib/guardian-code";
 import { getStore } from "@/server/db";
 
 export async function sendWhatsApp(number: string, text: string): Promise<boolean> {
@@ -18,7 +18,7 @@ export async function sendWhatsApp(number: string, text: string): Promise<boolea
 export async function sendGuardianAlerts(now = new Date()): Promise<number> {
   const hour = (now.getUTCHours() + 5) % 24;
   if (hour < 8 || hour >= 21 || !process.env.EVOLUTION_API_URL) return 0;
-  const { attendance, users } = await getStore();
+  const { attendance, users, sessions } = await getStore();
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const rows = await attendance.find({ status: "absent", markedAt: { $gte: ago(12 * 3600_000), $lte: ago(10 * 60_000) } });
   let sent = 0;
@@ -26,7 +26,9 @@ export async function sendGuardianAlerts(now = new Date()): Promise<number> {
     if (sent >= 5) break;
     const [student] = await users.find({ id: row.studentId });
     if (!student?.guardians?.length) continue;
-    const day = new Date(row.markedAt).toLocaleDateString("ru-RU", { timeZone: "Asia/Dushanbe" });
+    const lesson = await sessions.findOne({ id: row.sessionId });
+    if (!lesson || lesson.status === "cancelled") continue;
+    const day = dushanbeDay(lesson.startsAt); // the lesson day, not the day the register was filled in
     const text = `Anvil Academy: ${student.name} не был(а) на уроке ${day}.\n${student.name} ${day} дар дарс набуд.\n\nОтключить сообщения: СТОП`;
     let ok = false;
     for (const g of student.guardians) ok = (await sendWhatsApp(g.phone, text)) || ok;
@@ -41,16 +43,21 @@ const tail = (phone?: string) => (phone ?? "").replace(/\D/g, "").slice(-9);
 
 export async function handleParentMessage(phone: string, text: string) {
   const { users } = await getStore();
-  if (/^\s*(стоп|stop)\s*$/i.test(text)) {
+  if (/^\s*(стоп|stop)[\s.!]*$/i.test(text)) {
     for (const s of await users.find({ role: "student" })) {
       if (!s.guardians?.some((g) => g.phone === phone)) continue;
       await users.update({ id: s.id }, { $set: { guardians: s.guardians.filter((g) => g.phone !== phone) } });
+      await sendWhatsApp(phone, "Сообщения отключены.\nПаёмҳо хомӯш карда шуданд.");
     }
     return;
   }
   const secret = process.env.AUTH_SECRET;
   const id = secret ? readCode(text, secret) : null;
-  if (!id) return "question" as const;
+  if (!id) {
+    if (!/AV\./.test(text)) return "question" as const;
+    await sendWhatsApp(phone, "Ссылка устарела, попросите у ментора новую.\nПайванд кӯҳна шуд, аз мураббӣ пайванди навро пурсед.");
+    return;
+  }
   const [s] = await users.find({ id });
   if (!s || s.role !== "student" || tail(s.phone) === tail(phone)) return; // not the student's own number
   const list = s.guardians ?? [];

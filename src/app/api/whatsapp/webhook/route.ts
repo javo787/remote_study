@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
       seen.add(key.id);
       if (seen.size > 1000) seen.clear();
       const phone = jid.split("@")[0]!;
-      const text: string = msg?.conversation ?? msg?.extendedTextMessage?.text ?? "";
+      const text: string = msg?.conversation ?? msg?.extendedTextMessage?.text ?? (msg?.audioMessage ? "[голосовое сообщение]" : "");
       // Answer after replying to the gateway: the AI can take longer than a webhook may wait.
       after(async () => {
         if ((await handleParentMessage(phone, text)) === "question") await answerParent(phone, text);

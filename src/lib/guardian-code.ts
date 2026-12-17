@@ -15,6 +15,9 @@ export function readCode(text: string, secret: string, now = Date.now()): string
 
 /** An AI answer may quote only numbers that are in the facts it was given. */
 export function onlyKnownNumbers(answer: string, facts: string) {
-  const known: string[] = facts.match(/\d+/g) ?? [];
-  return (answer.match(/\d+/g) ?? []).every((n) => known.includes(n));
+  const known = (facts.match(/\d+/g) ?? []).map(Number);
+  return (answer.match(/\d+/g) ?? []).every((n) => known.includes(Number(n)));
 }
+
+export const dushanbeDay = (at: string | Date) =>
+  new Date(at).toLocaleDateString("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit" });
