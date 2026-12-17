@@ -6,7 +6,7 @@ import type { Change, Col, Filter, FindOptions, Store } from "./types";
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "materials",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "hubs", "materials",
 ];
 
 type Row = Record<string, unknown>;

@@ -1,5 +1,6 @@
 import {
   Award,
+  Building2,
   BadgeCheck,
   Bookmark,
   BookOpen,
@@ -43,5 +44,6 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   broadcast: Video,
   team: UsersRound,
   resale: Repeat2,
+  hubs: Building2,
   library: Library,
 };

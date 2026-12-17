@@ -17,9 +17,12 @@ async function weekFacts(studentId: string, now: Date): Promise<string | null> {
   if (!marks.length && !due.length && !tests.length) return null;
   const lines: string[] = [];
   if (marks.length) {
-    lines.push(`Уроки / Дарсҳо: ${marks.filter((m) => m.status === "present").length} из ${marks.length}`);
+    // A late child was in the room; an excused lesson (illness) is neither a plus nor a minus, as on the mentor's screen.
+    const counted = marks.filter((m) => m.status !== "excused");
+    if (counted.length) lines.push(`Уроки / Дарсҳо: ${counted.filter((m) => m.status === "present" || m.status === "late").length} из ${counted.length}`);
     const held = await sessions.find({ id: { $in: marks.map((m) => m.sessionId) } });
-    for (const l of held) lines.push(`${dushanbeDay(l.startsAt)}: ${marks.find((m) => m.sessionId === l.id)?.status === "present" ? "был(а)" : "не был(а)"}`);
+    const word = { present: "был(а)", late: "был(а), опоздал(а)", excused: "по уважительной причине / бо сабаби узрнок", absent: "не был(а)" } as const;
+    for (const l of held) lines.push(`${dushanbeDay(l.startsAt)}: ${word[marks.find((m) => m.sessionId === l.id)?.status ?? "absent"]}`);
   }
   if (due.length) lines.push(`Задания в срок этой недели, сдано / Вазифаҳо: ${done.length} из ${due.length}`);
   if (tests.length) lines.push(`Тесты / Санҷишҳо: ${tests.length}, средний результат ${Math.round((tests.reduce((s, t) => s + t.score / t.total, 0) / tests.length) * 100)}%`);

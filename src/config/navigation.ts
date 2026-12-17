@@ -19,6 +19,7 @@ export type NavIcon =
   | "tests"
   | "broadcast"
   | "team"
+  | "hubs"
   | "resale"
   | "library";
 
@@ -166,6 +167,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       label: "main",
       items: [
         { id: "broadcasts", label: "broadcasts", href: "/mentor", icon: "broadcast", exact: true },
+        { id: "class", label: "class", href: "/mentor/class", icon: "students" },
         { id: "library", label: "library", href: "/mentor/library", icon: "library" },
       ],
     },
@@ -190,6 +192,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       items: [
         { id: "users", label: "users", href: "/admin/users", icon: "users" },
         { id: "applications", label: "applications", href: "/admin/applications", icon: "approvals" },
+        { id: "hubs", label: "hubs", href: "/admin/hubs", icon: "hubs" },
       ],
     },
     {
