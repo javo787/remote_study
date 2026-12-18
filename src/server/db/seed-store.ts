@@ -1,6 +1,7 @@
 import "server-only";
 import { courseMinutes, lessonCount, type Category, type Db, type MessageRecord } from "./schema";
 import { demoActivity } from "./seed-activity";
+import { demoCards } from "./seed-cards";
 import type { Col, Store } from "./types";
 
 const isDuplicate = (err: unknown) => (err as { code?: number; writeErrors?: Array<{ code?: number }> })?.code === 11000
@@ -30,6 +31,7 @@ function toRecords(seed: Db) {
     messages,
     lessonLog: seed.lessonLog.map((l) => ({ ...l, expireAt: new Date(new Date(l.at).getTime() + retentionMs) })),
     activity: demoActivity(seed),
+    ...demoCards(seed),
     settings: [{ id: "platform" as const, name: "Anvil Academy", supportEmail: "support@anvil.test", commission: 30, defaultLocale: "en" as const }],
   };
 }
@@ -69,6 +71,10 @@ export async function seedIfEmpty(store: Store) {
   await put(store.saved, r.saved);
   await put(store.lessonLog, r.lessonLog);
   await put(store.activity, r.activity);
+  await put(store.decks, r.decks);
+  await put(store.cards, r.cards);
+  await put(store.cardStates, r.cardStates);
+  await put(store.studyDays, r.studyDays);
   await put(store.settings, r.settings);
   await put(store.users, r.users);
 }
