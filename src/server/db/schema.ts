@@ -208,6 +208,8 @@ export interface Submission {
   answer?: string;
   /** Optional https link to the work (a document, photos of the notebook). */
   link?: string;
+  /** Photos of the notebook, uploaded straight to Cloudinary from the student's phone (delivery URLs, at most five). */
+  images?: string[];
   /** Handed in after the deadline. Fixed when the work is handed in. */
   late?: boolean;
   state?: "submitted" | "graded" | "returned";

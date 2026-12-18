@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { can } from "@/lib/rbac";
 import type { Role } from "@/types";
 
@@ -264,5 +264,58 @@ describe("student e-mail stays out of the teacher's screens", () => {
     expect((await getTestResults("tt1")).rows.every((r) => r.email === undefined)).toBe(true);
     as("admin", "admin");
     expect((await getTestResults("tt1")).rows.every((r) => typeof r.email === "string")).toBe(true);
+  });
+});
+
+describe("photos of the notebook", () => {
+  const photo = (user: string, id = "abc-123") => `https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_1600/anvil/work/${user}/${id}`;
+  beforeEach(() => vi.stubEnv("CLOUDINARY_URL", "cloudinary://1:s@demo"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("are enough to hand work in, show to the teacher, and can be replaced later", async () => {
+    as("s1", "student");
+    await submitWork("a1", { images: [photo("s1", "one"), photo("s1", "two"), photo("s1", "one")] }, NOW); // a repeated photo counts once
+    expect((await getMyAssignment("a1", NOW)).images).toEqual([photo("s1", "one"), photo("s1", "two")]);
+    as("t1", "teacher");
+    expect((await getAssignmentReview("a1", NOW)).rows.find((r) => r.studentId === "s1")!.images).toHaveLength(2);
+
+    as("s1", "student");
+    await submitWork("a1", { answer: "typed it up instead" }, NOW); // handing in again replaces the photos too
+    expect((await getMyAssignment("a1", NOW)).images).toEqual([]);
+  });
+
+  it("must be the student's own uploads, at most five", async () => {
+    as("s1", "student");
+    for (const bad of [photo("s2"), photo("s1").replace("demo", "other"), photo("s1").replace("anvil/work", "anvil/avatar"), "https://evil.test/x.jpg", "javascript:alert(1)", photo("s1") + "?x=1", photo("s1").replace("f_auto,q_auto,c_limit,w_1600", "e_blur:2000")]) {
+      await expect(submitWork("a1", { images: [bad] }, NOW), bad).rejects.toMatchObject({ code: "invalidImage" });
+    }
+    await expect(submitWork("a1", { images: ["a", "b", "c", "d", "e", "f"].map((id) => photo("s1", id)) }, NOW)).rejects.toMatchObject({ code: "tooManyImages" });
+    const { submissions } = await getStore();
+    expect(await submissions.count({ assignmentId: "a1" })).toBe(0);
+    await submitWork("a1", { images: ["a", "b", "c", "d", "e"].map((id) => photo("s1", id)) }, NOW);
+    expect((await getMyAssignment("a1", NOW)).images).toHaveLength(5);
+  });
+
+  it("are refused when uploads are not set up (no way to check where a photo came from)", async () => {
+    vi.unstubAllEnvs();
+    as("s1", "student");
+    await expect(submitWork("a1", { images: [photo("s1")] }, NOW)).rejects.toMatchObject({ code: "invalidImage" });
+  });
+
+  it("can be signed for upload by a student for their work only, and not without limit", async () => {
+    const { signUploadAction } = await import("@/features/media/actions");
+    as("s1", "student");
+    const signed = await signUploadAction("work");
+    expect(signed?.url).toBe("https://api.cloudinary.com/v1_1/demo/image/upload");
+    expect(signed?.fields.public_id).toMatch(/^anvil\/work\/s1\/[\w-]+$/);
+    expect(signed?.fields.allowed_formats).toBe("jpg,png,webp,heic");
+    await expect(signUploadAction("avatar")).rejects.toThrow("forbidden"); // students do not upload profile pictures, covers or videos
+    await expect(signUploadAction("video")).rejects.toThrow();
+    as("t1", "teacher");
+    await expect(signUploadAction("work")).rejects.toThrow("forbidden"); // a teacher has no work to attach
+
+    as("s2", "student");
+    for (let i = 0; i < 30; i++) expect(await signUploadAction("work")).not.toBeNull();
+    await expect(signUploadAction("work")).rejects.toThrow("rate-limited");
   });
 });

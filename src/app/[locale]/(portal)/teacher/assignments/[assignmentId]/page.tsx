@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { ReviewForm } from "@/features/homework/ReviewForm";
 import { WorkBadge } from "@/features/homework/WorkBadge";
+import { WorkPhotos } from "@/features/homework/WorkPhotos";
 import { formatDateTime } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getAssignmentReview, type AssignmentReview } from "@/server/dal/homework.dal";
@@ -67,6 +68,12 @@ export default async function ReviewAssignmentPage({ params }: { params: Promise
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{r.answer}</p>
                       <p className="mt-1 whitespace-pre-line text-sm text-ink-2">{x.answer}</p>
+                    </div>
+                  )}
+                  {x.images.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{r.photos}</p>
+                      <WorkPhotos images={x.images} locale={locale} />
                     </div>
                   )}
                   {x.link && (

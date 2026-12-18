@@ -1,9 +1,11 @@
 import "server-only";
+import { MAX_WORK_PHOTOS } from "@/lib/media";
 import { parseWorkLink } from "@/lib/safe-link";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId, patch } from "@/server/db";
 import { submissionState, type Assignment, type Submission } from "@/server/db/schema";
 import { ForbiddenError, HomeworkError, NotFoundError } from "@/server/errors";
+import { workPhotoUrl } from "@/server/cloudinary";
 import { notifyUsers } from "@/server/notify";
 import type { SessionUser } from "@/server/auth";
 import { canManageInstructor } from "./_scope";
@@ -47,6 +49,7 @@ export interface MyAssignmentDto {
 export interface MyAssignmentDetail extends MyAssignmentDto {
   answer?: string;
   link?: string;
+  images: string[];
   feedback?: string;
   canSubmit: boolean;
 }
@@ -104,13 +107,14 @@ export async function getMyAssignment(assignmentId: string, now = Date.now()): P
     ...dto,
     answer: sub?.answer,
     link: sub?.link,
+    images: sub?.images ?? [],
     feedback: sub?.feedback,
     canSubmit: !dto.closed && dto.status !== "graded",
   };
 }
 
 /** Turns work in, or replaces what was turned in (until it is graded). The deadline only decides the "late" flag. */
-export async function submitWork(assignmentId: string, input: { answer?: string; link?: string }, now = Date.now()): Promise<void> {
+export async function submitWork(assignmentId: string, input: { answer?: string; link?: string; images?: string[] }, now = Date.now()): Promise<void> {
   const user = await currentStudent();
   const { assignments, enrollments, submissions } = await getStore();
   const a = await assignments.findOne({ id: assignmentId });
@@ -123,7 +127,12 @@ export async function submitWork(assignmentId: string, input: { answer?: string;
 
   const answer = (input.answer ?? "").trim().slice(0, ANSWER_MAX);
   const rawLink = (input.link ?? "").trim();
-  if (!answer && !rawLink) throw new HomeworkError("empty");
+  const wanted = [...new Set(input.images ?? [])];
+  if (wanted.length > MAX_WORK_PHOTOS) throw new HomeworkError("tooManyImages");
+  // A photo must be a file this very student uploaded for their work: anything else is refused, not trimmed away.
+  const images = wanted.map((u) => workPhotoUrl(user.id, u));
+  if (images.some((u) => !u)) throw new HomeworkError("invalidImage");
+  if (!answer && !rawLink && !images.length) throw new HomeworkError("empty");
   const link = rawLink ? parseWorkLink(rawLink) : null;
   if (rawLink && !link) throw new HomeworkError("invalidLink");
 
@@ -133,6 +142,7 @@ export async function submitWork(assignmentId: string, input: { answer?: string;
     state: "submitted" as const,
     answer: answer || undefined,
     link: link ?? undefined,
+    images: images.length ? (images as string[]) : undefined,
     score: undefined,
     gradedAt: undefined,
   };
@@ -140,8 +150,8 @@ export async function submitWork(assignmentId: string, input: { answer?: string;
     await submissions.update({ id: existing.id }, patch(fields));
     return;
   }
-  const { score: _s, gradedAt: _g, answer: _a, link: _l, ...base } = fields;
-  await submissions.insert({ id: newId("sub"), assignmentId, studentId: user.id, ...base, ...(answer ? { answer } : {}), ...(link ? { link } : {}) });
+  const { score: _s, gradedAt: _g, answer: _a, link: _l, images: _i, ...base } = fields;
+  await submissions.insert({ id: newId("sub"), assignmentId, studentId: user.id, ...base, ...(answer ? { answer } : {}), ...(link ? { link } : {}), ...(images.length ? { images: images as string[] } : {}) });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -157,6 +167,7 @@ export interface WorkRow {
   submittedAt?: string;
   answer?: string;
   link?: string;
+  images: string[];
   score?: number;
   feedback?: string;
 }
@@ -204,6 +215,7 @@ export async function getAssignmentReview(assignmentId: string, now = Date.now()
         submittedAt: s?.submittedAt,
         answer: s?.answer,
         link: s?.link,
+        images: s?.images ?? [],
         score: status === "graded" ? s?.score : undefined,
         feedback: s?.feedback,
       };

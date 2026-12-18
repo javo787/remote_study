@@ -63,7 +63,7 @@ export class ApplicationError extends Error {
 
 /** A refusal in the homework flow with a reason the screen can explain. */
 export class HomeworkError extends Error {
-  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback") {
+  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback" | "tooManyImages" | "invalidImage") {
     super(code);
     this.name = "HomeworkError";
   }
