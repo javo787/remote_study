@@ -57,6 +57,9 @@ export default async function InstructorPage({ params }: { params: Params }) {
           <div className="mt-3">
             {i.reviewsCount ? <Rating value={i.rating ?? 0} count={String(i.reviewsCount)} className="!text-white" /> : <span className="text-sm font-semibold">{c.fresh}</span>}
           </div>
+          {courses.length > 0 && (
+            <a href="#courses" className="mt-4 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)]">{c.seeCourses}</a>
+          )}
         </div>
       </header>
 
@@ -98,7 +101,7 @@ export default async function InstructorPage({ params }: { params: Params }) {
         </section>
       )}
 
-      <section className="mt-10">
+      <section id="courses" className="mt-10 scroll-mt-24">
         <h2 className="text-xl font-bold text-ink">{c.teaches}</h2>
         {courses.length ? (
           <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
