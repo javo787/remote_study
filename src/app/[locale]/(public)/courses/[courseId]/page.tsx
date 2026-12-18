@@ -11,18 +11,39 @@ import { Rating } from "@/components/ui/Rating";
 import { RimCard } from "@/components/ui/RimCard";
 import { EnrollPanel } from "@/features/courses/EnrollPanel";
 import { formatCurrency } from "@/lib/date";
-import { categoryName, fmt, getDictionary, withLocale } from "@/lib/i18n";
-import { absoluteUrl, clip, localeUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
+import { categoryName, fmt, getDictionary, withLocale, type Dictionary } from "@/lib/i18n";
+import { absoluteUrl, courseDescription, courseJsonLd, coverPreview, localeUrl, pageMetadata } from "@/lib/seo";
 import { getPublicCourse } from "@/server/dal/courses.dal";
 import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { resolveLocale } from "@/server/locale";
 
 const KIND_ICON = { video: PlayCircle, reading: FileText, quiz: CircleHelp, live: Radio } as const;
 
+/**
+ * Served from cache and rebuilt in the background at most once a minute, like the home page. Without this every visit
+ * (a search engine's, a shared link's, a student's) waited for a database read and a fresh render, and nothing could be
+ * kept by a cache in front of the site. Nothing on the page depends on who is looking: EnrollPanel finds that out in
+ * the browser.
+ */
+export const revalidate = 60;
+
+/** Built on the first request, with real data, and cached from then on (the build has no database). */
+export const dynamicParams = true;
+export function generateStaticParams() {
+  return [];
+}
+
 /** One database read for both the page and its metadata. */
 const load = cache(getPublicCourse);
 
 type Params = Promise<{ locale: string; courseId: string }>;
+type CourseView = NonNullable<Awaited<ReturnType<typeof load>>>;
+
+/** For a search result and for structured data: the teacher's summary, or a sentence about the course when it says too little. */
+function describeCourse(t: Dictionary, course: CourseView, category: string): string {
+  const format = course.format === "live" ? t.seo.course.live : t.seo.course.recorded;
+  return courseDescription(course.summary, fmt(t.seo.course.description, { title: course.title, category, teacher: course.instructor.name, format }));
+}
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -30,12 +51,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!course) notFound();
   const t = getDictionary(locale);
   const category = categoryName(t, course.categoryId, course.categoryName);
+  const cover = coverPreview(course.cover);
   return pageMetadata({
     locale,
     path: `/courses/${course.id}`,
     title: course.title,
-    // A summary shorter than a line says little on a results page: add what the course is about and who teaches it.
-    description: clip(course.summary.length > 60 ? course.summary : [course.title, category, course.instructor.name, course.summary].filter(Boolean).join(". ")),
+    description: describeCourse(t, course, category),
+    image: cover ? { url: cover, alt: course.title } : undefined,
   });
 }
 
@@ -62,15 +84,15 @@ export default async function PublicCoursePage({ params }: { params: Params }) {
         data={{
           "@context": "https://schema.org",
           "@graph": [
-            {
-              "@type": "Course",
+            courseJsonLd({
               name: course.title,
-              description: course.summary || course.title,
+              description: describeCourse(t, course, category),
               url,
-              provider: { "@type": "EducationalOrganization", "@id": absoluteUrl("/#organization"), name: SITE_NAME, url: absoluteUrl("/") },
-              ...(showMoney ? { offers: { "@type": "Offer", price: course.price, priceCurrency: "TJS", category: course.price === 0 ? "Free" : "Paid", url } } : {}),
-              // Ratings are left out until real students can leave reviews.
-            },
+              level: course.level,
+              minutes: course.minutes,
+              teacher: course.instructor.name,
+              price: showMoney ? course.price : undefined,
+            }),
             {
               "@type": "BreadcrumbList",
               itemListElement: [...crumbs.map((c) => ({ name: c.name, item: absoluteUrl(c.href) })), { name: course.title, item: url }].map((c, i) => ({
