@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 
-export type UploadKind = "avatar" | "cover" | "video";
+export type UploadKind = "avatar" | "cover" | "video" | "work";
 
 /** CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name> (copied as is from the Cloudinary dashboard). */
 function config() {
@@ -32,8 +32,19 @@ export function deliveryUrl(kind: UploadKind, userId: string, publicId: string) 
   const c = config();
   const start = prefix(kind, userId);
   if (!c || !publicId.startsWith(start) || !/^[\w-]+$/.test(publicId.slice(start.length))) return undefined;
-  const t = { avatar: "f_auto,q_auto,c_fill,g_auto,w_256,h_256", cover: "f_auto,q_auto,c_fill,g_auto,w_960,h_540", video: "q_auto,c_limit,w_1280" }[kind];
+  const t = { avatar: "f_auto,q_auto,c_fill,g_auto,w_256,h_256", cover: "f_auto,q_auto,c_fill,g_auto,w_960,h_540", video: "q_auto,c_limit,w_1280", work: "f_auto,q_auto,c_limit,w_1600" }[kind];
   return `https://res.cloudinary.com/${c.cloud}/${kind === "video" ? "video" : "image"}/upload/${t}/${publicId}${kind === "video" ? ".mp4" : ""}`;
+}
+
+/**
+ * A photo a student attached to their work: accepted only if it is exactly the delivery URL of a file in that
+ * student's own folder, so nobody can attach a stranger's picture, an address on another site or a script.
+ */
+export function workPhotoUrl(userId: string, url: unknown): string | undefined {
+  if (typeof url !== "string") return undefined;
+  const c = config();
+  const m = c && url.match(new RegExp(`^https://res\\.cloudinary\\.com/${c.cloud}/image/upload/[\\w,]+/(anvil/work/[\\w-]+/[\\w-]+)$`));
+  return m && deliveryUrl("work", userId, m[1]!) === url ? url : undefined;
 }
 
 /** A lesson video is uploaded before its course is saved, so new files are left alone this long. */
@@ -46,7 +57,7 @@ const GRACE_MS = 48 * 3600_000;
 export async function sweepUploads(users: { id: string }[], courses: unknown, now = Date.now()) {
   const c = config();
   if (!c) return 0;
-  const used = new Set(JSON.stringify([users, courses]).match(/anvil\/(?:avatar|cover|video)\/[^/"\\]+\/[\w-]+/g));
+  const used = new Set(JSON.stringify([users, courses]).match(/anvil\/(?:avatar|cover|video|work)\/[^/"\\]+\/[\w-]+/g));
   const owners = new Set(users.map((u) => u.id));
   const headers = { Authorization: `Basic ${Buffer.from(`${c.key}:${c.secret}`).toString("base64")}` };
   let deleted = 0;
