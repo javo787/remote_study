@@ -24,8 +24,7 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
   const locale = await resolveLocale(params);
   const t = getDictionary(locale);
   const o = t.teacher.overview;
-  const user = await verifySession(locale);
-  const d = await getTeacherOverview();
+  const [user, d] = await Promise.all([verifySession(locale), getTeacherOverview()]);
   const vs = t.common.vsLastWeek;
   const maxTop = Math.max(1, ...d.top.map((c) => c.count));
   const newTotal = d.activity.values.reduce((a, b) => a + b, 0);
@@ -33,7 +32,7 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
   return (
     <>
       <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
-      <NextLessons locale={locale} />
+      <NextLessons locale={locale} lessons={d.next} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpen />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />
