@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, CircleX, CloudOff } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
@@ -33,7 +33,7 @@ const RATING_KEY = { 1: "again", 2: "hard", 3: "good", 4: "easy" } as const;
 /** The card itself: the question, the answer, and what the student can do with them. */
 function Face({ card, answer, children }: { card: QueueCard; answer?: ReactNode; children?: ReactNode }) {
   return (
-    <RimCard pad="lg" className="flex min-h-[38dvh] flex-1 flex-col justify-center text-center">
+    <RimCard pad="lg" className="flex min-h-[38dvh] flex-1 flex-col justify-center text-center lg:min-h-[26rem] lg:flex-none">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{card.deckTitle}</p>
       <p className="mt-4 whitespace-pre-wrap break-words text-2xl font-semibold leading-snug text-ink sm:text-3xl">{card.front}</p>
       {answer && (
@@ -170,14 +170,7 @@ export function StudyCard({ controller, snapshot, card, onVerdict, onRushed }: P
       <Face card={card} />
       <Dock>
         <div className="space-y-3">
-          {unreachable && (
-            <Alert tone="info">
-              <span className="inline-flex items-center gap-2">
-                <CloudOff className="size-4 shrink-0" aria-hidden="true" />
-                {s.typedOffline}
-              </span>
-            </Alert>
-          )}
+          {unreachable && <Alert tone="info">{s.typedOffline}</Alert>}
           {problem === "failed" && <Alert tone="bad">{s.typedFailed}</Alert>}
           {problem === "signedOut" && <Alert tone="bad">{s.typedSignedOut}</Alert>}
           <label htmlFor="typed-answer" className="sr-only">
@@ -202,8 +195,8 @@ export function StudyCard({ controller, snapshot, card, onVerdict, onRushed }: P
             disabled={busy || unreachable}
             className="h-14 text-base"
           />
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Button size="lg" onClick={() => void submit()} disabled={busy || !text.trim() || unreachable}>
+          <div className="flex gap-2">
+            <Button size="lg" className="flex-1" onClick={() => void submit()} disabled={busy || !text.trim() || unreachable}>
               {busy ? s.checking : s.check}
             </Button>
             {(unreachable || problem) && (
