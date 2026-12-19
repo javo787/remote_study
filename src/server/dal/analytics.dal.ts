@@ -1,10 +1,12 @@
 import "server-only";
 import { dayKey } from "@/lib/date";
+import { NEXT_LESSON_LOOKBACK_MS, pickNextLessons } from "@/lib/next-lessons";
 import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import type { Enrollment } from "@/server/db/schema";
 import { COURSE_CARD_FIELDS, loadCategories, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard } from "./dto";
 import { countByDay, recentDayKeys, round1, round2, weeklyDelta } from "./_util";
+import { enrollmentStats } from "./enrollment-stats";
 import { instructorScope } from "./_scope";
 
 /* -------------------------------------------------------------------------- */
@@ -74,66 +76,99 @@ export async function getStudentOverview() {
 /* Teacher                                                                    */
 /* -------------------------------------------------------------------------- */
 
-async function teacherScope() {
+/** The overview shows names and counts only: no covers, summaries or prices. */
+const OVERVIEW_COURSE_FIELDS = ["id", "title", "categoryId", "status", "studentsCount", "hue", "createdAt"] as const;
+const NEXT_SESSION_FIELDS = ["id", "courseId", "title", "startsAt", "durationMin", "status", "meetingUrl"] as const;
+/** More than the 4 + 3 the page shows, so a few lessons that already ended still leave room for the coming ones. */
+const NEXT_SESSION_WINDOW = 24;
+
+/** The courses this teacher (or the senior teacher's team, or every course for an admin) runs. */
+async function teacherCourses(fields: readonly string[] = COURSE_CARD_FIELDS) {
   const user = await assertPermission("analytics:view-own");
-  const { courses: courseCol, enrollments: enrollmentCol } = await getStore();
+  const { courses: courseCol } = await getStore();
   const scope = await instructorScope(user);
-  const courses = (await courseCol.find(scope, { fields: COURSE_CARD_FIELDS })) as unknown as CourseCard[];
-  const ids = courses.map((c) => c.id);
-  const enrollments = ids.length
-    ? ((await enrollmentCol.find({ courseId: { $in: ids } }, { fields: ["id", "courseId", "studentId", "lessonsDone", "enrolledAt"] })) as Enrollment[])
-    : [];
-  return { user, courses, ids, enrollments };
+  const courses = (await courseCol.find(scope, { fields })) as unknown as CourseCard[];
+  return { user, courses, ids: courses.map((c) => c.id) };
 }
 
+async function enrollmentsOf(ids: string[], fields: readonly string[]): Promise<Enrollment[]> {
+  if (!ids.length) return [];
+  const { enrollments } = await getStore();
+  return (await enrollments.find({ courseId: { $in: ids } }, { fields })) as Enrollment[];
+}
+
+async function teacherScope() {
+  const base = await teacherCourses();
+  const enrollments = await enrollmentsOf(base.ids, ["id", "courseId", "studentId", "lessonsDone", "enrolledAt"]);
+  return { ...base, enrollments };
+}
+
+/**
+ * Everything the teacher's start page shows, in as few round trips as possible: the courses and the category names are
+ * read together, then the enrolment figures and the coming lessons together, then the five newest students.
+ * Neither list grows the cost with age: lessons are cut in the database (a window starting 12 h ago, earliest first, at
+ * most 24) and enrolments are counted there (see `enrollmentStats`) instead of being read one by one.
+ */
 export async function getTeacherOverview() {
-  const { courses, enrollments, ids } = await teacherScope();
+  const now = Date.now();
+  const [{ courses, ids }, categories] = await Promise.all([teacherCourses(OVERVIEW_COURSE_FIELDS), loadCategories()]);
   const { sessions } = await getStore();
+  const [enr, window] = await Promise.all([
+    enrollmentStats(ids, now),
+    ids.length
+      ? sessions.find(
+          { courseId: { $in: ids }, status: { $ne: "cancelled" }, startsAt: { $gte: new Date(now - NEXT_LESSON_LOOKBACK_MS).toISOString() } },
+          { sort: { startsAt: 1 }, limit: NEXT_SESSION_WINDOW, fields: NEXT_SESSION_FIELDS },
+        )
+      : [],
+  ]);
   const keys = recentDayKeys(14);
-  const students = new Set(enrollments.map((e) => e.studentId));
-  const categories = await loadCategories();
   const courseById = new Map(courses.map((c) => [c.id, c]));
 
   const byCategory = new Map<string, number>();
-  for (const e of enrollments) {
-    const c = courseById.get(e.courseId);
+  for (const [courseId, n] of enr.perCourse) {
+    const c = courseById.get(courseId);
     const name = (c && categories.get(c.categoryId)?.name) ?? "Other";
-    byCategory.set(name, (byCategory.get(name) ?? 0) + 1);
+    byCategory.set(name, (byCategory.get(name) ?? 0) + n);
   }
 
-  const now = Date.now();
-  const recentEnrollments = enrollments.slice().sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt)).slice(0, 5);
-  const [people, upcoming] = await Promise.all([loadUsers(recentEnrollments.map((e) => e.studentId)), ids.length ? sessions.find({ courseId: { $in: ids }, status: { $in: ["scheduled", "live"] } }) : []]);
-  const perCourse = new Map<string, number>();
-  for (const e of enrollments) perCourse.set(e.courseId, (perCourse.get(e.courseId) ?? 0) + 1);
+  const people = await loadUsers(enr.newest.map((e) => e.studentId));
+  const weekly = weeklyDelta(enr.recentAt, now);
 
   return {
     kpi: {
       courses: courses.filter((c) => c.status === "published").length,
-      students: students.size,
-      enrolments: enrollments.length,
+      students: enr.students,
+      enrolments: enr.total,
     },
     delta: {
-      courses: weeklyDelta(courses.map((c) => c.createdAt)),
-      students: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
-      enrolments: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
+      courses: weeklyDelta(courses.map((c) => c.createdAt), now),
+      students: weekly,
+      enrolments: weekly,
     },
-    activity: { keys, values: countByDay(keys, enrollments.map((e) => e.enrolledAt)) },
+    activity: { keys, values: countByDay(keys, enr.recentAt) },
     categories: [...byCategory.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
-    recent: recentEnrollments.flatMap((e) => {
+    recent: enr.newest.flatMap((e) => {
       const s = people.get(e.studentId);
       return s ? [{ id: e.id, student: toPerson(s), courseTitle: courseById.get(e.courseId)?.title ?? "", at: e.enrolledAt }] : [];
     }),
     top: courses
       .filter((c) => c.status === "published")
-      .map((c) => ({ id: c.id, title: c.title, count: Math.max(c.studentsCount, perCourse.get(c.id) ?? 0), hue: c.hue }))
+      .map((c) => ({ id: c.id, title: c.title, count: Math.max(c.studentsCount, enr.perCourse.get(c.id) ?? 0), hue: c.hue }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5),
-    upcoming: upcoming
-      .filter((s) => new Date(s.startsAt).getTime() > now - 30 * 60_000)
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    upcoming: window
+      .filter((s) => (s.status === "scheduled" || s.status === "live") && new Date(s.startsAt).getTime() > now - 30 * 60_000)
       .slice(0, 4)
       .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, durationMin: s.durationMin, courseTitle: courseById.get(s.courseId)?.title ?? "" })),
+    /** The "start the lesson" cards at the top of the page (the same lessons the schedule page highlights). */
+    next: pickNextLessons(window, now, 3).map((s) => ({
+      id: s.id,
+      title: s.title,
+      courseTitle: courseById.get(s.courseId)?.title ?? "",
+      startsAt: s.startsAt,
+      ...(s.meetingUrl ? { meetingUrl: s.meetingUrl } : {}),
+    })),
   };
 }
 

@@ -3,11 +3,12 @@
 import { LogOut } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IconChip } from "@/components/ui/IconChip";
 import type { NavGroup } from "@/config/navigation";
 import { cn } from "@/lib/cn";
 import { withLocale } from "@/lib/i18n";
+import { navigationTarget } from "@/lib/nav-track";
 import { LogoMark } from "./Logo";
 import { NAV_ICONS } from "./nav-icons";
 import { useI18n } from "./Providers";
@@ -28,6 +29,14 @@ export function SidebarNav({
   const { t, locale } = useI18n();
   const pathname = usePathname();
   const { setMobileOpen } = useShell();
+  // The tapped item lights up at once; waiting for the new page to arrive made a slow connection feel like a dead tap.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  useEffect(() => setPendingHref(null), [pathname]);
+  useEffect(() => {
+    if (!pendingHref) return;
+    const id = setTimeout(() => setPendingHref(null), 20_000); // the move never landed: show where we really are
+    return () => clearTimeout(id);
+  }, [pendingHref]);
 
   const isActive = (item: NavGroup["items"][number]) => {
     const full = withLocale(locale, item.href);
@@ -55,17 +64,21 @@ export function SidebarNav({
             <ul className="space-y-1">
               {group.items.map((item) => {
                 const Icon = NAV_ICONS[item.icon];
-                const active = isActive(item);
+                const href = withLocale(locale, item.href);
+                const active = pendingHref ? href === pendingHref : isActive(item);
                 const label = t.nav.items[item.label as keyof typeof t.nav.items];
                 return (
                   <li key={item.id}>
                     <Link
-                      href={withLocale(locale, item.href)}
+                      href={href}
                       aria-current={active ? "page" : undefined}
                       title={label}
-                      onClick={() => setMobileOpen(false)}
+                      onClick={(e) => {
+                        setMobileOpen(false);
+                        if (navigationTarget(e.nativeEvent, e.currentTarget, { origin: location.origin, pathname })) setPendingHref(href);
+                      }}
                       className={cn(
-                        "group/item flex items-center gap-3 rounded-2xl p-1.5 pe-3 text-sm font-medium transition-colors",
+                        "group/item flex items-center gap-3 rounded-2xl p-1.5 pe-3 text-sm font-medium transition-[color,background-color,transform] active:scale-[0.97]",
                         "group-data-[collapsed=true]/shell:lg:justify-center group-data-[collapsed=true]/shell:lg:pe-1.5",
                         active ? "bg-gradient-to-r from-brand/25 to-brand/5 text-brand ring-1 ring-brand/30" : "text-white/75 hover:bg-white/8 hover:text-white",
                       )}

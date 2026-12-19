@@ -1,10 +1,12 @@
 import { NextLessons } from "@/features/calendar/NextLessons";
+import { Suspense } from "react";
 import { BookOpen, CalendarClock, Layers, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
+import { OverviewSkeleton } from "@/components/ui/PageSkeleton";
 import { RimCard } from "@/components/ui/RimCard";
 import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
@@ -14,6 +16,7 @@ import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
 import { getTeacherOverview } from "@/server/dal/analytics.dal";
 import { resolveLocale } from "@/server/locale";
+import type { Locale } from "@/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -25,6 +28,21 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
   const t = getDictionary(locale);
   const o = t.teacher.overview;
   const user = await verifySession(locale);
+
+  return (
+    <>
+      <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
+      {/* The header is on screen at once; the figures stream in when the database has answered. */}
+      <Suspense fallback={<OverviewSkeleton cards={3} />}>
+        <TeacherOverviewBody locale={locale} />
+      </Suspense>
+    </>
+  );
+}
+
+async function TeacherOverviewBody({ locale }: { locale: Locale }) {
+  const t = getDictionary(locale);
+  const o = t.teacher.overview;
   const d = await getTeacherOverview();
   const vs = t.common.vsLastWeek;
   const maxTop = Math.max(1, ...d.top.map((c) => c.count));
@@ -32,8 +50,7 @@ export default async function TeacherOverviewPage({ params }: { params: Promise<
 
   return (
     <>
-      <PageHeader title={fmt(o.greeting, { greeting: t.common.greeting[dayPart()], name: user.name.split(" ")[0] ?? user.name })} subtitle={o.subtitle} />
-      <NextLessons locale={locale} />
+      <NextLessons locale={locale} lessons={d.next} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiStatCard label={o.kpi.courses} value={d.kpi.courses} icon={<BookOpen />} deltaPct={d.delta.courses.pct} deltaLabel={vs} />
