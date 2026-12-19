@@ -1841,6 +1841,8 @@ export const en = {
       extraHint: "An example, a rule or a source. Shown together with the answer.",
       addButton: "Add card",
       added: "Card added.",
+      duplicate: "This card is already in the deck.",
+      upload: "Upload a text file",
       import: "Paste many cards at once",
       importHint: "One card per line: question | answer | note. A tab or a semicolon works too, so you can paste from Excel, Google Sheets or an Anki text export.",
       importPlaceholder: "apple | a round fruit | I eat an apple every day\nwater | a liquid we drink",

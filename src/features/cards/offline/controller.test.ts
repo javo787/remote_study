@@ -23,7 +23,6 @@ vi.mock("@/server/notify", () => ({ notifyUsers: vi.fn() }));
 import { POST } from "@/app/api/cards/route";
 import * as decks from "@/server/dal/decks.dal";
 import * as progress from "@/server/dal/progress.dal";
-import * as study from "@/server/dal/study.dal";
 import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 import { Offline, type Post } from "./api";

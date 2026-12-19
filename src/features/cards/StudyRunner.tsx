@@ -4,7 +4,7 @@ import { ArrowLeft, Clock, Flame, LoaderCircle, LockKeyhole, PartyPopper, WifiOf
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/Progress";
 import { fmt, withLocale } from "@/lib/i18n";
 import { formatInterval } from "@/lib/srs/format";
@@ -109,8 +109,10 @@ function Screen({ locale, controller, snapshot, deckId }: { locale: Locale; cont
       </Message>
     );
   } else if (snapshot.phase === "forbidden") {
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- /api/open redirects to the signed-in person's own cabinet, so it needs a full page load
+    const cabinet = <a href="/api/open" className={buttonClass({})}>{s.forbidden.action}</a>;
     body = (
-      <Message icon={<LockKeyhole />} title={s.forbidden.title} actions={<a href="/api/open" className="inline-flex h-10 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-[var(--on-primary)]">{s.forbidden.action}</a>}>
+      <Message icon={<LockKeyhole />} title={s.forbidden.title} actions={cabinet}>
         <p>{s.forbidden.body}</p>
       </Message>
     );
