@@ -6,6 +6,7 @@ import { getStore } from "@/server/db";
 import type { Enrollment } from "@/server/db/schema";
 import { COURSE_CARD_FIELDS, loadCategories, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard } from "./dto";
 import { countByDay, recentDayKeys, round1, round2, weeklyDelta } from "./_util";
+import { enrollmentStats } from "./enrollment-stats";
 import { instructorScope } from "./_scope";
 
 /* -------------------------------------------------------------------------- */
@@ -77,7 +78,6 @@ export async function getStudentOverview() {
 
 /** The overview shows names and counts only: no covers, summaries or prices. */
 const OVERVIEW_COURSE_FIELDS = ["id", "title", "categoryId", "status", "studentsCount", "hue", "createdAt"] as const;
-const OVERVIEW_ENROLLMENT_FIELDS = ["id", "courseId", "studentId", "enrolledAt"] as const;
 const NEXT_SESSION_FIELDS = ["id", "courseId", "title", "startsAt", "durationMin", "status", "meetingUrl"] as const;
 /** More than the 4 + 3 the page shows, so a few lessons that already ended still leave room for the coming ones. */
 const NEXT_SESSION_WINDOW = 24;
@@ -105,16 +105,16 @@ async function teacherScope() {
 
 /**
  * Everything the teacher's start page shows, in as few round trips as possible: the courses and the category names are
- * read together, then the enrolments and the coming lessons together, then the five newest students.
- * Lessons are cut in the database (a window starting 12 h ago, earliest first, at most 24) so the cost no longer grows
- * with every lesson the teacher has ever held.
+ * read together, then the enrolment figures and the coming lessons together, then the five newest students.
+ * Neither list grows the cost with age: lessons are cut in the database (a window starting 12 h ago, earliest first, at
+ * most 24) and enrolments are counted there (see `enrollmentStats`) instead of being read one by one.
  */
 export async function getTeacherOverview() {
   const now = Date.now();
   const [{ courses, ids }, categories] = await Promise.all([teacherCourses(OVERVIEW_COURSE_FIELDS), loadCategories()]);
   const { sessions } = await getStore();
-  const [enrollments, window] = await Promise.all([
-    enrollmentsOf(ids, OVERVIEW_ENROLLMENT_FIELDS),
+  const [enr, window] = await Promise.all([
+    enrollmentStats(ids, now),
     ids.length
       ? sessions.find(
           { courseId: { $in: ids }, status: { $ne: "cancelled" }, startsAt: { $gte: new Date(now - NEXT_LESSON_LOOKBACK_MS).toISOString() } },
@@ -123,41 +123,38 @@ export async function getTeacherOverview() {
       : [],
   ]);
   const keys = recentDayKeys(14);
-  const students = new Set(enrollments.map((e) => e.studentId));
   const courseById = new Map(courses.map((c) => [c.id, c]));
 
   const byCategory = new Map<string, number>();
-  const perCourse = new Map<string, number>();
-  for (const e of enrollments) {
-    const c = courseById.get(e.courseId);
+  for (const [courseId, n] of enr.perCourse) {
+    const c = courseById.get(courseId);
     const name = (c && categories.get(c.categoryId)?.name) ?? "Other";
-    byCategory.set(name, (byCategory.get(name) ?? 0) + 1);
-    perCourse.set(e.courseId, (perCourse.get(e.courseId) ?? 0) + 1);
+    byCategory.set(name, (byCategory.get(name) ?? 0) + n);
   }
 
-  const recentEnrollments = enrollments.slice().sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt)).slice(0, 5);
-  const people = await loadUsers(recentEnrollments.map((e) => e.studentId));
+  const people = await loadUsers(enr.newest.map((e) => e.studentId));
+  const weekly = weeklyDelta(enr.recentAt, now);
 
   return {
     kpi: {
       courses: courses.filter((c) => c.status === "published").length,
-      students: students.size,
-      enrolments: enrollments.length,
+      students: enr.students,
+      enrolments: enr.total,
     },
     delta: {
-      courses: weeklyDelta(courses.map((c) => c.createdAt)),
-      students: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
-      enrolments: weeklyDelta(enrollments.map((e) => e.enrolledAt)),
+      courses: weeklyDelta(courses.map((c) => c.createdAt), now),
+      students: weekly,
+      enrolments: weekly,
     },
-    activity: { keys, values: countByDay(keys, enrollments.map((e) => e.enrolledAt)) },
+    activity: { keys, values: countByDay(keys, enr.recentAt) },
     categories: [...byCategory.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
-    recent: recentEnrollments.flatMap((e) => {
+    recent: enr.newest.flatMap((e) => {
       const s = people.get(e.studentId);
       return s ? [{ id: e.id, student: toPerson(s), courseTitle: courseById.get(e.courseId)?.title ?? "", at: e.enrolledAt }] : [];
     }),
     top: courses
       .filter((c) => c.status === "published")
-      .map((c) => ({ id: c.id, title: c.title, count: Math.max(c.studentsCount, perCourse.get(c.id) ?? 0), hue: c.hue }))
+      .map((c) => ({ id: c.id, title: c.title, count: Math.max(c.studentsCount, enr.perCourse.get(c.id) ?? 0), hue: c.hue }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5),
     upcoming: window

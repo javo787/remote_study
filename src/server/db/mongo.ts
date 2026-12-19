@@ -2,7 +2,7 @@ import "server-only";
 import type { Collection, Db, Document } from "mongodb";
 import { getMongoDb } from "./connect";
 import type { Records } from "./schema";
-import type { Change, Col, Filter, FindOptions, Store } from "./types";
+import type { Change, Col, Filter, FindOptions, Stage, Store } from "./types";
 
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
@@ -50,6 +50,10 @@ class MongoCol<T> implements Col<T> {
   async distinct<K extends keyof T & string>(field: K, filter: Filter = {}) {
     return (await this.c.distinct(field, filter)) as Array<T[K]>;
   }
+
+  async aggregate<R = Record<string, unknown>>(pipeline: readonly Stage[]): Promise<R[]> {
+    return (await this.c.aggregate(pipeline as Document[]).toArray()) as unknown as R[];
+  }
 }
 
 /** Indexes follow the access paths used by the DAL. TTL keeps the activity log inside Atlas M0's 512 MB. */
@@ -65,7 +69,8 @@ export async function ensureIndexes(db: Db) {
     idx("courses", { status: 1, categoryId: 1 }),
     idx("courses", { instructorId: 1, status: 1 }),
     idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
-    idx("enrollments", { courseId: 1 }),
+    // Starts with `courseId`, so it serves every lookup by course; the date keeps "newest first" and "since last week" off the documents.
+    idx("enrollments", { courseId: 1, enrolledAt: -1 }),
     idx("sessions", { courseId: 1, startsAt: 1 }),
     idx("courses", { mentorIds: 1 }),
     idx("courses", { resellerId: 1 }, { partialFilterExpression: { resellerId: { $type: "string" } } }),
