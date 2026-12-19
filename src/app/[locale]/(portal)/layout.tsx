@@ -18,7 +18,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
   const user = await verifySession(locale);
   return (
     <div className="lms-portal">
-      <RoleHint role={user.role} />
+      <RoleHint role={user.role} uid={user.id} />
       <AppShell user={user} locale={locale} logoutAction={logoutAction.bind(null, locale)}>
         {children}
       </AppShell>

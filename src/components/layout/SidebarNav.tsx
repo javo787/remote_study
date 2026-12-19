@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { IconChip } from "@/components/ui/IconChip";
 import type { NavGroup } from "@/config/navigation";
+import { forgetUid } from "@/features/cards/offline/identity";
 import { cn } from "@/lib/cn";
 import { withLocale } from "@/lib/i18n";
 import { navigationTarget } from "@/lib/nav-track";
@@ -98,7 +99,7 @@ export function SidebarNav({
 
       <div className="space-y-3 p-3">
         <div className={LABEL}>{widget}</div>
-        <form action={logoutAction}>
+        <form action={logoutAction} onSubmit={() => forgetUid()}>
           <button
             type="submit"
             title={t.common.logout}

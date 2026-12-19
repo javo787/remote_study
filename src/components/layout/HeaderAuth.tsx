@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
+import { forgetUid } from "@/features/cards/offline/identity";
 import { withLocale } from "@/lib/i18n";
 import { homeForRole } from "@/lib/rbac";
 import type { Locale, Role } from "@/types";
@@ -47,6 +48,7 @@ export function HeaderAuth({ locale, labels }: { locale: Locale; labels: { signI
     fetchRole().then((r) => {
       if (!alive || r === undefined) return;
       setRole(r);
+      if (!r) forgetUid();
       try {
         if (r) window.localStorage.setItem(ROLE_HINT_KEY, r);
         else window.localStorage.removeItem(ROLE_HINT_KEY);
