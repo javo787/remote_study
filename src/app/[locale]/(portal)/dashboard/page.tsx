@@ -1,9 +1,11 @@
 import { Award, BookOpen, CheckCircle2, Clock, GraduationCap, Search } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "@/components/ui/Link";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
+import { OverviewSkeleton } from "@/components/ui/PageSkeleton";
 import { ProgressRing } from "@/components/ui/Progress";
 import { RimCard } from "@/components/ui/RimCard";
 import { ActivityChart } from "@/features/analytics/ActivityChart";
@@ -17,6 +19,7 @@ import { verifySession } from "@/server/auth";
 import { getStudentOverview } from "@/server/dal/analytics.dal";
 import { hasCourse } from "@/server/dal/tests.dal";
 import { resolveLocale } from "@/server/locale";
+import type { Locale, Role } from "@/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -28,9 +31,7 @@ export default async function StudentOverviewPage({ params }: { params: Promise<
   const t = getDictionary(locale);
   const o = t.student.overview;
   const user = await verifySession(locale);
-  const [data, enrolled] = await Promise.all([getStudentOverview(), user.role === "student" ? hasCourse() : Promise.resolve(true)]);
   const firstName = user.name.split(" ")[0] ?? user.name;
-  const lessonsTotal = data.activity.values.reduce((a, b) => a + b, 0);
 
   return (
     <>
@@ -44,6 +45,22 @@ export default async function StudentOverviewPage({ params }: { params: Promise<
           </ButtonLink>
         }
       />
+      {/* The header is on screen at once; the figures stream in when the database has answered. */}
+      <Suspense fallback={<OverviewSkeleton cards={4} />}>
+        <StudentOverviewBody locale={locale} role={user.role} />
+      </Suspense>
+    </>
+  );
+}
+
+async function StudentOverviewBody({ locale, role }: { locale: Locale; role: Role }) {
+  const t = getDictionary(locale);
+  const o = t.student.overview;
+  const [data, enrolled] = await Promise.all([getStudentOverview(), role === "student" ? hasCourse() : Promise.resolve(true)]);
+  const lessonsTotal = data.activity.values.reduce((a, b) => a + b, 0);
+
+  return (
+    <>
 
       {/* A new student starts here: the code field is the first thing, and goes away once there is a course. */}
       <JoinCourseCard enrolled={enrolled} />
