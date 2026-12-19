@@ -5,6 +5,7 @@ import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import type { Enrollment } from "@/server/db/schema";
 import { COURSE_CARD_FIELDS, loadCategories, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard } from "./dto";
+import { myCourseDocs, myEnrollments, myLessonLog } from "./_mine";
 import { countByDay, recentDayKeys, round1, round2, weeklyDelta } from "./_util";
 import { enrollmentStats } from "./enrollment-stats";
 import { instructorScope } from "./_scope";
@@ -13,16 +14,25 @@ import { instructorScope } from "./_scope";
 /* Student overview                                                           */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The seven daily counts in the sidebar widget, and nothing else. Every page of the student area shows that widget, and it
+ * used to be built from the whole overview (all courses, categories, teachers, ...) on each page load: five or six queries
+ * to draw seven numbers. This one is a single indexed read of the last week.
+ */
+export async function getLearningTrend(): Promise<number[]> {
+  const user = await assertPermission("course:view-enrolled");
+  const keys = recentDayKeys(14).slice(-7);
+  const { lessonLog } = await getStore();
+  // The first key is a day in the student's own time zone; a day of slack on either side keeps the edge days right.
+  const since = new Date(Date.now() - 9 * 86_400_000).toISOString();
+  const log = await lessonLog.find({ studentId: user.id, at: { $gte: since } }, { fields: ["at"] });
+  return countByDay(keys, log.map((l) => l.at));
+}
+
 export async function getStudentOverview() {
   const user = await assertPermission("course:view-enrolled");
-  const { enrollments, courses, lessonLog } = await getStore();
-  const [mine, log, categories] = await Promise.all([
-    enrollments.find({ studentId: user.id }),
-    lessonLog.find({ studentId: user.id }, { sort: { at: -1 } }),
-    loadCategories(),
-  ]);
-  // Full documents: watch time and "next lesson" need each course's lesson list.
-  const docs = mine.length ? await courses.find({ id: { $in: mine.map((e) => e.courseId) } }) : [];
+  // Shared with the other blocks of the home page (see _mine.ts): one read of each per request.
+  const [mine, log, categories, docs] = await Promise.all([myEnrollments(user.id), myLessonLog(user.id), loadCategories(), myCourseDocs(user.id)]);
   const byId = new Map(docs.map((c) => [c.id, c]));
   const rows = mine.flatMap((e) => {
     const c = byId.get(e.courseId);

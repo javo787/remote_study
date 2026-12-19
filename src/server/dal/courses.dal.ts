@@ -9,6 +9,7 @@ import { lessonReadyAt, waitMinutes } from "@/lib/pace";
 import { ForbiddenError, NotFoundError, ProgressError } from "@/server/errors";
 import { attendanceByStudent, attendanceOf, type StudentAttendanceDto } from "./attendance.dal";
 import { LISTED_INSTRUCTORS, NOT_RESOLD, canManageInstructor, instructorScope } from "./_scope";
+import { myCourseDocs, myEnrollments } from "./_mine";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
 
 /* -------------------------------------------------------------------------- */
@@ -169,11 +170,10 @@ function toEnrolled(e: Enrollment, course: CourseRecord, dto: CourseDto): Enroll
 
 export async function getStudentCourses(opts: { format?: CourseFormat; q?: string; status?: string; instructor?: string } = {}) {
   const user = await assertPermission("course:view-enrolled");
-  const { enrollments, courses } = await getStore();
-  const mine = await enrollments.find({ studentId: user.id });
+  const mine = await myEnrollments(user.id);
   if (!mine.length) return [];
   // Full documents here: the "next lesson" title needs the lesson list of the student's own courses.
-  const docs = await courses.find({ id: { $in: mine.map((e) => e.courseId) } });
+  const docs = await myCourseDocs(user.id);
   const lk = await lookupFor(docs);
   const byId = new Map(docs.map((c) => [c.id, c]));
   return mine
@@ -230,6 +230,7 @@ export interface StudentCourseDetail {
 export async function getStudentCourse(courseId: string): Promise<StudentCourseDetail> {
   const user = await assertPermission("course:view-enrolled");
   const { enrollments, sessions: sessionCol, certificates } = await getStore();
+  // Two direct reads: this page needs one course, and nothing else in the request shares the student's whole list.
   const [enrollment, course] = await Promise.all([enrollments.findOne({ courseId, studentId: user.id }), fullCourse(courseId)]);
   if (!enrollment || !course) throw new NotFoundError();
 

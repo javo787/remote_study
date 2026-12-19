@@ -9,6 +9,7 @@ import { getStore, newId } from "@/server/db";
 import type { AnswerVisibility, AttemptRecord, TestRecord, TestStatus } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { canManageInstructor, instructorScope } from "./_scope";
+import { myEnrollments } from "./_mine";
 import { notifyUsers } from "@/server/notify";
 import type { Role } from "@/types";
 
@@ -467,8 +468,7 @@ export async function getEnrollmentState(courseId: string): Promise<{ role: Role
 /** Whether the signed-in student is on any course yet. */
 export async function hasCourse(): Promise<boolean> {
   const user = await assertPermission("test:take");
-  const { enrollments } = await getStore();
-  return (await enrollments.count({ studentId: user.id })) > 0;
+  return (await myEnrollments(user.id)).length > 0;
 }
 
 export interface MyTestRow {
@@ -484,8 +484,8 @@ export interface MyTestRow {
 
 export async function listMyTests(): Promise<MyTestRow[]> {
   const user = await assertPermission("test:take");
-  const { enrollments, tests, attempts } = await getStore();
-  const courseIds = (await enrollments.find({ studentId: user.id }, { fields: ["courseId"] })).map((e) => e.courseId);
+  const { tests, attempts } = await getStore();
+  const courseIds = (await myEnrollments(user.id)).map((e) => e.courseId);
   if (!courseIds.length) return [];
   const rows = (await tests.find({ courseId: { $in: courseIds }, status: { $ne: "draft" } }, { fields: LIST_FIELDS, sort: { createdAt: -1 } })) as TestHead[];
   const mine = new Map((await settle(await attempts.find({ studentId: user.id }))).map((a) => [a.testId, a]));
