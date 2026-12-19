@@ -713,6 +713,27 @@ describe("the class board", () => {
     expect(row.week.slice(-2)).toEqual([{ answers: 10, kept: true }, { answers: 10, kept: true }]);
   });
 
+  it("counts the streak and the week over every deck of the course, on the board of one deck as well", async () => {
+    const a = await deck({ title: "A", newPerDay: 10 }, words(20, "a"));
+    const b = await deck({ title: "B", newPerDay: 10 }, words(20, "b"));
+    student();
+    // Ten careful answers today, all of them on deck A.
+    for (const c of (await study.loadQueue({ deckId: a }, AT)).cards.slice(0, 10)) await rate(c.cardId, 3, AT);
+
+    teacher();
+    const onA = (await progress.getDeckProgress(a, AT)).rows.find((r) => r.studentId === "s1")!;
+    const onB = (await progress.getDeckProgress(b, AT)).rows.find((r) => r.studentId === "s1")!;
+    // The habit is the student's, whichever deck the teacher is looking at...
+    for (const row of [onA, onB]) {
+      expect(row.streak).toBe(1);
+      expect(row.week.at(-1)).toEqual({ answers: 10, kept: true });
+    }
+    // ...while today, the last day and the quality of the answers are about the deck itself.
+    expect(onA).toMatchObject({ status: "started", answersToday: 10, lastStudiedDay: DAY1, accuracy: 100, rushed: 0 });
+    expect(onB).toMatchObject({ status: "idle", answersToday: 0, left: 10, accuracy: null, rushed: null });
+    expect(onB.lastStudiedDay).toBeUndefined();
+  });
+
   it("finds the cards students forget most", async () => {
     const id = await deck({ newPerDay: 3 }, "Easy | one\nHard | two\nTricky | three");
     const cards = await decks.listCards(id);

@@ -104,6 +104,10 @@ export function ProgressBoard({ rows, locale }: { rows: readonly ProgressRow[]; 
       </TableShell>
       <dl className="mt-3 space-y-1 text-xs text-muted">
         <div className="flex flex-wrap gap-x-2">
+          <dt className="font-semibold text-ink-2">{p.table.streak}:</dt>
+          <dd>{p.streakHint}</dd>
+        </div>
+        <div className="flex flex-wrap gap-x-2">
           <dt className="font-semibold text-ink-2">{p.table.accuracy}:</dt>
           <dd>{p.accuracyHint}</dd>
         </div>

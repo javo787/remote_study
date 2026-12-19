@@ -2207,6 +2207,7 @@ export const uz: DeepPartial<Dictionary> = {
       dayMissed: "hisoblanmadi",
       accuracyHint: "Oxirgi 30 kunda «Qayta» boʻlmagan va xato chiqmagan javoblar ulushi.",
       rushedHint: "Oxirgi 30 kunda kartani oʻqishga ulgurmaydigan darajada tez berilgan javoblar. Ulush yuqori boʻlsa, oʻquvchi oʻqimay bosib chiqyapti.",
+      streakHint: "Shu kursning istalgan toʻplamida ketma-ket diqqat bilan ishlangan kunlar. Hafta oxirgi yetti kunni koʻrsatadi.",
       noStudents: "Bu kursga hali hech kim yozilmagan.",
       noDecks: "Bu kursda hali eʼlon qilingan toʻplam yoʻq.",
       notPublished: "Oʻquvchilarga ish berish uchun toʻplamni eʼlon qiling.",

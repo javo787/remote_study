@@ -1817,6 +1817,7 @@ export const en = {
       dayMissed: "missed",
       accuracyHint: "Answers that were not Again or wrong, over the last 30 days.",
       rushedHint: "Answers given too fast to have read the card, over the last 30 days. A high share means the student taps through.",
+      streakHint: "Careful days in a row, on any deck of this course. The week shows the last seven days.",
       noStudents: "Nobody is enrolled on this course yet.",
       noDecks: "This course has no published decks yet.",
       notPublished: "Publish the deck to give students work.",

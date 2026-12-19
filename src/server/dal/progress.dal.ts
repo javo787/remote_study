@@ -61,18 +61,26 @@ type DeckLike = Pick<DeckRecord, "id" | "status" | "newPerDay" | "reviewsPerDay"
 const answersOf = (d: Pick<StudyDayRecord, "learns" | "reviews">) => d.learns + d.reviews;
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
-/** One row per student on the course, for the given decks. A deck that is not published has no work due today. */
+/**
+ * One row per student on the course, for the given decks. A deck that is not published has no work due today.
+ *
+ * Two things are counted differently on purpose. The streak and the week strip are about the student's habit, so they
+ * read careful practice on any deck of the course, not only the decks on the board: a student who studies another
+ * deck today has not stopped studying. Everything else (today, accuracy, hurried answers, minutes, last day) is about
+ * the decks the board is for.
+ */
 async function buildRows(courseId: string, decks: readonly DeckLike[], at: Date): Promise<ProgressRow[]> {
   const { enrollments, users, cardStates, studyDays } = await getStore();
   const enrolled = await enrollments.find({ courseId }, { fields: ["studentId"] });
   if (!enrolled.length) return [];
   const today = studyDay(at);
   const deckIds = decks.map((d) => d.id);
+  const onBoard = new Set(deckIds);
 
   const [people, states, days] = await Promise.all([
     users.find({ id: { $in: [...new Set(enrolled.map((e) => e.studentId))] } }, { fields: ["id", "name", "email", "hue", "status"] }),
     deckIds.length ? cardStates.find({ courseId, deckId: { $in: deckIds } }, { fields: ["studentId", "deckId", "cardId", "state", "due", "scheduledDays"] }) : [],
-    deckIds.length ? studyDays.find({ courseId, deckId: { $in: deckIds }, day: { $gte: addDays(today, 1 - BOARD_DAYS) } }) : [],
+    deckIds.length ? studyDays.find({ courseId, day: { $gte: addDays(today, 1 - BOARD_DAYS) } }) : [],
   ]);
 
   const statesOf = new Map<string, Map<string, Row[]>>();
@@ -124,6 +132,7 @@ async function buildRows(courseId: string, decks: readonly DeckLike[], at: Date)
         total.answers += Math.max(0, all - d.rushed);
         total.cleared ||= d.cleared;
         byDay.set(d.day, total);
+        if (!onBoard.has(d.deckId)) continue;
         if (d.day === today) answersToday += all;
         if (d.day >= monthFrom) {
           again += d.again;
