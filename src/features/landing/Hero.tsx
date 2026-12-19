@@ -44,6 +44,8 @@ export async function Hero({ locale }: { locale: Locale }) {
             />
             <button
               type="submit"
+              // The word is hidden on a phone, which would leave a button with only an icon and no name.
+              aria-label={h.search}
               className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-[var(--on-primary)] shadow-sm transition hover:bg-brand-strong"
             >
               <Search className="size-4" aria-hidden="true" />

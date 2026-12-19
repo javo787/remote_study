@@ -19,6 +19,38 @@ export const uz: DeepPartial<Dictionary> = {
       title: "MMT va ingliz tili oʻqituvchilari",
       description: "Tojikiston oʻquvchilariga MMTga tayyorgarlik va ingliz tilidan onlayn dars beradigan Anvil Academy oʻqituvchilari.",
     },
+    course: {
+      description: "{title}: Tojikistondagi onlayn kurs, oʻqituvchi — {teacher} ({category}). Format: {format}.",
+      live: "jonli darslar",
+      recorded: "yozib olingan darslar",
+    },
+    intro: {
+      all: {
+        title: "Tojikiston oʻquvchilari uchun onlayn MMTga tayyorgarlik va ingliz tili",
+        body: [
+          "Anvil Academy — Tojikiston oʻquvchilari uchun onlayn akademiya. Bu yerda MMTga tayyorlanish va ingliz tilini oʻrganish mumkin: belgilangan vaqtdagi jonli darslarda yoki oʻzingizga qulay paytda koʻrish mumkin boʻlgan yozib olingan darslar orqali.",
+          "Har bir kurs sahifasida roʻyxatdan oʻtishdan oldin dastur, oʻqituvchi va format koʻrinadi. Kurslarda testlar va topshiriqlar boʻlishi mumkin, topshirgan ishingizni esa inson tekshiradi.",
+          "Fan va format boʻyicha tanlang. Agar sinfingiz mentor bilan xonada yigʻilsa, kursni oching va mentor bergan kodni kiriting.",
+        ],
+      },
+      byCategory: {
+        mmt: {
+          title: "Anvil Academyda MMTga tayyorgarlik qanday oʻtadi",
+          body: [
+            "MMT kirish imtihoni Tojikiston oʻquvchilari uchun muhim qadam, bu kurslar esa aynan shu imtihon atrofida qurilgan. Oʻqituvchi savollarga dars davomida javob beradigan jonli darslarga qoʻshiling yoki yozib olingan darslarni oʻz tezligingizda oʻrganing.",
+            "Kurs sahifasida dastur, oʻqituvchi va format (jonli yoki yozuvda) koʻrinadi, shuning uchun kurslarni roʻyxatdan oʻtishdan oldin solishtirish mumkin. Testlar va topshiriqlar nimani bilishingizni va nimani takrorlash kerakligini koʻrsatadi.",
+            "Agar sinfingiz mentor bilan xonada yigʻilsa, kursni oching va qoʻshilish uchun mentor bergan kodni kiriting.",
+          ],
+        },
+      },
+      generic: {
+        title: "{category}: Anvil Academy onlayn kurslari",
+        body: [
+          "“{category}” yoʻnalishidagi kurslarni Anvil Academy oʻqituvchilari Tojikiston oʻquvchilari uchun onlayn oʻtkazadi. Belgilangan vaqtda dars qilish uchun jonli kursni, qulay paytda koʻrish uchun esa yozib olingan kursni tanlang.",
+          "Kursni oching: roʻyxatdan oʻtishdan oldin dastur, oʻqituvchi va darslarni koʻrasiz. Kurslarda testlar va topshiriqlar boʻlishi mumkin, topshirilgan ishni esa inson tekshiradi.",
+        ],
+      },
+    },
   },
   common: {
     search: "Qidirish…",
@@ -1808,6 +1840,10 @@ export const uz: DeepPartial<Dictionary> = {
     answerHint: "Yechim yoki qisqa hisobot yozing. Buning oʻrniga havola qoʻshishingiz yoki ikkalasini ham berishingiz mumkin.",
     link: "Ishga havola (majburiy emas)",
     linkHint: "Hujjat yoki daftar suratlari. Manzil https:// bilan boshlanishi kerak.",
+    photos: "Ishning rasmlari",
+    photosHint: "Daftaringizni aniq suratga oling. {n} tagacha rasm.",
+    photoN: "Rasm {n}",
+    removePhoto: "Rasmni olib tashlash",
     turnIn: "Topshirish",
     turnInAgain: "Qayta topshirish",
     handedIn: "Ish topshirildi. Oʻqituvchi uni koʻradi.",
@@ -1821,6 +1857,8 @@ export const uz: DeepPartial<Dictionary> = {
       empty: "Javob yozing yoki havola qoʻshing.",
       invalidLink: "https:// bilan boshlanadigan toʻliq havolani kiriting.",
       badScore: "Baho 0 dan maksimumgacha butun son boʻlishi kerak.",
+      tooManyImages: "Eng koʻpi bilan 5 ta rasm biriktirish mumkin.",
+      invalidImage: "Bu rasmni biriktirib boʻlmaydi. Uni qayta qoʻshing.",
       notSubmitted: "Bu talaba hali hech narsa topshirmagan.",
       noFeedback: "Nimani qayta bajarish kerakligini izohda yozing.",
       forbidden: "Bu amal siz uchun mavjud emas.",
@@ -1842,6 +1880,7 @@ export const uz: DeepPartial<Dictionary> = {
       noWork: "Hali hech narsa topshirilmagan.",
       submittedAt: "Topshirilgan: {date}",
       waitingRedo: "Qaytarildi. Talaba qayta topshirishini kutamiz.",
+      photos: "Rasmlar",
     },
   },
   hubs: {

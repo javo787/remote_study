@@ -9,7 +9,7 @@ import { CourseCard } from "@/features/courses/CourseCard";
 import { PageBanner } from "@/features/landing/PageBanner";
 import { cn } from "@/lib/cn";
 import { categoryName, fmt, getDictionary, withLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/seo";
+import { catalogIntro, pageMetadata } from "@/lib/seo";
 import { listCategories, listPublicCourses } from "@/server/dal/courses.dal";
 import { resolveLocale } from "@/server/locale";
 
@@ -46,6 +46,7 @@ export default async function PublicCoursesPage({ params, searchParams }: { para
   const format = sp.format === "live" || sp.format === "recorded" ? sp.format : undefined;
   const q = sp.q?.trim() || undefined;
   const courses = await listPublicCourses({ category, format, q });
+  const intro = catalogIntro(t, selected && { id: selected.id, name: categoryName(t, selected.id, selected.name) });
   const base = withLocale(locale, "/courses");
   const href = (cat?: string) => {
     const p = new URLSearchParams();
@@ -103,19 +104,37 @@ export default async function PublicCoursesPage({ params, searchParams }: { para
         </nav>
 
         {courses.length > 0 ? (
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {courses.map((c) => (
-              <li key={c.id} className="flex">
-                <CourseCard course={c} locale={locale} href={withLocale(locale, `/courses/${c.id}`)} />
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* The cards have h3 titles and the banner is the h1: without this heading the outline jumps a level. */}
+            <h2 className="sr-only">{t.public.nav.courses}</h2>
+            <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {courses.map((c) => (
+                <li key={c.id} className="flex">
+                  <CourseCard course={c} locale={locale} href={withLocale(locale, `/courses/${c.id}`)} />
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <div className="mt-8 rounded-[28px] bg-surface ring-1 ring-line/60">
             <EmptyState icon={<BookOpen />} title={t.catalog.courses.empty}>
               {t.common.noResults}
             </EmptyState>
           </div>
+        )}
+
+        {/* Words for people and search engines: a page of cards alone gives both very little to read. Not under a search. */}
+        {!q && courses.length > 0 && (
+          <section aria-labelledby="catalog-intro" className="mt-14 max-w-3xl border-t border-line/70 pt-8">
+            <h2 id="catalog-intro" className="text-xl font-bold tracking-tight text-ink">
+              {intro.title}
+            </h2>
+            <div className="mt-3 space-y-3 text-base leading-relaxed text-ink-2">
+              {intro.body.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </section>
         )}
       </section>
     </>

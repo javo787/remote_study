@@ -25,6 +25,41 @@ export const en = {
       title: "Teachers of MMT prep and English",
       description: "The Anvil Academy teachers who run online MMT preparation and English classes for students in Tajikistan.",
     },
+    /** The sentence a course page offers search engines when the teacher's own summary says too little. */
+    course: {
+      description: "{title}: online course in Tajikistan with {teacher} ({category}). Format: {format}.",
+      live: "live classes",
+      recorded: "recorded lessons",
+    },
+    /** The text under a list of courses: what the page is for, written for readers rather than to fill a box. */
+    intro: {
+      all: {
+        title: "Online MMT preparation and English for school students in Tajikistan",
+        body: [
+          "Anvil Academy is an online academy for students in Tajikistan. Its courses prepare you for the MMT entrance exam and help you learn English, with live classes at set times and recorded lessons you can watch whenever it suits you.",
+          "Every course page shows the programme, the teacher and the format before you sign up. Courses can include tests and assignments, and a real person reviews the work you hand in.",
+          "Use the filters to choose by subject and by format. If your class meets in a room with a mentor, open the course and enter the code your mentor gave you.",
+        ],
+      },
+      /** Categories that get text of their own. Every other category uses `generic`. */
+      byCategory: {
+        mmt: {
+          title: "How MMT preparation works at Anvil Academy",
+          body: [
+            "The MMT entrance exam is a big step for school students in Tajikistan, and these courses are built around it. Join live classes with a teacher who answers your questions as you go, or work through recorded lessons at your own pace.",
+            "Each course page shows its programme, the teacher and whether it runs live or in recordings, so you can compare before you sign up. Tests and assignments show you what you already know and what still needs work.",
+            "If your class meets in a room with a mentor, open the course and enter the code your mentor gave you to join it.",
+          ],
+        },
+      },
+      generic: {
+        title: "{category}: online courses at Anvil Academy",
+        body: [
+          "Courses in the “{category}” category are taught online by Anvil Academy teachers for school students in Tajikistan. Pick a live course to join classes at set times, or a recorded one to watch the lessons whenever you like.",
+          "Open a course to see its programme, the teacher and the lessons before you sign up. Courses can include tests and assignments, and a real person reviews the work you hand in.",
+        ],
+      },
+    },
   },
   common: {
     search: "Search…",
@@ -1412,6 +1447,10 @@ export const en = {
     answerHint: "Write the solution or a short report. You can add a link instead, or both.",
     link: "Link to your work (optional)",
     linkHint: "A document or photos of your notebook. The address must start with https://",
+    photos: "Photos of your work",
+    photosHint: "Take a clear photo of your notebook. Up to {n} photos.",
+    photoN: "Photo {n}",
+    removePhoto: "Remove photo",
     turnIn: "Hand in",
     turnInAgain: "Hand in again",
     handedIn: "Work handed in. Your teacher will see it.",
@@ -1425,6 +1464,8 @@ export const en = {
       empty: "Write an answer or add a link.",
       invalidLink: "Enter a full link that starts with https://",
       badScore: "The score must be a whole number from 0 to the maximum.",
+      tooManyImages: "You can attach at most 5 photos.",
+      invalidImage: "This photo cannot be attached. Add it again.",
       notSubmitted: "This student has not handed in anything to grade.",
       noFeedback: "Write a comment that says what to redo.",
       forbidden: "You cannot do this.",
@@ -1446,6 +1487,7 @@ export const en = {
       noWork: "Nothing handed in yet.",
       submittedAt: "Handed in {date}",
       waitingRedo: "Sent back. Waiting for the student to hand it in again.",
+      photos: "Photos",
     },
   },
   hubs: {

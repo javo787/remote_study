@@ -25,6 +25,12 @@ export function parseYouTubeId(input: string | undefined | null): string | undef
   }
 }
 
+/** A student may attach this many photos of their notebook to one piece of work. */
+export const MAX_WORK_PHOTOS = 5;
+
+/** The small square shown in lists; the full picture (readable handwriting) is the delivery URL itself. */
+export const workThumb = (url: string) => url.replace("c_limit,w_1600", "c_fill,w_240,h_240");
+
 export const isUploadedVideo = (v: string) => /^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\/[\w,/-]+\.mp4$/.test(v);
 
 export const youTubeEmbedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;

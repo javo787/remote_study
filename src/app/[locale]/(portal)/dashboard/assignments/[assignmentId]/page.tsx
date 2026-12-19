@@ -6,6 +6,7 @@ import Link from "@/components/ui/Link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { SubmitWorkForm } from "@/features/homework/SubmitWorkForm";
+import { WorkPhotos } from "@/features/homework/WorkPhotos";
 import { WorkBadge } from "@/features/homework/WorkBadge";
 import { formatDateTime } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
@@ -65,13 +66,16 @@ export default async function StudentAssignmentPage({ params }: { params: Promis
         {a.canSubmit ? (
           <RimCard>
             <p className="mb-4 font-semibold text-ink">{h.yourWork}</p>
-            <SubmitWorkForm assignmentId={a.id} answer={a.answer} link={a.link} again={a.submittedAt !== undefined} />
+            <SubmitWorkForm assignmentId={a.id} answer={a.answer} link={a.link} images={a.images} again={a.submittedAt !== undefined} />
           </RimCard>
         ) : (
-          (a.answer || a.link) && (
+          (a.answer || a.link || a.images.length > 0) && (
             <RimCard>
               <p className="mb-2 font-semibold text-ink">{h.yourWork}</p>
               {a.answer && <p className="whitespace-pre-line text-sm text-ink-2">{a.answer}</p>}
+              <div className={a.answer ? "mt-3" : undefined}>
+                <WorkPhotos images={a.images} locale={locale} />
+              </div>
               {a.link && (
                 <a href={a.link} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 block break-all text-sm font-medium text-brand-ink hover:underline">
                   {a.link}
