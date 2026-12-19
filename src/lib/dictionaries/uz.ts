@@ -420,6 +420,10 @@ export const uz: DeepPartial<Dictionary> = {
         title: "Darsdagi yoʻqlar",
         body: "{course}: {title}. Xonada yoʻq: {n}.",
       },
+      "nudge-idle": {
+        title: "Oʻqish vaqti",
+        body: "{course}: keyingi dars «{title}». Bugun bitta dars yetarli.",
+      },
       "teacher-approved": {
         title: "Endi siz oʻqituvchisiz",
         body: "Ariza tasdiqlandi. Oʻqituvchi kabinetini oching.",
@@ -560,6 +564,24 @@ export const uz: DeepPartial<Dictionary> = {
     sideBody: "Jonli darslar, yozib olingan kurslar va haqiqiy fikr-mulohaza.",
   },
   student: {
+    today: {
+      title: "Bugun",
+      clear: "Bugun sizni hech narsa kutmayapti.",
+      clearHint: "Barakalla. Kalendarda oldinga qarang yoki kutubxonadan nimadir oʻqing.",
+      classLive: "Hozir davom etmoqda. Mentor translyatsiyani boshlaydi.",
+      classAt: "{when} · {rel}",
+      live: "Jonli",
+      classBadge: "Dars",
+      dueOn: "Muddat: {date}",
+      workKind: {
+        redo: "Qayta bajarish",
+        missing: "Kechikkan",
+        due: "Muddat yaqin",
+      },
+      lesson: "Dars",
+      test: "Test",
+      testInProgress: "Tugallanmagan",
+    },
     overview: {
       greeting: "{greeting}, {name}",
       subtitle: "Bugungi oʻqish holatingiz.",
@@ -643,6 +665,9 @@ export const uz: DeepPartial<Dictionary> = {
       nextLesson: "Keyingi dars",
       continue: "Darsni davom ettirish",
       markDone: "Darsni tugatilgan deb belgilash",
+      markDoneIn: "{n} daqiqadan keyin belgilang",
+      watchFirst: "Avval darsni koʻring: tugma dars uzunligining taxminan yarmidan keyin ochiladi.",
+      tooFast: "Hali erta: avval darsni oxirigacha koʻring.",
       videoPlaceholder: "Dars videosi shu yerda ijro etiladi",
       upcoming: "Yaqinlashayotgan jonli darslar",
       noUpcoming: "Hozircha darslar rejalashtirilmagan.",

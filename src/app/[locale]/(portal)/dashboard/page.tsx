@@ -12,11 +12,13 @@ import { ActivityChart } from "@/features/analytics/ActivityChart";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
 import { SubjectsDonut } from "@/features/analytics/SubjectsDonut";
 import { CourseCard } from "@/features/courses/CourseCard";
+import { TodayPanel } from "@/features/student/TodayPanel";
 import { JoinCourseCard } from "@/features/tests/StudentControls";
 import { dayPart, formatKey, formatRelative } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { verifySession } from "@/server/auth";
 import { getStudentOverview } from "@/server/dal/analytics.dal";
+import { getStudentToday } from "@/server/dal/today.dal";
 import { hasCourse } from "@/server/dal/tests.dal";
 import { resolveLocale } from "@/server/locale";
 import type { Locale, Role } from "@/types";
@@ -57,6 +59,7 @@ async function StudentOverviewBody({ locale, role }: { locale: Locale; role: Rol
   const t = getDictionary(locale);
   const o = t.student.overview;
   const [data, enrolled] = await Promise.all([getStudentOverview(), role === "student" ? hasCourse() : Promise.resolve(true)]);
+  const today = role === "student" && enrolled ? await getStudentToday() : null;
   const lessonsTotal = data.activity.values.reduce((a, b) => a + b, 0);
 
   return (
@@ -64,6 +67,8 @@ async function StudentOverviewBody({ locale, role }: { locale: Locale; role: Rol
 
       {/* A new student starts here: the code field is the first thing, and goes away once there is a course. */}
       <JoinCourseCard enrolled={enrolled} />
+
+      {today && <TodayPanel today={today} locale={locale} />}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiStatCard label={o.kpi.enrolled} value={data.kpi.enrolled} icon={<BookOpen />} />

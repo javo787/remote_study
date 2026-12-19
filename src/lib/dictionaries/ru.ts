@@ -365,6 +365,10 @@ export const ru: DeepPartial<Dictionary> = {
         title: "Пропуски на занятии",
         body: "{course}: {title}. Нет в комнате: {n}.",
       },
+      "nudge-idle": {
+        title: "Пора учиться",
+        body: "{course}: следующий урок «{title}». Сегодня достаточно одного.",
+      },
       "teacher-approved": {
         title: "Вы теперь учитель",
         body: "Заявка одобрена. Откройте кабинет учителя.",
@@ -483,6 +487,24 @@ export const ru: DeepPartial<Dictionary> = {
     sideBody: "Живые занятия, курсы в записи и настоящая обратная связь.",
   },
   student: {
+    today: {
+      title: "Сегодня",
+      clear: "Сегодня вас ничего не ждёт.",
+      clearHint: "Молодец. Загляните в календарь вперёд или почитайте что-нибудь из библиотеки.",
+      classLive: "Идёт сейчас. Ментор запускает трансляцию.",
+      classAt: "{when} · {rel}",
+      live: "Идёт",
+      classBadge: "Занятие",
+      dueOn: "Срок: {date}",
+      workKind: {
+        redo: "Переделать",
+        missing: "Просрочено",
+        due: "Скоро срок",
+      },
+      lesson: "Урок",
+      test: "Тест",
+      testInProgress: "Не закончен",
+    },
     overview: {
       greeting: "{greeting}, {name}",
       subtitle: "Вот как сейчас обстоят дела с вашим обучением.",
@@ -513,6 +535,9 @@ export const ru: DeepPartial<Dictionary> = {
       nextLesson: "Следующий урок",
       continue: "Продолжить урок",
       markDone: "Отметить урок пройденным",
+      markDoneIn: "Отметить через {n} мин",
+      watchFirst: "Сначала посмотрите урок: кнопка открывается примерно через половину его длины.",
+      tooFast: "Рано: сначала досмотрите урок.",
       videoPlaceholder: "Здесь воспроизводится видео урока",
       upcoming: "Ближайшие занятия",
       noUpcoming: "Сейчас занятий нет.",

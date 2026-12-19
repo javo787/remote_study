@@ -29,7 +29,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("class reminders", () => {
   it("tells the students, the mentor and the teacher once, with the minutes left", async () => {
     await addSession();
-    expect(await sendDueReminders(T0)).toEqual({ sessions: 1, assignments: 0, ended: 0 });
+    expect(await sendDueReminders(T0)).toEqual({ sessions: 1, assignments: 0, ended: 0, nudged: 0 });
 
     const by = (who: string) => notify.mock.calls.find(([ids]) => ids.includes(who))![1];
     expect(by("ann")).toMatchObject({ kind: "session-reminder", params: { course: "ММТ", title: "Lesson", min: "25" }, url: "/dashboard/calendar" });
@@ -38,7 +38,7 @@ describe("class reminders", () => {
     expect(notify).toHaveBeenCalledTimes(3);
 
     notify.mockClear();
-    expect(await sendDueReminders(T0 + 60_000)).toEqual({ sessions: 0, assignments: 0, ended: 0 });
+    expect(await sendDueReminders(T0 + 60_000)).toEqual({ sessions: 0, assignments: 0, ended: 0, nudged: 0 });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -68,7 +68,7 @@ describe("assignment reminders", () => {
     await assignments.insert({ id: "a1", courseId: "c1", title: "Essay", dueAt: min(20 * 60), maxScore: 10, status: "open" });
     await submissions.insert({ id: "sub1", assignmentId: "a1", studentId: "ann", submittedAt: min(-5) });
 
-    expect(await sendDueReminders(T0)).toEqual({ sessions: 0, assignments: 1, ended: 0 });
+    expect(await sendDueReminders(T0)).toEqual({ sessions: 0, assignments: 1, ended: 0, nudged: 0 });
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0]).toEqual([["bob"], { kind: "assignment-due", params: { course: "ММТ", title: "Essay" }, url: "/dashboard/calendar" }]);
 
