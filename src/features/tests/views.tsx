@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { RimCard } from "@/components/ui/RimCard";
 import { cn } from "@/lib/cn";
-import type { Dictionary } from "@/lib/i18n";
+import type { TopicStat } from "@/lib/exam/engine";
+import { fmt, type Dictionary } from "@/lib/i18n";
 import type { ReviewQuestion } from "@/server/dal/tests.dal";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import type { ReactNode } from "react";
@@ -45,6 +46,7 @@ export function AnswerList({ t, questions, grading }: { t: Dictionary["tests"]["
     <ol className="space-y-4">
       {questions.map((q, i) => (
         <RimCard as="li" key={q.id}>
+          {q.topic && <Badge tone="brand" className="mb-2">{q.topic}</Badge>}
           <p className="whitespace-pre-wrap break-words font-medium text-ink">
             {i + 1}. {q.text}
           </p>
@@ -75,8 +77,40 @@ export function AnswerList({ t, questions, grading }: { t: Dictionary["tests"]["
               {grading?.(q)}
             </div>
           )}
+          {q.explanation && (
+            <p className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-raised px-3 py-2 text-sm text-ink-2">
+              <span className="font-semibold text-ink">{t.explanation}:</span> {q.explanation}
+            </p>
+          )}
         </RimCard>
       ))}
     </ol>
+  );
+}
+
+const score = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Right answers per topic, weakest topics are for the caller to put first. */
+export function TopicList({ t, title, hint, stats }: { t: Dictionary["tests"]["results"]; title: string; hint?: string; stats: TopicStat[] }) {
+  return (
+    <RimCard className="mb-6">
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
+      {hint && <p className="mt-1 text-[13px] text-muted">{hint}</p>}
+      <ul className="mt-3 space-y-3">
+        {stats.map((stat) => (
+          <li key={stat.topic}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 break-words font-medium text-ink">{stat.topic}</span>
+              <span className="shrink-0 tabular-nums text-muted">
+                {fmt(t.topicScore, { correct: score(stat.correct), total: stat.total })} · {stat.percent}%
+              </span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+              <div className={cn("h-full rounded-full", stat.percent >= 80 ? "bg-[var(--st-ok-fg)]" : stat.percent >= 50 ? "bg-[var(--st-warn-fg)]" : "bg-[var(--st-bad-fg)]")} style={{ width: `${stat.percent}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </RimCard>
   );
 }

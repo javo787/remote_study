@@ -90,7 +90,8 @@ export function JoinCourseButton() {
   );
 }
 
-export function StartButton({ testId }: { testId: string }) {
+/** `label`: another word for the button, e.g. "Try again" on a retake. */
+export function StartButton({ testId, label }: { testId: string; label?: string }) {
   const { t, locale } = useI18n();
   const errorText = useErrorText();
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +109,7 @@ export function StartButton({ testId }: { testId: string }) {
           })
         }
       >
-        {t.tests.student.start}
+        {label ?? t.tests.student.start}
       </Button>
       {error && <Alert tone="bad" className="mt-3">{error}</Alert>}
     </>

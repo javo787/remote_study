@@ -44,7 +44,7 @@ const UNIQUE: Partial<Record<keyof Records, string[][]>> = {
   enrollments: [["id"], ["studentId", "courseId"]],
   certificates: [["id"], ["code"]],
   saved: [["studentId", "courseId"]],
-  attempts: [["id"], ["testId", "studentId"]],
+  attempts: [["id"], ["testId", "studentId", "no"]],
   joinCodes: [["id"], ["courseId"]],
   attendance: [["id"], ["sessionId", "studentId"]],
 };

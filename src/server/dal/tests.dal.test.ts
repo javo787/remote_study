@@ -270,3 +270,281 @@ describe("teacher", () => {
     await expect(dal.saveTest(testId, input({ title: "Biology 1a" }))).resolves.toBe(testId);
   });
 });
+
+// Two choice questions with a topic and an explanation each; every right answer is the first line.
+const TOPICAL = [
+  "Topic: Arithmetic",
+  "?2+2?",
+  "+four",
+  "-five",
+  "Explanation: Two and two make four.",
+  "",
+  "Topic: Geography",
+  "?Capital of Tajikistan?",
+  "+Dushanbe",
+  "-Khujand",
+  "Explanation: Dushanbe has been the capital since 1929.",
+].join("\n");
+const RIGHT: Record<string, string> = { "2+2?": "four", "Capital of Tajikistan?": "Dushanbe" };
+const WRONG: Record<string, string> = { "2+2?": "five", "Capital of Tajikistan?": "Khujand" };
+
+/** The student starts (or retakes) the test and answers: the first `right` questions rightly, the rest wrongly. */
+async function take(testId: string, right: number, who = "s1") {
+  student(who);
+  const attemptId = await dal.startAttempt(testId);
+  const opened = await dal.openAttempt(attemptId);
+  if (opened.finished) throw new Error("finished");
+  const answers = opened.questions.reduce((all, q, i) => ({ ...all, ...position(opened, i, (i < right ? RIGHT : WRONG)[q.text]!) }), {});
+  await dal.submitAttempt(attemptId, answers);
+  return attemptId;
+}
+
+const topical = (over: Partial<dal.TestInput> = {}) => published({ source: TOPICAL, ...over });
+
+describe("topics and explanations", () => {
+  it("stay on the server while the test runs and while the right answers are hidden", async () => {
+    const testId = await topical({ showAnswers: "never" });
+    student();
+    const attemptId = await dal.startAttempt(testId);
+    const opened = await dal.openAttempt(attemptId);
+    expect(JSON.stringify(opened)).not.toMatch(/Arithmetic|Geography|Two and two|1929/);
+    await dal.submitAttempt(attemptId, {});
+    const { attempt } = await dal.getMyTest(testId);
+    expect(attempt).toMatchObject({ review: null });
+    // The picture by topic says nothing about which option was right, so it is shown anyway.
+    expect(attempt).toMatchObject({ topics: [{ topic: "Arithmetic", correct: 0, total: 1, percent: 0 }, { topic: "Geography", correct: 0, total: 1, percent: 0 }] });
+    expect(JSON.stringify(attempt)).not.toMatch(/Two and two|1929/);
+  });
+
+  it("come with the right answers once the student may see them", async () => {
+    const testId = await topical({ showAnswers: "submit" });
+    await take(testId, 1);
+    const { attempt } = await dal.getMyTest(testId);
+    expect(attempt).toMatchObject({
+      topics: [{ topic: "Arithmetic", percent: 100 }, { topic: "Geography", percent: 0 }],
+      review: [
+        { topic: "Arithmetic", explanation: "Two and two make four." },
+        { topic: "Geography", explanation: "Dushanbe has been the capital since 1929." },
+      ],
+    });
+  });
+
+  it("can be added or corrected after students started, while the questions stay locked", async () => {
+    const testId = await published({ source: "?2+2?\n+four\n-five\n\n?Capital of Tajikistan?\n+Dushanbe\n-Khujand" });
+    await take(testId, 1);
+    teacher();
+    await expect(dal.saveTest(testId, input({ source: TOPICAL }))).resolves.toBe(testId);
+    await expect(dal.saveTest(testId, input({ source: TOPICAL.replace("-five", "-six") }))).rejects.toThrow("locked");
+    expect((await dal.getTestResults(testId)).topics).toEqual([
+      { topic: "Geography", correct: 0, total: 1, percent: 0 },
+      { topic: "Arithmetic", correct: 1, total: 1, percent: 100 },
+    ]);
+  });
+
+  it("show the teacher where the group is weak, counting each student's first attempt only", async () => {
+    const testId = await topical({ retakes: true, passingPercent: 100 });
+    const store = await getStore();
+    await store.enrollments.insert({ id: "e2", courseId: "c1", studentId: "s2", lessonsDone: 0, enrolledAt: new Date().toISOString() });
+    await take(testId, 1, "s1");
+    await take(testId, 2, "s1"); // the retake must not make the group look better than it was
+    await take(testId, 0, "s2");
+    teacher();
+    expect((await dal.getTestResults(testId)).topics).toEqual([
+      { topic: "Geography", correct: 0, total: 2, percent: 0 },
+      { topic: "Arithmetic", correct: 1, total: 2, percent: 50 },
+    ]);
+  });
+});
+
+describe("retakes until the pass mark is reached", () => {
+  it("keep one attempt unless the test asks for retakes", async () => {
+    const testId = await topical({ passingPercent: 100 });
+    const first = await take(testId, 0);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ canRetake: false, mastered: false, no: 1 });
+    expect(await dal.startAttempt(testId)).toBe(first);
+  });
+
+  it("start a new attempt below the mark and stop once it is reached", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    const first = await take(testId, 1);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ no: 1, percent: 50, canRetake: true, mastered: false, bestPercent: 50 });
+
+    const second = await take(testId, 2);
+    expect(second).not.toBe(first);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ no: 2, attemptsUsed: 2, percent: 100, passed: true, mastered: true, canRetake: false });
+    // Done: pressing "start" again only shows the result.
+    expect(await dal.startAttempt(testId)).toBe(second);
+    expect((await (await getStore()).attempts.count({ testId, studentId: "s1" }))).toBe(2);
+  });
+
+  it("keep the best result: a worse retake does not take mastery away", async () => {
+    const testId = await topical({ passingPercent: 50, retakes: true });
+    await take(testId, 0);
+    await take(testId, 1);
+    // 50% reaches the mark of 50: mastered, so a third attempt is not offered even though it could be better.
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ mastered: true, canRetake: false });
+    const rows = (await dal.listMyTests()).filter((r) => r.id === testId);
+    expect(rows).toEqual([expect.objectContaining({ percent: 50, mastered: true, canRetake: false, attempts: 2 })]);
+  });
+
+  it("respect the number of attempts the teacher allows", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true, maxAttempts: 2 });
+    await take(testId, 0);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ canRetake: true });
+    await take(testId, 0);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ no: 2, canRetake: false });
+  });
+
+  it("wait until an open answer is graded, and need a pass mark at all", async () => {
+    const testId = await published({ passingPercent: 100, retakes: true });
+    const { attemptId, opened } = await running(testId);
+    await dal.submitAttempt(attemptId, { [opened.questions[2]!.id]: "Stability" });
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ pending: true, canRetake: false });
+    teacher();
+    await dal.gradeAnswer(testId, attemptId, opened.questions[2]!.id, 0, "");
+    student();
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ pending: false, canRetake: true });
+
+    teacher();
+    const noMark = await dal.saveTest(null, input({ source: TOPICAL, passingPercent: undefined, retakes: true }));
+    await dal.setTestStatus(noMark, "published");
+    await take(noMark, 0);
+    expect((await dal.getMyTest(noMark)).attempt).toMatchObject({ canRetake: false });
+    expect((await dal.getMyTest(noMark)).info).toMatchObject({ retakes: false });
+  });
+
+  it("leave an attempt stopped for violations to the teacher, who lifts it by deleting the attempt", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    student();
+    const attemptId = await dal.startAttempt(testId);
+    for (const reason of ["left_exam_area", "focus_lost", "window_resized"]) await dal.reportViolation(attemptId, reason);
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ state: "stopped", canRetake: false });
+    teacher();
+    await dal.resetAttempt(testId, attemptId);
+    student();
+    expect((await dal.getMyTest(testId)).attempt).toBeNull();
+  });
+
+  it("are not offered once the test is closed", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    await take(testId, 0);
+    teacher();
+    await dal.setTestStatus(testId, "closed");
+    student();
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ canRetake: false });
+    expect((await dal.listMyTests())[0]).toMatchObject({ canRetake: false });
+  });
+
+  it("survive a double tap and a deleted earlier attempt", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    const first = await take(testId, 0);
+    const second = await take(testId, 0);
+    student();
+    const [a, b] = await Promise.all([dal.startAttempt(testId), dal.startAttempt(testId)]);
+    expect(a).toBe(b);
+    const store = await getStore();
+    expect((await store.attempts.find({ testId, studentId: "s1" })).map((x) => x.no).sort()).toEqual([1, 2, 3]);
+
+    teacher();
+    await dal.resetAttempt(testId, first);
+    await dal.resetAttempt(testId, second);
+    student();
+    // Attempt 3 is still running: it is simply resumed, and its number is not reused.
+    expect(await dal.startAttempt(testId)).toBe(a);
+    expect((await store.attempts.find({ testId, studentId: "s1" })).map((x) => x.no)).toEqual([3]);
+  });
+
+  it("show the teacher one row per student with the best attempt, and let them move between attempts", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    const store = await getStore();
+    await store.enrollments.insert({ id: "e2", courseId: "c1", studentId: "s2", lessonsDone: 0, enrolledAt: new Date().toISOString() });
+    const first = await take(testId, 1);
+    await take(testId, 2);
+    teacher();
+    const results = await dal.getTestResults(testId);
+    expect(results.test).toMatchObject({ retakes: true });
+    expect(results.rows).toEqual([
+      expect.objectContaining({ studentId: "s1", state: "finished", percent: 100, attempts: 2, mastered: true }),
+      expect.objectContaining({ studentId: "s2", state: "notStarted", attempts: 0, mastered: false }),
+    ]);
+    expect((await dal.listManagedTests())[0]).toMatchObject({ taken: 1, average: 100 });
+    const attempt = await dal.getAttemptForTeacher(testId, first);
+    expect(attempt).toMatchObject({ no: 1, percent: 50 });
+    expect(attempt.siblings.map((x) => [x.no, x.percent])).toEqual([[1, 50], [2, 100]]);
+  });
+
+  it("read an attempt saved before retakes existed as the first one", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    const store = await getStore();
+    const id = await take(testId, 0);
+    await store.attempts.update({ id }, { $unset: { no: true } });
+    expect((await dal.getMyTest(testId)).attempt).toMatchObject({ no: 1, canRetake: true });
+    await take(testId, 1);
+    expect((await store.attempts.find({ testId }, { fields: ["no"] })).map((a) => a.no ?? 1).sort()).toEqual([1, 2]);
+  });
+});
+
+describe("who still has to reach the pass mark", () => {
+  const mentor = () => as("m1", "mentor");
+
+  async function classWithMentor() {
+    const store = await getStore();
+    await store.courses.update({ id: "c1" }, { $set: { mentorIds: ["m1"] } });
+    await store.users.insert({ id: "m1", name: "Mentor", email: "m1@x.test", role: "mentor", verified: true, status: "active", joinedAt: new Date().toISOString(), hue: 0 });
+    await store.enrollments.insert({ id: "e2", courseId: "c1", studentId: "s2", lessonsDone: 0, enrolledAt: new Date().toISOString() });
+    await store.users.insert({ id: "s3", name: "s3", email: "s3@x.test", role: "student", verified: true, status: "active", joinedAt: new Date().toISOString(), hue: 0 });
+    await store.enrollments.insert({ id: "e3", courseId: "c1", studentId: "s3", lessonsDone: 0, enrolledAt: new Date().toISOString() });
+    return store;
+  }
+
+  it("lists, for the mentor of the class, those below the mark first and those who have not tried last", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    await classWithMentor();
+    await take(testId, 2, "s1"); // mastered
+    await take(testId, 1, "s2"); // tried, below
+    mentor();
+    expect(await dal.listMastery()).toEqual([
+      {
+        id: "c1",
+        title: "ММТ",
+        tests: [
+          {
+            id: testId,
+            title: "Biology 1",
+            passingPercent: 100,
+            mastered: 1,
+            total: 3,
+            behind: [
+              expect.objectContaining({ studentId: "s2", state: "below", best: 50, attempts: 1 }),
+              expect.objectContaining({ studentId: "s3", state: "notStarted", best: null, attempts: 0 }),
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("drops a student from the list once a retake reaches the mark, and shows nothing for tests without one", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    await topical({ title: "No mark", passingPercent: undefined });
+    await classWithMentor();
+    await take(testId, 1, "s2");
+    await take(testId, 2, "s2");
+    mentor();
+    const [course] = await dal.listMastery();
+    expect(course!.tests).toHaveLength(1);
+    expect(course!.tests[0]!.behind.map((b) => b.studentId)).toEqual(["s1", "s3"]);
+    expect(course!.tests[0]!.behind.map((b) => b.studentId)).not.toContain("s2");
+  });
+
+  it("is limited to the mentor's own courses, and is closed to students", async () => {
+    await topical({ passingPercent: 100 });
+    const store = await classWithMentor();
+    await store.courses.insert({ id: "c2", title: "Other", instructorId: "teacher", status: "published", studentsCount: 0 } as never);
+    await store.users.insert({ id: "m2", name: "Other mentor", email: "m2@x.test", role: "mentor", verified: true, status: "active", joinedAt: new Date().toISOString(), hue: 0 });
+    as("m2", "mentor");
+    expect(await dal.listMastery()).toEqual([]);
+    student();
+    await expect(dal.listMastery()).rejects.toThrow();
+  });
+});

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { layoutAttempt, outcome, scoreAttempt, toQuestions, tooManyOptions, type OpenPoints, type QuestionKind, type TestQuestion } from "@/lib/exam/engine";
+import { canRetake, isMastered, layoutAttempt, mergeTopics, outcome, scoreAttempt, toQuestions, tooManyOptions, topicBreakdown, withoutMeta, type AttemptSummary, type OpenPoints, type QuestionKind, type RetakeRule, type TestQuestion } from "@/lib/exam/engine";
 import { GUARD_REASONS, type GuardReason } from "@/lib/exam/guard";
 import { parseImport } from "@/lib/exam/import";
 import { LIMITS } from "@/lib/exam/limits";
@@ -28,13 +28,42 @@ export class ExamError extends Error {
 /** Slack after the deadline for an answer that was already on its way over a slow connection. */
 const GRACE_MS = 15_000;
 
-const LIST_FIELDS = ["id", "courseId", "title", "status", "timeLimitMin", "passingPercent", "questionsPerAttempt", "questionCount", "createdAt"] as const;
+const LIST_FIELDS = ["id", "courseId", "title", "status", "timeLimitMin", "passingPercent", "retakes", "maxAttempts", "questionsPerAttempt", "questionCount", "createdAt"] as const;
 type TestHead = Pick<TestRecord, (typeof LIST_FIELDS)[number]>;
 
 const now = () => new Date().toISOString();
 const overdue = (a: Pick<AttemptRecord, "deadlineAt">) => Date.now() > Date.parse(a.deadlineAt) + GRACE_MS;
 /** How many questions one student gets. */
 const sizeOf = (t: Pick<TestRecord, "questionCount" | "questionsPerAttempt">) => Math.min(t.questionsPerAttempt ?? t.questionCount, t.questionCount);
+
+/** Attempt numbers: attempts saved before retakes existed carry none, and that is the first one. */
+const noOf = (a: Pick<AttemptRecord, "no">) => a.no ?? 1;
+const byNo = (a: Pick<AttemptRecord, "no">, b: Pick<AttemptRecord, "no">) => noOf(a) - noOf(b);
+
+/** The result of a finished attempt in percent; null while it runs or an open answer waits for the teacher. */
+const percentOf = (a: AttemptRecord, passing?: number) => (a.status === "finished" ? outcome(a, passing).percent : null);
+
+/** The best graded result among a student's attempts at one test. */
+const bestPercent = (mine: readonly AttemptRecord[], passing?: number) => mine.reduce<number | null>((best, a) => {
+  const p = percentOf(a, passing);
+  return p === null ? best : Math.max(best ?? 0, p);
+}, null);
+
+/** The attempt a screen speaks about: the one that is running, else the latest. `mine` is oldest first. */
+const currentOf = (mine: readonly AttemptRecord[]) => mine.find((a) => a.status === "in_progress") ?? mine[mine.length - 1] ?? null;
+
+/** The finished attempt with the best graded result; the later one wins a tie. */
+const bestOf = (mine: readonly AttemptRecord[], passing?: number) => mine.filter((a) => a.status === "finished").reduce<AttemptRecord | null>((best, a) => (best === null || (percentOf(a, passing) ?? -1) >= (percentOf(best, passing) ?? -1) ? a : best), null);
+
+const retakeRule = (t: Pick<TestRecord, "retakes" | "passingPercent" | "maxAttempts">): RetakeRule => ({ retakes: t.retakes, passingPercent: t.passingPercent, maxAttempts: t.maxAttempts });
+const summaries = (mine: readonly AttemptRecord[], passing?: number): AttemptSummary[] => mine.map((a) => ({ status: a.status, flagged: a.flagged, pending: a.status === "finished" && a.pending, percent: percentOf(a, passing) }));
+
+/** Groups attempts by student (or by test), oldest attempt first. */
+function groupBy(list: readonly AttemptRecord[], key: "studentId" | "testId"): Map<string, AttemptRecord[]> {
+  const groups = new Map<string, AttemptRecord[]>();
+  for (const a of [...list].sort(byNo)) groups.set(a[key], [...(groups.get(a[key]) ?? []), a]);
+  return groups;
+}
 
 async function courseTitles(ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
@@ -131,15 +160,17 @@ export async function listManagedTests(): Promise<ManagedTestRow[]> {
   const titles = new Map(courses.map((c) => [c.id, c.title]));
   return rows.map((t) => {
     const done = all.filter((a) => a.testId === t.id && a.status === "finished");
-    const graded = done.filter((a) => !a.pending && a.total > 0);
+    // One number per student, the best of their attempts: a retake must not count a student twice.
+    const best = new Map<string, number>();
+    for (const a of done) if (!a.pending && a.total > 0) best.set(a.studentId, Math.max(best.get(a.studentId) ?? 0, (a.score / a.total) * 100));
     return {
       id: t.id,
       title: t.title,
       courseTitle: titles.get(t.courseId) ?? "",
       status: t.status,
       questions: sizeOf(t),
-      taken: done.length,
-      average: graded.length ? Math.round(graded.reduce((n, a) => n + (a.score / a.total) * 100, 0) / graded.length) : null,
+      taken: new Set(done.map((a) => a.studentId)).size,
+      average: best.size ? Math.round([...best.values()].reduce((n, v) => n + v, 0) / best.size) : null,
       toGrade: done.filter((a) => a.pending).length,
     };
   });
@@ -150,6 +181,10 @@ export interface TestInput {
   title: string;
   timeLimitMin: number;
   passingPercent?: number;
+  /** Let a student below the pass mark try again. Needs a pass mark; without one it is switched off. */
+  retakes?: boolean;
+  /** Attempts in all, the first included; empty = until the pass mark is reached. */
+  maxAttempts?: number;
   questionsPerAttempt?: number;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
@@ -171,15 +206,20 @@ export async function saveTest(testId: string | null, input: TestInput): Promise
   if (input.questionsPerAttempt && input.questionsPerAttempt > questions.length) throw new ExamError("perAttempt");
 
   const { tests, attempts } = await getStore();
-  // Once somebody has started, their attempt points into these questions: they stay as they are.
+  // Once somebody has started, their attempt points into these questions: they stay as they are. Topics and
+  // explanations may still be added or corrected: no attempt depends on them.
   if (existing && (await attempts.count({ testId: existing.id }))) {
-    const same = JSON.stringify(existing.questions) === JSON.stringify(questions);
+    const same = JSON.stringify(withoutMeta(existing.questions)) === JSON.stringify(withoutMeta(questions));
     if (!same || existing.courseId !== input.courseId || existing.questionsPerAttempt !== input.questionsPerAttempt) throw new ExamError("locked");
   }
 
-  const fields = { ...input, questions, questionCount: questions.length, updatedAt: now() };
+  // A retake is measured against the pass mark: without one there is nothing to reach.
+  const retakes = !!input.retakes && !!input.passingPercent;
+  const maxAttempts = retakes && input.maxAttempts && input.maxAttempts > 1 ? input.maxAttempts : undefined;
+  const fields = { ...input, retakes, maxAttempts, questions, questionCount: questions.length, updatedAt: now() };
   if (existing) {
     const $unset: Record<string, true> = {};
+    if (maxAttempts === undefined) $unset.maxAttempts = true;
     if (input.passingPercent === undefined) $unset.passingPercent = true;
     if (input.questionsPerAttempt === undefined) $unset.questionsPerAttempt = true;
     const $set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
@@ -202,6 +242,8 @@ export async function getTestForEdit(testId: string) {
       title: test.title,
       timeLimitMin: test.timeLimitMin,
       passingPercent: test.passingPercent,
+      retakes: test.retakes,
+      maxAttempts: test.maxAttempts,
       questionsPerAttempt: test.questionsPerAttempt,
       shuffleQuestions: test.shuffleQuestions,
       shuffleOptions: test.shuffleOptions,
@@ -246,24 +288,32 @@ export interface ResultRow {
   pending: boolean;
   seconds?: number;
   violations: number;
+  /** Attempts so far; 0 = not started. */
+  attempts: number;
+  /** The best graded attempt reached the pass mark. */
+  mastered: boolean;
 }
 
 const secondsOf = (a: AttemptRecord) => (a.finishedAt ? Math.max(0, Math.round((Date.parse(a.finishedAt) - Date.parse(a.startedAt)) / 1000)) : undefined);
 const stateOf = (a: AttemptRecord): ResultRow["state"] => (a.status === "in_progress" ? "inProgress" : a.flagged ? "stopped" : "finished");
 
-/** Everyone in the course — also those who have not started, so nobody slips through — and the hardest questions. */
+/**
+ * Everyone in the course — also those who have not started, so nobody slips through — the hardest questions and how
+ * the group does by topic. A row speaks about one attempt: the one in progress, else the student's best.
+ */
 export async function getTestResults(testId: string) {
   const { user, test, course } = await ownTest(testId);
   const { attempts, enrollments, users } = await getStore();
   const [list, enrolled] = await Promise.all([attempts.find({ testId }).then(settle), enrollments.find({ courseId: test.courseId }, { fields: ["studentId"] })]);
   const ids = [...new Set([...enrolled.map((e) => e.studentId), ...list.map((a) => a.studentId)])];
   const people = ids.length ? await users.find({ id: { $in: ids } }, { fields: ["id", "name", "email", "hue"] }) : [];
-  const byStudent = new Map(list.map((a) => [a.studentId, a]));
+  const byStudent = groupBy(list, "studentId");
 
   const rows: ResultRow[] = people.map((p) => {
-    const a = byStudent.get(p.id);
+    const mine = byStudent.get(p.id) ?? [];
     const base = { studentId: p.id, name: p.name, ...(user.role === "admin" ? { email: p.email } : {}), hue: p.hue };
-    if (!a) return { ...base, state: "notStarted", percent: null, passed: null, pending: false, violations: 0 };
+    if (!mine.length) return { ...base, state: "notStarted", percent: null, passed: null, pending: false, violations: 0, attempts: 0, mastered: false };
+    const a = mine.find((x) => x.status === "in_progress") ?? bestOf(mine, test.passingPercent) ?? mine[mine.length - 1]!;
     const done = a.status === "finished";
     return {
       ...base,
@@ -273,25 +323,30 @@ export async function getTestResults(testId: string) {
       pending: done && a.pending,
       seconds: secondsOf(a),
       violations: a.violations.length,
+      attempts: mine.length,
+      mastered: isMastered(bestPercent(mine, test.passingPercent), test.passingPercent),
     };
   });
   rows.sort((a, b) => Number(!a.attemptId) - Number(!b.attemptId) || (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name));
 
-  const done = list.filter((a) => a.status === "finished");
+  // Difficulty is read from every student's first finished attempt: that is what they knew before any retake.
+  const first = [...byStudent.values()].flatMap((mine) => mine.find((a) => a.status === "finished") ?? []);
   const hardest = test.questions
     .filter((q) => q.kind === "choice")
     .map((q) => {
-      const asked = done.filter((a) => a.items.some((i) => i.q === q.id));
+      const asked = first.filter((a) => a.items.some((i) => i.q === q.id));
       return { id: q.id, text: q.text, asked: asked.length, correct: asked.length ? Math.round((asked.filter((a) => a.answers[q.id] === q.correct).length / asked.length) * 100) : 0 };
     })
     .filter((q) => q.asked > 0 && q.correct < 100)
     .sort((a, b) => a.correct - b.correct)
     .slice(0, 5);
+  const topics = mergeTopics(first.map((a) => topicBreakdown(test.questions, a)));
 
   return {
-    test: { id: test.id, title: test.title, status: test.status, courseId: test.courseId, courseTitle: course.title, questions: sizeOf(test), timeLimitMin: test.timeLimitMin, passingPercent: test.passingPercent },
+    test: { id: test.id, title: test.title, status: test.status, courseId: test.courseId, courseTitle: course.title, questions: sizeOf(test), timeLimitMin: test.timeLimitMin, passingPercent: test.passingPercent, retakes: !!test.retakes, maxAttempts: test.maxAttempts },
     rows,
     hardest,
+    topics,
   };
 }
 
@@ -303,6 +358,9 @@ export interface ReviewQuestion {
   /** Absent when the viewer may not see the right answers. */
   correct?: number;
   reference?: string;
+  /** Why the right answer is right. Absent when the viewer may not see the right answers. */
+  explanation?: string;
+  topic?: string;
   chosen?: number;
   answer?: string;
   points?: OpenPoints;
@@ -321,9 +379,10 @@ function reviewOf(questions: TestQuestion[], a: AttemptRecord, reveal: boolean):
       kind: q.kind,
       text: q.text,
       options: o.map((i) => q.options[i]!),
+      ...(q.topic ? { topic: q.topic } : {}),
       ...(chosen !== undefined ? { chosen: o.indexOf(chosen) } : {}),
       ...(q.kind === "open" ? { answer: a.texts[id] ?? "", points: a.grades[id]?.points, comment: a.grades[id]?.comment } : {}),
-      ...(reveal ? { correct: o.indexOf(q.correct), reference: q.reference } : {}),
+      ...(reveal ? { correct: o.indexOf(q.correct), reference: q.reference, ...(q.explanation ? { explanation: q.explanation } : {}) } : {}),
     }];
   });
 }
@@ -335,6 +394,7 @@ export async function getAttemptForTeacher(testId: string, attemptId: string) {
   if (!found) throw new NotFoundError();
   const [a] = await settle([found]);
   const student = await users.findOne({ id: a!.studentId }, { fields: ["name", "email"] });
+  const mine = (await settle(await attempts.find({ testId, studentId: a!.studentId }))).sort(byNo);
   const done = a!.status === "finished";
   return {
     testTitle: test.title,
@@ -347,6 +407,10 @@ export async function getAttemptForTeacher(testId: string, attemptId: string) {
     seconds: secondsOf(a!),
     startedAt: a!.startedAt,
     violations: a!.violations,
+    no: noOf(a!),
+    /** All of this student's attempts at the test, oldest first, so the teacher can move between them. */
+    siblings: mine.map((x) => ({ id: x.id, no: noOf(x), percent: percentOf(x, test.passingPercent), state: stateOf(x) })),
+    topics: done ? topicBreakdown(test.questions, a!) : [],
     questions: reviewOf(test.questions, a!, true),
   };
 }
@@ -368,6 +432,84 @@ export async function resetAttempt(testId: string, attemptId: string): Promise<v
   await ownTest(testId);
   const { attempts } = await getStore();
   if (!(await attempts.remove({ id: attemptId, testId }))) throw new NotFoundError();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mastery: who still has to reach the pass mark                              */
+/* -------------------------------------------------------------------------- */
+
+export interface BehindStudent {
+  studentId: string;
+  name: string;
+  hue: number;
+  /** Nothing started, a test running now, a graded attempt below the mark, or an answer the teacher has not read yet. */
+  state: "notStarted" | "inProgress" | "below" | "waiting";
+  attempts: number;
+  /** The best graded result so far. */
+  best: number | null;
+}
+
+export interface MasteryTest {
+  id: string;
+  title: string;
+  passingPercent: number;
+  /** Students who reached the pass mark, and everyone on the course. */
+  mastered: number;
+  total: number;
+  behind: BehindStudent[];
+}
+
+export interface MasteryCourse {
+  id: string;
+  title: string;
+  tests: MasteryTest[];
+}
+
+/**
+ * For each course of the signed-in mentor (or teacher, or admin) and each open test with a pass mark: who has not
+ * reached it yet. The list a mentor works through with the students in the room after the lesson.
+ */
+export async function listMastery(): Promise<MasteryCourse[]> {
+  const user = await assertPermission("attendance:mark");
+  const { courses, tests, enrollments, attempts, users } = await getStore();
+  const scope = user.role === "mentor" ? { mentorIds: user.id } : await instructorScope(user);
+  const mine = await courses.find(scope, { fields: ["id", "title"] });
+  if (!mine.length) return [];
+  const open = (await tests.find({ courseId: { $in: mine.map((c) => c.id) }, status: "published" }, { fields: LIST_FIELDS, sort: { createdAt: -1 } })) as TestHead[];
+  const graded = open.filter((t) => t.passingPercent);
+  if (!graded.length) return [];
+
+  const [roster, all] = await Promise.all([
+    enrollments.find({ courseId: { $in: mine.map((c) => c.id) } }, { fields: ["courseId", "studentId"] }),
+    attempts.find({ testId: { $in: graded.map((t) => t.id) } }).then(settle),
+  ]);
+  const people = new Map((await users.find({ id: { $in: [...new Set(roster.map((e) => e.studentId))] } }, { fields: ["id", "name", "hue"] })).map((p) => [p.id, p]));
+  const byTest = new Map([...groupBy(all, "testId")].map(([id, list]) => [id, groupBy(list, "studentId")]));
+
+  return mine.flatMap((c) => {
+    const students = roster.filter((e) => e.courseId === c.id).flatMap((e) => people.get(e.studentId) ?? []);
+    const rows = graded.filter((t) => t.courseId === c.id).map((t): MasteryTest => {
+      const attemptsOf = byTest.get(t.id) ?? new Map<string, AttemptRecord[]>();
+      let mastered = 0;
+      const behind: BehindStudent[] = [];
+      for (const p of students) {
+        const list = attemptsOf.get(p.id) ?? [];
+        const best = bestPercent(list, t.passingPercent);
+        if (isMastered(best, t.passingPercent)) {
+          mastered++;
+          continue;
+        }
+        const last = list[list.length - 1];
+        const state: BehindStudent["state"] = !last ? "notStarted" : last.status === "in_progress" ? "inProgress" : last.pending ? "waiting" : "below";
+        behind.push({ studentId: p.id, name: p.name, hue: p.hue, state, attempts: list.length, best });
+      }
+      // Those with a result below the mark come first (they need help), then those who have not tried.
+      const rank = { below: 0, waiting: 1, inProgress: 2, notStarted: 3 } as const;
+      behind.sort((a, b) => rank[a.state] - rank[b.state] || (a.best ?? 101) - (b.best ?? 101) || a.name.localeCompare(b.name));
+      return { id: t.id, title: t.title, passingPercent: t.passingPercent!, mastered, total: students.length, behind };
+    });
+    return rows.length ? [{ id: c.id, title: c.title, tests: rows }] : [];
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -478,8 +620,14 @@ export interface MyTestRow {
   questions: number;
   timeLimitMin: number;
   state: "open" | "inProgress" | "finished" | "stopped";
+  /** The best graded result so far (a retake can only improve it). */
   percent: number | null;
   pending: boolean;
+  attempts: number;
+  /** The pass mark is reached: nothing more to do on this test. */
+  mastered: boolean;
+  /** Below the pass mark and the test lets the student try again. */
+  canRetake: boolean;
 }
 
 export async function listMyTests(): Promise<MyTestRow[]> {
@@ -488,12 +636,14 @@ export async function listMyTests(): Promise<MyTestRow[]> {
   const courseIds = (await enrollments.find({ studentId: user.id }, { fields: ["courseId"] })).map((e) => e.courseId);
   if (!courseIds.length) return [];
   const rows = (await tests.find({ courseId: { $in: courseIds }, status: { $ne: "draft" } }, { fields: LIST_FIELDS, sort: { createdAt: -1 } })) as TestHead[];
-  const mine = new Map((await settle(await attempts.find({ studentId: user.id }))).map((a) => [a.testId, a]));
+  const byTest = groupBy(await settle(await attempts.find({ studentId: user.id })), "testId");
   const titles = await courseTitles(rows.map((t) => t.courseId));
   return rows.flatMap((t) => {
-    const a = mine.get(t.id);
+    const mine = byTest.get(t.id) ?? [];
+    const a = currentOf(mine);
     if (!a && t.status !== "published") return [];
     const done = a?.status === "finished";
+    const best = bestPercent(mine, t.passingPercent);
     return [{
       id: t.id,
       title: t.title,
@@ -501,8 +651,11 @@ export async function listMyTests(): Promise<MyTestRow[]> {
       questions: sizeOf(t),
       timeLimitMin: t.timeLimitMin,
       state: a ? (stateOf(a) as MyTestRow["state"]) : "open",
-      percent: done ? outcome(a, t.passingPercent).percent : null,
+      percent: done ? best : null,
       pending: !!done && a.pending,
+      attempts: mine.length,
+      mastered: isMastered(best, t.passingPercent),
+      canRetake: t.status === "published" && canRetake(retakeRule(t), summaries(mine, t.passingPercent)),
     }];
   });
 }
@@ -515,15 +668,17 @@ async function studentTest(testId: string) {
   const test = await tests.findOne({ id: testId });
   if (!test || test.status === "draft") throw new NotFoundError();
   if (!(await enrollments.count({ studentId: user.id, courseId: test.courseId }))) throw new NotFoundError();
-  const found = await attempts.findOne({ testId, studentId: user.id });
-  const attempt = found ? (await settle([found]))[0]! : null;
+  // Oldest first. A student has several attempts only on a test that allows retakes.
+  const mine = (await settle(await attempts.find({ testId, studentId: user.id }))).sort(byNo);
+  const attempt = currentOf(mine);
   if (!attempt && test.status !== "published") throw new NotFoundError();
-  return { user, test, attempt };
+  return { user, test, attempt, mine };
 }
 
 export async function getMyTest(testId: string) {
-  const { user, test, attempt } = await studentTest(testId);
+  const { user, test, attempt, mine } = await studentTest(testId);
   const titles = await courseTitles([test.courseId]);
+  const retakes = !!test.retakes && !!test.passingPercent;
   const info = {
     id: test.id,
     title: test.title,
@@ -531,6 +686,8 @@ export async function getMyTest(testId: string) {
     questions: sizeOf(test),
     timeLimitMin: test.timeLimitMin,
     passingPercent: test.passingPercent,
+    retakes,
+    maxAttempts: retakes ? test.maxAttempts : undefined,
     proctored: test.proctored,
     maxViolations: test.maxViolations,
   };
@@ -543,6 +700,7 @@ export async function getMyTest(testId: string) {
   const reveal =
     test.showAnswers === "submit" ||
     (test.showAnswers === "closed" && test.status === "closed" && (await settle(await attempts.find({ testId, status: "in_progress" }))).every((a) => a.status === "finished"));
+  const best = bestPercent(mine, test.passingPercent);
   return {
     info,
     student,
@@ -553,6 +711,13 @@ export async function getMyTest(testId: string) {
       total: attempt.total,
       pending: attempt.pending,
       ...outcome(attempt, test.passingPercent),
+      no: noOf(attempt),
+      attemptsUsed: mine.length,
+      bestPercent: best,
+      mastered: isMastered(best, test.passingPercent),
+      canRetake: test.status === "published" && canRetake(retakeRule(test), summaries(mine, test.passingPercent)),
+      // Which topics went well is no secret: it says nothing about which answers were right.
+      topics: topicBreakdown(test.questions, attempt),
       // Without the right to see the answers, the student gets the score only.
       review: reveal ? reviewOf(test.questions, attempt, true) : null,
     },
@@ -560,24 +725,29 @@ export async function getMyTest(testId: string) {
 }
 
 export async function startAttempt(testId: string): Promise<string> {
-  const { user, test, attempt } = await studentTest(testId);
-  if (attempt) return attempt.id;
+  const { user, test, attempt, mine } = await studentTest(testId);
+  // A running or finished attempt is just looked at again. Another one starts only for a first try, or for a retake
+  // the rules of the test allow (below the pass mark, last attempt graded, attempts left).
+  const retake = attempt !== null && test.status === "published" && canRetake(retakeRule(test), summaries(mine, test.passingPercent));
+  if (attempt && !retake) return attempt.id;
   if (test.status !== "published") throw new ExamError("notOpen");
   const { attempts } = await getStore();
   const items = layoutAttempt(test.questions, { shuffleQuestions: test.shuffleQuestions, shuffleOptions: test.shuffleOptions, perAttempt: test.questionsPerAttempt });
   const id = newId("at");
   const startedAt = Date.now();
+  // The highest number, not the count: the teacher may have deleted an earlier attempt.
+  const no = mine.reduce((n, a) => Math.max(n, noOf(a)), 0) + 1;
   try {
     await attempts.insert({
-      id, testId, courseId: test.courseId, studentId: user.id, status: "in_progress", items,
+      id, testId, courseId: test.courseId, studentId: user.id, no, status: "in_progress", items,
       answers: {}, texts: {}, violations: [], seen: false,
       startedAt: new Date(startedAt).toISOString(),
       deadlineAt: new Date(startedAt + test.timeLimitMin * 60_000).toISOString(),
       flagged: false, scored: false, total: items.length, autoScore: 0, score: 0, pending: false, grades: {},
     });
   } catch (err) {
-    // Two taps on "Start": the unique index keeps one attempt.
-    const other = await attempts.findOne({ testId, studentId: user.id }, { fields: ["id"] });
+    // Two taps on "Start": the unique index keeps one attempt per number.
+    const other = await attempts.findOne({ testId, studentId: user.id, no }, { fields: ["id"] });
     if (other) return other.id;
     throw err;
   }

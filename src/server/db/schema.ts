@@ -392,6 +392,13 @@ export interface TestRecord {
   status: TestStatus;
   timeLimitMin: number;
   passingPercent?: number;
+  /**
+   * Mastery: a student who is below the pass mark may try again (see canRetake), with a fresh random draw of questions
+   * when `questionsPerAttempt` is set. Only with a pass mark; absent or false = one attempt.
+   */
+  retakes?: boolean;
+  /** Attempts in all, the first one included; absent = until the pass mark is reached. Only with `retakes`. */
+  maxAttempts?: number;
   /** Each student gets this many random questions; absent = all of them. */
   questionsPerAttempt?: number;
   shuffleQuestions: boolean;
@@ -409,13 +416,15 @@ export interface TestRecord {
   publishedAt?: string;
 }
 
-/** One per student per test. Results are kept (no TTL): they are the student's progress history. */
+/** One per attempt: a student has several only on a test that allows retakes. Results are kept (no TTL): they are the student's progress history. */
 export interface AttemptRecord {
   id: string;
   testId: string;
   courseId: string;
   studentId: string;
   status: "in_progress" | "finished";
+  /** 1 for the first attempt, then 2, 3… Attempts from before retakes existed have none: that is 1. */
+  no?: number;
   items: AttemptItem[];
   /** question id → index into the question's options (not the shown position). */
   answers: Record<string, number>;

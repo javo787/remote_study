@@ -24,7 +24,7 @@ export default async function EditTestPage({ params }: { params: Promise<{ local
         testId={test.id}
         courses={courses}
         locked={test.locked}
-        initial={{ ...i, timeLimitMin: String(i.timeLimitMin), passingPercent: String(i.passingPercent ?? ""), questionsPerAttempt: String(i.questionsPerAttempt ?? ""), maxViolations: String(i.maxViolations) }}
+        initial={{ ...i, timeLimitMin: String(i.timeLimitMin), passingPercent: String(i.passingPercent ?? ""), retakes: !!i.retakes, maxAttempts: String(i.maxAttempts ?? ""), questionsPerAttempt: String(i.questionsPerAttempt ?? ""), maxViolations: String(i.maxViolations) }}
       />
     </>
   );

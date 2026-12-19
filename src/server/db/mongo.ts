@@ -56,6 +56,10 @@ class MongoCol<T> implements Col<T> {
 export async function ensureIndexes(db: Db) {
   const idx = (name: keyof Records, spec: Record<string, 1 | -1>, opts: { unique?: boolean; expireAfterSeconds?: number; partialFilterExpression?: Document } = {}) =>
     db.collection(name).createIndex(spec, opts);
+  // The old one-attempt-per-student index would refuse every retake. Dropping it is safe to repeat and fine when it is gone.
+  await db.collection("attempts").dropIndex("testId_1_studentId_1").catch((error: { codeName?: string }) => {
+    if (error.codeName !== "IndexNotFound" && error.codeName !== "NamespaceNotFound") throw error;
+  });
   await Promise.all([
     ...NAMES.filter((n) => n !== "saved").map((n) => idx(n, { id: 1 }, { unique: true })),
     idx("users", { email: 1 }, { unique: true }),
@@ -93,7 +97,9 @@ export async function ensureIndexes(db: Db) {
     idx("activity", { userId: 1, startedAt: -1 }),
     idx("activity", { expireAt: 1 }, { expireAfterSeconds: 0 }),
     idx("tests", { courseId: 1, status: 1 }),
-    idx("attempts", { testId: 1, studentId: 1 }, { unique: true }),
+    // One per attempt number: a student has several attempts only on a test that allows retakes. Attempts saved before
+    // that have no number and sort as null, which is still one per student and test.
+    idx("attempts", { testId: 1, studentId: 1, no: 1 }, { unique: true }),
     idx("attempts", { studentId: 1, status: 1 }),
     idx("joinCodes", { courseId: 1 }, { unique: true }),
     // One line per student per lesson; the second index serves a student's own register and the teacher's roster.
