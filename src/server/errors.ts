@@ -76,3 +76,11 @@ export class HubError extends Error {
     this.name = "HubError";
   }
 }
+
+/** A refusal while finishing a lesson. */
+export class ProgressError extends Error {
+  constructor(public readonly code: "tooFast") {
+    super(code);
+    this.name = "ProgressError";
+  }
+}

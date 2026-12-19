@@ -133,6 +133,8 @@ export interface Enrollment {
   enrolledAt: string;
   completedAt?: string;
   lastLessonId?: string;
+  /** When the "you have not studied for a few days" nudge went out, so it is not repeated every hour. */
+  nudgedAt?: string;
 }
 
 export interface LiveSession {
@@ -376,6 +378,7 @@ export type NotificationKind =
   | "attendance-absent"
   | "mentor-assigned"
   | "class-absences"
+  | "nudge-idle"
   | "teacher-approved"
   | "teacher-rejected"
   | "work-graded"

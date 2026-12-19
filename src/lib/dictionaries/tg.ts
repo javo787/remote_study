@@ -388,6 +388,10 @@ export const tg: DeepPartial<Dictionary> = {
         title: "Ғоибон дар дарс",
         body: "{course}: {title}. Дар ҳуҷра нестанд: {n}.",
       },
+      "nudge-idle": {
+        title: "Вақти таҳсил",
+        body: "{course}: дарси навбатӣ «{title}». Имрӯз як дарс кифоя аст.",
+      },
       "teacher-approved": {
         title: "Акнун шумо омӯзгор ҳастед",
         body: "Ариза тасдиқ шуд. Кабинети омӯзгорро кушоед.",
@@ -528,6 +532,24 @@ export const tg: DeepPartial<Dictionary> = {
     sideBody: "Дарсҳои мустақим, курсҳои сабтшуда ва бозгашти воқеӣ.",
   },
   student: {
+    today: {
+      title: "Имрӯз",
+      clear: "Имрӯз чизе шуморо интизор нест.",
+      clearHint: "Баракалло. Тақвимро барои пеш бинед ё аз китобхона чизе хонед.",
+      classLive: "Ҳозир идома дорад. Ментор пахшро оғоз мекунад.",
+      classAt: "{when} · {rel}",
+      live: "Зинда",
+      classBadge: "Дарс",
+      dueOn: "Мӯҳлат: {date}",
+      workKind: {
+        redo: "Аз нав кардан",
+        missing: "Гузашт",
+        due: "Мӯҳлат наздик",
+      },
+      lesson: "Дарс",
+      test: "Тест",
+      testInProgress: "Анҷом наёфт",
+    },
     overview: {
       greeting: "{greeting}, {name}",
       subtitle: "Ин аст вазъи омӯзиши шумо имрӯз.",
@@ -611,6 +633,9 @@ export const tg: DeepPartial<Dictionary> = {
       nextLesson: "Дарси навбатӣ",
       continue: "Идомаи дарс",
       markDone: "Дарсро анҷомёфта қайд кардан",
+      markDoneIn: "Баъд аз {n} дақ. қайд кунед",
+      watchFirst: "Аввал дарсро бинед: тугма тақрибан баъд аз нисфи дарозии дарс кушода мешавад.",
+      tooFast: "Ҳоло барвақт: аввал дарсро то охир бинед.",
       videoPlaceholder: "Видеои дарс дар ин ҷо пахш мешавад",
       upcoming: "Дарсҳои мустақими наздик",
       noUpcoming: "Ҳоло дарсе ба нақша гирифта нашудааст.",

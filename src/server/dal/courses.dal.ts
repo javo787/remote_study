@@ -5,7 +5,8 @@ import { getStore, newId, patch } from "@/server/db";
 import type { Course, CourseRecord, CourseFormat, CourseStatus, Enrollment, LessonKind, Module } from "@/server/db/schema";
 import { courseMinutes, lessonCount } from "@/server/db/schema";
 import { notifyUsers } from "@/server/notify";
-import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { lessonReadyAt, waitMinutes } from "@/lib/pace";
+import { ForbiddenError, NotFoundError, ProgressError } from "@/server/errors";
 import { attendanceByStudent, attendanceOf, type StudentAttendanceDto } from "./attendance.dal";
 import { LISTED_INSTRUCTORS, NOT_RESOLD, canManageInstructor, instructorScope } from "./_scope";
 import { COURSE_CARD_FIELDS, loadUsers, lookupFor, toCourseDto, toPerson, progressOf, type CourseCard, type CourseDto, type PersonDto } from "./dto";
@@ -218,6 +219,8 @@ export interface StudentCourseDetail {
   completedAt?: string;
   modules: Array<{ id: string; title: string; minutes: number; lessons: LessonView[] }>;
   nextLesson?: LessonView;
+  /** Minutes before "done" can be pressed for the next lesson (it must take about as long as the lesson). */
+  nextLessonWaitMin: number;
   sessions: Array<{ id: string; title: string; startsAt: string; durationMin: number; status: string }>;
   /** What the mentor in the room has marked for this student. */
   attendance: StudentAttendanceDto;
@@ -259,6 +262,7 @@ export async function getStudentCourse(courseId: string): Promise<StudentCourseD
     completedAt: enrollment.completedAt,
     modules,
     nextLesson: modules.flatMap((m) => m.lessons).find((l) => l.current),
+    nextLessonWaitMin: await waitForNext(user.id, enrollment, modules.flatMap((m) => m.lessons).find((l) => l.current), now),
     sessions: upcoming
       .filter((s) => new Date(s.startsAt).getTime() > now - 3600_000)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
@@ -544,6 +548,19 @@ export interface LessonProgress {
   completed: boolean;
 }
 
+/** When the lesson the student is on became the current one: their last finished lesson in this course, or the day they joined. */
+async function currentSince(studentId: string, enrollment: Pick<Enrollment, "courseId" | "enrolledAt">): Promise<string> {
+  const { lessonLog } = await getStore();
+  const last = (await lessonLog.find({ studentId, courseId: enrollment.courseId }, { fields: ["at"] })).map((l) => l.at).sort().at(-1);
+  return last && last > enrollment.enrolledAt ? last : enrollment.enrolledAt;
+}
+
+/** Minutes until the student may mark their current lesson done (0 when they already may). */
+async function waitForNext(studentId: string, enrollment: Pick<Enrollment, "courseId" | "enrolledAt">, lesson: { durationMin: number } | undefined, now: number): Promise<number> {
+  if (!lesson) return 0;
+  return waitMinutes(lessonReadyAt(await currentSince(studentId, enrollment), lesson.durationMin), now);
+}
+
 /**
  * The student finishes the lesson they are on. Lessons go in order (the page already marks one as "current"), so
  * skipping ahead is refused and a second tap on the same lesson changes nothing. Finishing the last one stamps the
@@ -568,6 +585,9 @@ export async function completeLesson(courseId: string, lessonId: string, now = n
   if (at > enrollment.lessonsDone) throw new ForbiddenError("order");
 
   const lesson = lessons[at]!;
+  // "Done" must take about as long as the lesson (see lib/pace): the clock runs from when this lesson became the current one.
+  const since = await currentSince(user.id, enrollment);
+  if (now.getTime() < lessonReadyAt(since, lesson.durationMin)) throw new ProgressError("tooFast");
   const done = enrollment.lessonsDone + 1;
   // The filter on `lessonsDone` makes two taps at once count once: the loser matches nothing.
   const won = await enrollments.update(

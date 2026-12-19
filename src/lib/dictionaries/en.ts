@@ -341,6 +341,10 @@ export const en = {
         title: "Absences at a lesson",
         body: "{course}: {title}. {n} not in the room.",
       },
+      "nudge-idle": {
+        title: "Time to study",
+        body: "{course}: your next lesson is «{title}». Just one lesson today.",
+      },
       "teacher-approved": {
         title: "You are a teacher now",
         body: "Your application was approved. Open your teacher area.",
@@ -460,6 +464,24 @@ export const en = {
     sideBody: "Live classes, recorded courses and real feedback.",
   },
   student: {
+    today: {
+      title: "Today",
+      clear: "Nothing is waiting for you today.",
+      clearHint: "Well done. Look ahead in the calendar, or read something from the library.",
+      classLive: "On now. Your mentor starts the broadcast.",
+      classAt: "{when} · {rel}",
+      live: "Live",
+      classBadge: "Class",
+      dueOn: "Due {date}",
+      workKind: {
+        redo: "Redo",
+        missing: "Late",
+        due: "Due soon",
+      },
+      lesson: "Lesson",
+      test: "Test",
+      testInProgress: "Unfinished",
+    },
     overview: {
       greeting: "{greeting}, {name}",
       subtitle: "Here is where your learning stands today.",
@@ -512,6 +534,9 @@ export const en = {
       nextLesson: "Next lesson",
       continue: "Continue lesson",
       markDone: "Mark lesson as done",
+      markDoneIn: "Mark done in {n} min",
+      watchFirst: "Watch the lesson first: the button opens after about half of its length.",
+      tooFast: "Not yet: finish watching the lesson first.",
       videoPlaceholder: "Lesson video plays here",
       upcoming: "Upcoming live sessions",
       noUpcoming: "No sessions scheduled right now.",
