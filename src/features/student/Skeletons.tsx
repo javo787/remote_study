@@ -33,18 +33,3 @@ export function OverviewSkeleton() {
     </div>
   );
 }
-
-/** Shown at once while any student page is being read on the server (navigation feels instant). */
-export function PageSkeleton() {
-  return (
-    <div role="status" aria-busy="true" aria-live="polite">
-      <Skeleton className="h-9 w-64 max-w-full" />
-      <Skeleton className="mt-3 h-4 w-96 max-w-full" />
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-40 rounded-3xl" />
-        ))}
-      </div>
-    </div>
-  );
-}

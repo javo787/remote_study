@@ -11,6 +11,9 @@ export interface FindOptions {
   fields?: readonly string[];
 }
 
+/** One stage of an aggregation pipeline (`$match`, `$group`, `$count`, `$sort`, `$limit`…), in MongoDB syntax. */
+export type Stage = Record<string, unknown>;
+
 export interface Change {
   $set?: Record<string, unknown>;
   $unset?: Record<string, true>;
@@ -28,6 +31,12 @@ export interface Col<T> {
   update(filter: Filter, change: Change, opts?: { many?: boolean }): Promise<number>;
   remove(filter: Filter, opts?: { many?: boolean }): Promise<number>;
   distinct<K extends keyof T & string>(field: K, filter?: Filter): Promise<Array<T[K]>>;
+  /**
+   * Counting and grouping inside the database, so a page that needs a number does not read every document behind it.
+   * Rows come back as the pipeline shapes them (a `$group` row keeps its key in `_id`). `$count` over nothing returns
+   * no row (in both stores, as in MongoDB), so read it as `rows[0]?.n ?? 0`.
+   */
+  aggregate<R = Record<string, unknown>>(pipeline: readonly Stage[]): Promise<R[]>;
 }
 
 export type Store = { [K in keyof Records]: Col<Records[K]> };

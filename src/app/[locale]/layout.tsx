@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "../globals.css";
+import { NavProgress } from "@/components/layout/NavProgress";
 import { Providers } from "@/components/layout/Providers";
 import { PwaBoot } from "@/features/pwa/PwaBoot";
 import { CAPTURE_SCRIPT } from "@/features/pwa/useInstall";
@@ -42,6 +43,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       </head>
       <body className="min-h-dvh">
         <PwaBoot />
+        <NavProgress />
         <Providers locale={locale} dictionary={getDictionary(locale)}>
           {children}
         </Providers>

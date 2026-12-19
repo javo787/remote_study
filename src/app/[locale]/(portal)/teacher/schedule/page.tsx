@@ -7,6 +7,7 @@ import { CalendarView } from "@/features/calendar/CalendarView";
 import { NewSessionModal } from "@/features/calendar/TeacherControls";
 import { SessionsTable } from "@/features/calendar/TeacherTables";
 import { todayKey } from "@/lib/date";
+import { pickNextLessons } from "@/lib/next-lessons";
 import { getDictionary, withLocale } from "@/lib/i18n";
 import { listTeacherCourseOptions, listTeacherSessions } from "@/server/dal/calendar.dal";
 import { resolveLocale } from "@/server/locale";
@@ -24,7 +25,7 @@ export default async function TeacherSchedulePage({ params, searchParams }: { pa
   return (
     <>
       <PageHeader title={t.teacher.schedule.title} subtitle={t.teacher.schedule.subtitle} actions={courses.length > 0 ? <NewSessionModal courses={courses} today={todayKey()} /> : undefined} />
-      <NextLessons locale={locale} />
+      <NextLessons locale={locale} lessons={pickNextLessons(sessions).map((s) => ({ id: s.id, title: s.title, courseTitle: s.courseTitle, startsAt: s.startsAt, meetingUrl: s.meetingUrl }))} />
       <CalendarView locale={locale} basePath={withLocale(locale, "/teacher/schedule")} searchParams={await searchParams} courseHref={(id) => withLocale(locale, `/teacher/courses/${id}`)} />
       <section className="mt-8">
         <SectionTitle title={t.teacher.schedule.tabs.live} />
