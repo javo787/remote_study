@@ -66,7 +66,11 @@ export async function ensureIndexes(db: Db) {
     idx("courses", { instructorId: 1, status: 1 }),
     idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
     idx("enrollments", { courseId: 1 }),
+    // The "has not studied for days" scan looks at unfinished enrolments by age.
+    idx("enrollments", { completedAt: 1, enrolledAt: 1 }),
     idx("sessions", { courseId: 1, startsAt: 1 }),
+    // The reminder job: lessons that should be over (closeFinishedSessions) and the next class of a student.
+    idx("sessions", { status: 1, startsAt: 1 }),
     idx("courses", { mentorIds: 1 }),
     idx("courses", { resellerId: 1 }, { partialFilterExpression: { resellerId: { $type: "string" } } }),
     // Only people on a team have a lead; the team list of a senior teacher is one lookup on this key.

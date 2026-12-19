@@ -4,6 +4,7 @@ import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import { ForbiddenError } from "@/server/errors";
 import { getStreak } from "./calendar.dal";
+import { myCourseDocs, myEnrollments, myLessonLog } from "./_mine";
 import { listMyAssignments } from "./homework.dal";
 import { listMyTests } from "./tests.dal";
 
@@ -30,16 +31,16 @@ export interface TodayDto {
 export async function getStudentToday(now = Date.now()): Promise<TodayDto> {
   const user = await assertPermission("calendar:view");
   if (user.role !== "student") throw new ForbiddenError();
-  const { enrollments, courses, sessions, lessonLog } = await getStore();
+  const { sessions } = await getStore();
 
-  const mine = await enrollments.find({ studentId: user.id });
+  const mine = await myEnrollments(user.id);
   const courseIds = mine.map((e) => e.courseId);
   const [docs, nearby, log, assignments, exams, streak] = await Promise.all([
-    courseIds.length ? courses.find({ id: { $in: courseIds } }) : [],
+    myCourseDocs(user.id),
     courseIds.length
       ? sessions.find({ courseId: { $in: courseIds }, status: { $in: ["scheduled", "live"] }, startsAt: { $lte: new Date(now + CLASS_LOOKAHEAD_HOURS * 3_600_000).toISOString() } }, { fields: ["id", "title", "courseId", "startsAt", "durationMin"] })
       : [],
-    lessonLog.find({ studentId: user.id }, { fields: ["courseId", "at"] }),
+    myLessonLog(user.id),
     listMyAssignments(now),
     listMyTests(),
     getStreak(),
