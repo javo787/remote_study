@@ -327,6 +327,7 @@ export const en = {
       privacyNote: "We respect your privacy. Unsubscribe anytime.",
       subscribed: "Thanks! You are on the list.",
       tagline: ["Learn.", "Grow.", "Succeed."],
+      social: "Follow us",
       secure: "Secure learning",
       lifetime: "Lifetime access",
       anywhere: "Learn anywhere",

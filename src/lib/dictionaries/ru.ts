@@ -316,6 +316,7 @@ export const ru: DeepPartial<Dictionary> = {
       subscribe: "Подписаться",
       privacyNote: "Мы уважаем вашу приватность. Отписаться можно в любой момент.",
       tagline: ["Учись.", "Расти.", "Достигай."],
+      social: "Мы в соцсетях",
       secure: "Безопасное обучение",
       lifetime: "Доступ навсегда",
       anywhere: "Учитесь где угодно",
