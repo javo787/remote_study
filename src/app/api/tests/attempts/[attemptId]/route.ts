@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { LIMITS } from "@/lib/exam/limits";
+import { rateLimit } from "@/server/rate-limit";
 import { markSeen, openAttempt, reportViolation, saveAnswers, submitAttempt } from "@/server/dal/tests.dal";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ att
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return new NextResponse(null, { status: 400 });
   const { attemptId } = await params;
+  // Keyed by attempt, not by address: a whole hub room shares one IP. Autosave runs about once a second at most.
+  if (!(await rateLimit(`exam:${attemptId.slice(0, 64)}`, 240, 60)).ok) return new NextResponse(null, { status: 429, headers: { "Retry-After": "60" } });
   const msg = parsed.data;
 
   try {

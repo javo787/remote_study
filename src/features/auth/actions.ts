@@ -13,6 +13,7 @@ import { localAuthEnabled } from "@/server/firebase-config";
 import { removePushToken } from "@/server/dal/notifications.dal";
 import { findUserByEmail, registerUser } from "@/server/dal/users.dal";
 import { PUSH_COOKIE } from "@/server/push-cookie";
+import { clientIp, rateLimit } from "@/server/rate-limit";
 import type { ActionResult, Locale } from "@/types";
 import { forgotSchema, loginSchema, registerSchema } from "./schema";
 
@@ -23,6 +24,14 @@ export async function loginAction(locale: Locale, next: string | undefined, _pre
   const values = formValues(formData);
   const parsed = loginSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values: { email: values.email ?? "" } };
+
+  // Password guessing: a few tries per address from one place, and a looser cap per place (a hub room shares one IP).
+  const ip = await clientIp();
+  const [perEmail, perIp] = await Promise.all([
+    rateLimit(`login:${ip}:${parsed.data.email}`, 10, 15 * 60),
+    rateLimit(`login-ip:${ip}`, 100, 15 * 60),
+  ]);
+  if (!perEmail.ok || !perIp.ok) return { ok: false, error: "tooMany", values: { email: parsed.data.email } };
 
   const known = await findUserByEmail(parsed.data.email);
   if (known?.status === "suspended") return { ok: false, error: "suspended", values: { email: parsed.data.email } };
@@ -45,6 +54,7 @@ export async function registerAction(locale: Locale, _prev: State, formData: For
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values: echo };
 
   const { firstName, lastName, email, password } = parsed.data;
+  if (!(await rateLimit(`register-ip:${await clientIp()}`, 30, 60 * 60)).ok) return { ok: false, error: "tooMany", values: echo };
   const created = await registerUser({ name: `${firstName} ${lastName}`, email, password });
   if (!created) return { ok: false, error: "exists", fieldErrors: { email: ["exists"] }, values: echo };
 
@@ -87,6 +97,8 @@ export async function firebaseSignInAction(input: {
   if (localAuthEnabled() || !isLocale(input.locale)) return { ok: false, error: "generic" };
   const parsed = firebaseSignInSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "generic" };
+
+  if (!(await rateLimit(`firebase-signin-ip:${await clientIp()}`, 100, 15 * 60)).ok) return { ok: false, error: "tooMany" };
 
   const resolved = await resolveFirebaseSignIn(parsed.data);
   if (!resolved.ok) return { ok: false, error: resolved.reason === "invalidToken" || resolved.reason === "noEmail" ? "generic" : resolved.reason };

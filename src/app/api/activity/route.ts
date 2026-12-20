@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { auth } from "@/server/auth";
+import { rateLimit } from "@/server/rate-limit";
 import { recordHeartbeat } from "@/server/dal/activity.dal";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   const user = session?.user;
   if (!user?.id || !user.role) return new NextResponse(null, { status: 401 });
+
+  // One beat per tab every 30 s; this leaves room for many tabs and refuses a script that floods the log.
+  if (!(await rateLimit(`activity:${user.id}`, 30, 60)).ok) return new NextResponse(null, { status: 429, headers: { "Retry-After": "60" } });
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return new NextResponse(null, { status: 400 });

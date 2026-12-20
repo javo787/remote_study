@@ -5,6 +5,7 @@ import { GUARD_REASONS, type GuardReason } from "@/lib/exam/guard";
 import { parseImport } from "@/lib/exam/import";
 import { LIMITS } from "@/lib/exam/limits";
 import { assertPermission, getCurrentUser, type SessionUser } from "@/server/auth";
+import { rateLimit } from "@/server/rate-limit";
 import { getStore, newId } from "@/server/db";
 import type { AnswerVisibility, AttemptRecord, TestRecord, TestStatus } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
@@ -20,7 +21,7 @@ import type { Role } from "@/types";
 
 /** A rule of the test was broken; `code` is a key of the dictionary's `tests.errors`. */
 export class ExamError extends Error {
-  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished") {
+  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished" | "rateLimited") {
     super(code);
     this.name = "ExamError";
   }
@@ -569,6 +570,8 @@ async function addEnrollment(student: { id: string; name: string }, course: Join
 export async function joinCourse(rawCode: string, onlyCourseId?: string): Promise<{ courseTitle: string }> {
   const user = await assertPermission("test:take");
   if (user.role !== "student") throw new ExamError("notStudent");
+  // Guessing codes: a student joins a course or two, never ten in ten minutes.
+  if (!(await rateLimit(`join:${user.id}`, 10, 10 * 60)).ok) throw new ExamError("rateLimited");
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const { joinCodes, courses } = await getStore();
   const found = code ? await joinCodes.findOne({ id: code }) : null;

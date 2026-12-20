@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, detectLocale, isLocale, splitLocale } from "@/lib/i18n";
 import { AREA_ROLES } from "@/lib/rbac";
+import { buildCsp } from "@/lib/csp";
 
 /**
  * Edge-safe first line of defence:
@@ -37,6 +38,10 @@ export function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next();
+  res.headers.set("Content-Security-Policy", buildCsp({
+      dev: process.env.NODE_ENV !== "production",
+      env: { S3_ENDPOINT: process.env.S3_ENDPOINT, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN },
+    }));
   if (req.cookies.get(LOCALE_COOKIE)?.value !== locale) {
     res.cookies.set(LOCALE_COOKIE, locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   }
