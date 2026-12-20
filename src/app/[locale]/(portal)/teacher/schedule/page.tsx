@@ -26,7 +26,7 @@ export default async function TeacherSchedulePage({ params, searchParams }: { pa
     <>
       <PageHeader title={t.teacher.schedule.title} subtitle={t.teacher.schedule.subtitle} actions={courses.length > 0 ? <NewSessionModal courses={courses} today={todayKey()} /> : undefined} />
       <NextLessons locale={locale} lessons={pickNextLessons(sessions).map((s) => ({ id: s.id, title: s.title, courseTitle: s.courseTitle, startsAt: s.startsAt, meetingUrl: s.meetingUrl }))} />
-      <CalendarView locale={locale} basePath={withLocale(locale, "/teacher/schedule")} searchParams={await searchParams} courseHref={(id) => withLocale(locale, `/teacher/courses/${id}`)} />
+      <CalendarView locale={locale} basePath={withLocale(locale, "/teacher/schedule")} searchParams={await searchParams} area="teacher" />
       <section className="mt-8">
         <SectionTitle title={t.teacher.schedule.tabs.live} />
         {courses.length === 0 ? <EmptyState icon={<CalendarPlus />} title={t.teacher.courses.empty} /> : <SessionsTable sessions={sessions} locale={locale} />}

@@ -1,9 +1,8 @@
 import "server-only";
-import { addDays, dayKey, todayKey } from "@/lib/date";
+import { addDays, dayKey, todayKey, zonedToInstant } from "@/lib/date";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import { parseMeetingUrl } from "@/lib/meeting-url";
-import { submissionState } from "@/server/db/schema";
 import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
@@ -11,6 +10,8 @@ import { notifyUsers } from "@/server/notify";
 import { myCourseDocs, myEnrollments, myLessonLog } from "./_mine";
 import { ASSIGNMENT_REMINDER_HOURS, SESSION_REMINDER_MIN } from "@/server/reminders";
 import { attendanceCounts } from "./attendance.dal";
+import { submissionState } from "@/server/db/schema";
+import { workStatus, type WorkStatus } from "./homework.dal";
 
 export interface CalendarEventDto {
   id: string;
@@ -22,7 +23,10 @@ export interface CalendarEventDto {
   at: string;
   durationMin?: number;
   submitted?: boolean;
+  /** For a session: scheduled | live | ended. For an assignment: open | closed. */
   status?: string;
+  /** Students only: where their own work on an assignment stands. */
+  work?: WorkStatus;
 }
 
 /** id → title for a set of courses (one `$in` query). */
@@ -42,62 +46,92 @@ async function visibleCourseIds() {
   return { user, ids: (await courses.find(scope, { fields: ["id"] })).map((c) => c.id) };
 }
 
-export async function getCalendarEvents(fromKey: string, toKey: string): Promise<CalendarEventDto[]> {
-  const { user, ids } = await visibleCourseIds();
-  const inRange = (iso: string) => {
-    const k = dayKey(new Date(iso));
-    return k >= fromKey && k <= toKey;
-  };
+/** How far ahead "Upcoming" looks, and how wide one combined read may get before two separate reads are cheaper. */
+export const UPCOMING_DAYS = 60;
+const MAX_COMBINED_DAYS = 150;
+const DAY_MS = 86_400_000;
+
+/** [start of fromKey, start of the day after toKey) in the app's time zone, as ISO instants the database can compare. */
+const instantRange = (fromKey: string, toKey: string) => ({ $gte: zonedToInstant(fromKey, 0, 0).toISOString(), $lt: zonedToInstant(addDays(toKey, 1), 0, 0).toISOString() });
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY_MS);
+
+/**
+ * Every event in [fromKey, toKey], read with the date range in the query itself. It used to read all the sessions and all
+ * the assignments of every course and cut them in memory: a year of classes for a senior teacher's whole team on every
+ * click of "next week".
+ */
+async function loadEvents(user: { id: string; role: string }, ids: string[], titles: Map<string, string>, fromKey: string, toKey: string): Promise<CalendarEventDto[]> {
   const { sessions, assignments, submissions } = await getStore();
+  const range = instantRange(fromKey, toKey);
   const [sess, assigns, log] = await Promise.all([
-    ids.length ? sessions.find({ courseId: { $in: ids } }) : [],
-    ids.length ? assignments.find({ courseId: { $in: ids } }) : [],
+    ids.length ? sessions.find({ courseId: { $in: ids }, startsAt: range }) : [],
+    ids.length ? assignments.find({ courseId: { $in: ids }, dueAt: range }) : [],
     user.role === "student" ? myLessonLog(user.id) : [],
   ]);
-  const visibleAssigns = assigns.filter((a) => inRange(a.dueAt));
-  // "Handed in" means waiting for the teacher or already graded; a piece sent back for a redo is still the student's to do.
-  const submitted =
-    user.role === "student" && visibleAssigns.length
-      ? new Set(
-          (await submissions.find({ studentId: user.id, assignmentId: { $in: visibleAssigns.map((a) => a.id) } }, { fields: ["assignmentId", "state", "score"] }))
-            .filter((s) => submissionState(s) !== "returned")
-            .map((s) => s.assignmentId),
-        )
-      : new Set<string>();
-  const titles = user.role === "student" ? new Map((await myCourseDocs(user.id)).map((c) => [c.id, c.title])) : await titlesFor(ids);
+  const mine =
+    user.role === "student" && assigns.length ? new Map((await submissions.find({ studentId: user.id, assignmentId: { $in: assigns.map((a) => a.id) } }, { fields: ["assignmentId", "state", "score"] })).map((s) => [s.assignmentId, s])) : new Map();
   const title = (id: string) => titles.get(id) ?? "";
+  const now = Date.now();
 
   const events: CalendarEventDto[] = [];
   for (const s of sess) {
-    if (s.status === "cancelled" || !inRange(s.startsAt)) continue;
+    if (s.status === "cancelled") continue;
     events.push({ id: s.id, kind: "session", title: s.title, courseId: s.courseId, courseTitle: title(s.courseId), at: s.startsAt, durationMin: s.durationMin, status: s.status });
   }
-  for (const a of visibleAssigns) {
-    events.push({
-      id: a.id,
-      kind: "assignment",
-      title: a.title,
-      courseId: a.courseId,
-      courseTitle: title(a.courseId),
-      at: a.dueAt,
-      submitted: user.role === "student" ? submitted.has(a.id) : undefined,
-      status: a.status,
-    });
+  for (const a of assigns) {
+    const student = user.role === "student";
+    const work = student ? workStatus(a, mine.get(a.id), now) : undefined;
+    // "Handed in" means waiting for the teacher or already graded; a piece sent back for a redo is still the student's to do.
+    events.push({ id: a.id, kind: "assignment", title: a.title, courseId: a.courseId, courseTitle: title(a.courseId), at: a.dueAt, submitted: student ? work === "submitted" || work === "graded" : undefined, status: a.status, ...(work ? { work } : {}) });
   }
   for (const l of log) {
-    if (!inRange(l.at)) continue;
+    if (l.at < range.$gte || l.at >= range.$lt || !ids.includes(l.courseId)) continue;
     events.push({ id: l.id, kind: "lesson", title: l.title, courseId: l.courseId, courseTitle: title(l.courseId), at: l.at, durationMin: l.durationMin });
   }
   return events.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export async function getUpcomingEvents(limit = 6): Promise<CalendarEventDto[]> {
-  const from = todayKey();
-  const events = await getCalendarEvents(from, addDays(from, 60));
-  const now = Date.now() - 30 * 60_000;
-  return events
-    .filter((e) => e.kind !== "lesson" && new Date(e.at).getTime() >= now && !e.submitted && e.status !== "closed")
-    .slice(0, limit);
+/** What still needs doing, soonest first: no finished lessons, nothing handed in, no closed assignments, nothing that ended long ago. */
+const pickUpcoming = (events: CalendarEventDto[], limit: number, now: number) => events.filter((e) => e.kind !== "lesson" && Date.parse(e.at) >= now - 30 * 60_000 && !e.submitted && e.status !== "closed").slice(0, limit);
+
+export interface CalendarBundle {
+  /** Inside [fromKey, toKey]. */
+  events: CalendarEventDto[];
+  upcoming: CalendarEventDto[];
+  /** Courses the viewer has, for the filter. */
+  courses: Array<{ id: string; title: string }>;
+}
+
+/**
+ * One call for the whole calendar page: the events of the period being looked at, the "Upcoming" list and the courses
+ * for the filter. When the period is near today the two are read together in one query instead of two (they used to
+ * read the same sessions and assignments twice). `courseId` narrows both to one course; an id the viewer does not have
+ * is ignored, not an error.
+ */
+export async function getCalendarBundle(input: { fromKey: string; toKey: string; courseId?: string; upcomingLimit?: number }): Promise<CalendarBundle> {
+  const { user, ids } = await visibleCourseIds();
+  const titles = user.role === "student" ? new Map((await myCourseDocs(user.id)).map((c) => [c.id, c.title])) : await titlesFor(ids);
+  const courses = ids.map((id) => ({ id, title: titles.get(id) ?? "" })).sort((a, b) => a.title.localeCompare(b.title));
+  const shown = input.courseId && ids.includes(input.courseId) ? [input.courseId] : ids;
+
+  const limit = input.upcomingLimit ?? 6;
+  const today = todayKey();
+  const horizon = addDays(today, UPCOMING_DAYS);
+  const lo = input.fromKey < today ? input.fromKey : today;
+  const hi = input.toKey > horizon ? input.toKey : horizon;
+  const inView = (e: CalendarEventDto) => {
+    const k = dayKey(new Date(e.at));
+    return k >= input.fromKey && k <= input.toKey;
+  };
+
+  if (limit === 0) return { events: await loadEvents(user, shown, titles, input.fromKey, input.toKey), upcoming: [], courses };
+  if (daysBetween(lo, hi) <= MAX_COMBINED_DAYS) {
+    const all = await loadEvents(user, shown, titles, lo, hi);
+    return { events: all.filter(inView), upcoming: pickUpcoming(all, limit, Date.now()), courses };
+  }
+  // Looking far from today (a year back, say): two small reads beat one huge one.
+  const [events, ahead] = await Promise.all([loadEvents(user, shown, titles, input.fromKey, input.toKey), loadEvents(user, shown, titles, today, horizon)]);
+  return { events, upcoming: pickUpcoming(ahead, limit, Date.now()), courses };
 }
 
 export async function getStreak(): Promise<{ days: number; last7: boolean[] }> {

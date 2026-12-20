@@ -15,7 +15,7 @@ export default async function StudentCalendarPage({ params, searchParams }: { pa
   return (
     <>
       <PageHeader title={t.calendar.title} subtitle={t.calendar.subtitle} />
-      <CalendarView locale={locale} basePath={withLocale(locale, "/dashboard/calendar")} searchParams={await searchParams} courseHref={(id) => withLocale(locale, `/dashboard/courses/${id}`)} />
+      <CalendarView locale={locale} basePath={withLocale(locale, "/dashboard/calendar")} searchParams={await searchParams} area="student" />
     </>
   );
 }

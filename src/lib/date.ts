@@ -85,8 +85,11 @@ export function addMonths(key: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** A real calendar day: "2027-02-30" has the right shape, but it is not a day (JavaScript would quietly roll it into March). */
 export function isValidKey(key: string | undefined | null): key is string {
-  return !!key && /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyToDate(key).getTime());
+  if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const d = keyToDate(key);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === key;
 }
 
 export function formatKey(key: string, locale: Locale, opts: Intl.DateTimeFormatOptions): string {
