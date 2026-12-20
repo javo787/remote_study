@@ -4,6 +4,7 @@ import { formatHourLabel, formatKey, formatTime, todayKey, zoned } from "@/lib/d
 import { getDictionary } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
+import { CheckMark, checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon } from "./EventChip";
 
 const FIRST_HOUR = 7;
@@ -128,6 +129,7 @@ export function WeekTimeGrid({
                       <span className="flex items-center gap-1 font-semibold">
                         <EventIcon kind={p.event.kind} className="size-3" />
                         <span className="truncate">{p.event.title}</span>
+                        {p.event.check && <CheckMark check={p.event.check} locale={locale} className="ms-auto size-3 shrink-0" />}
                       </span>
                       <span className="block truncate opacity-80">
                         {formatTime(p.event.at, locale)}
@@ -136,11 +138,11 @@ export function WeekTimeGrid({
                     </>
                   );
                   return href ? (
-                    <Link key={p.event.id} href={href} className={cls} style={style} title={`${p.event.title} — ${p.event.courseTitle}`}>
+                    <Link key={p.event.id} href={href} className={cls} style={style} title={`${p.event.title} — ${p.event.courseTitle}${p.event.check ? ` — ${checkLabel(p.event.check, locale)}` : ""}`}>
                       {body}
                     </Link>
                   ) : (
-                    <div key={p.event.id} className={cls} style={style} title={`${p.event.title} — ${p.event.courseTitle}`}>
+                    <div key={p.event.id} className={cls} style={style} title={`${p.event.title} — ${p.event.courseTitle}${p.event.check ? ` — ${checkLabel(p.event.check, locale)}` : ""}`}>
                       {body}
                     </div>
                   );

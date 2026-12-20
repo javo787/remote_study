@@ -7,6 +7,7 @@ import { formatDate, formatTime } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale, Role } from "@/types";
+import { checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon } from "./EventChip";
 
 export function UpcomingEvents({ events, locale, role, courseHref }: { events: CalendarEventDto[]; locale: Locale; role: Role; courseHref: (courseId: string) => string }) {
@@ -35,6 +36,17 @@ export function UpcomingEvents({ events, locale, role, courseHref }: { events: C
                     </p>
                   </div>
                 </div>
+                {e.kind === "session" && e.check && (
+                  <div className="mt-2 ps-11">
+                    {role === "student" && e.check.kind === "mine" && (e.check.state === "open" || e.check.state === "inProgress") ? (
+                      <ButtonLink href={withLocale(locale, `/dashboard/tests/${e.check.testId}`)} size="sm" variant="soft">
+                        {checkLabel(e.check, locale)}
+                      </ButtonLink>
+                    ) : (
+                      <p className="text-xs font-medium text-ink-2">{checkLabel(e.check, locale)}</p>
+                    )}
+                  </div>
+                )}
                 {e.kind === "assignment" && role === "student" && (
                   <div className="mt-3 ps-11">
                     <ButtonLink href={withLocale(locale, `/dashboard/assignments/${e.id}`)} size="sm" variant="soft">

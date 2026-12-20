@@ -19,11 +19,14 @@ export async function CalendarView({
   basePath,
   searchParams,
   courseHref,
+  sessionHref,
 }: {
   locale: Locale;
   basePath: string;
   searchParams: Record<string, string | undefined>;
   courseHref: (courseId: string) => string;
+  /** Where a click on a lesson goes, when it is not the course (the teacher's calendar opens the lesson's own screen). */
+  sessionHref?: (sessionId: string) => string;
 }) {
   const t = getDictionary(locale);
   const user = await verifySession(locale);
@@ -51,7 +54,7 @@ export async function CalendarView({
     view === "week"
       ? `${formatKey(keys[0]!, locale, { month: "short", day: "numeric" })} – ${formatKey(keys[6]!, locale, { month: "short", day: "numeric", year: "numeric" })}`
       : formatKey(anchor, locale, { month: "long", year: "numeric" });
-  const eventHref = (e: CalendarEventDto) => (e.kind === "lesson" ? null : courseHref(e.courseId));
+  const eventHref = (e: CalendarEventDto) => (e.kind === "lesson" ? null : e.kind === "session" && sessionHref ? sessionHref(e.id) : courseHref(e.courseId));
   const iconBtn = "inline-flex size-9 items-center justify-center rounded-xl text-ink-2 ring-1 ring-line transition hover:bg-raised";
 
   return (

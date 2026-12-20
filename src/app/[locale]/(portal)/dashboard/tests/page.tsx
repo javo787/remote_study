@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
+import { MyChecks } from "@/features/check/MyChecks";
 import { JoinCourseButton, JoinCourseCard } from "@/features/tests/StudentControls";
 import { STATUS_TONES } from "@/features/tests/views";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
@@ -20,12 +21,14 @@ export default async function MyTestsPage({ params }: { params: Promise<{ locale
   const locale = await resolveLocale(params);
   await requireRole(["student"], locale);
   const t = getDictionary(locale).tests;
+  const afterLesson = getDictionary(locale).check.badge;
   const [tests, enrolled] = await Promise.all([listMyTests(), hasCourse()]);
 
   return (
     <>
       <PageHeader title={t.title} subtitle={t.studentSubtitle} actions={enrolled ? <JoinCourseButton /> : undefined} />
       <JoinCourseCard enrolled={enrolled} />
+      {enrolled && <MyChecks locale={locale} />}
       {!enrolled ? null : tests.length === 0 ? (
         <RimCard>
           <EmptyState icon={<FileCheck2 />} title={t.empty} />
@@ -35,6 +38,7 @@ export default async function MyTestsPage({ params }: { params: Promise<{ locale
           {tests.map((test) => (
             <RimCard as="li" key={test.id} className="flex flex-col gap-3">
               <div>
+                {test.check && <Badge tone="brand" className="mb-1.5">{afterLesson}</Badge>}
                 <h2 className="font-semibold text-ink">{test.title}</h2>
                 <p className="text-[13px] text-muted">{test.courseTitle}</p>
               </div>

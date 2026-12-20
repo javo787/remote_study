@@ -1,3 +1,4 @@
+import { CheckProgress } from "@/features/check/CheckProgress";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
@@ -43,6 +44,7 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
       <JoinCodeCard courseId={course.id} code={code} />
       <MentorsCard courseId={course.id} mentors={mentors} />
       <RosterTable rows={roster} locale={locale} showCourse={false} />
+      <CheckProgress courseId={course.id} locale={locale} />
     </>
   );
 }

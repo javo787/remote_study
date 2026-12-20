@@ -44,7 +44,7 @@ export function AnswerList({ t, questions, grading }: { t: Dictionary["tests"]["
   return (
     <ol className="space-y-4">
       {questions.map((q, i) => (
-        <RimCard as="li" key={q.id}>
+        <RimCard as="li" key={q.id} className="motion-safe:animate-rise-in" style={{ animationDelay: `${Math.min(i, 6) * 80}ms` }}>
           <p className="whitespace-pre-wrap break-words font-medium text-ink">
             {i + 1}. {q.text}
           </p>
@@ -55,7 +55,7 @@ export function AnswerList({ t, questions, grading }: { t: Dictionary["tests"]["
                 const chosen = q.chosen === j;
                 return (
                   <li key={j} className={cn("flex items-start gap-2 rounded-xl px-3 py-2 text-sm", right ? "bg-[var(--st-ok-bg)] text-[var(--st-ok-fg)]" : chosen && q.correct !== undefined ? "bg-[var(--st-bad-bg)] text-[var(--st-bad-fg)]" : chosen ? "bg-raised text-ink" : "text-muted")}>
-                    <span className="mt-0.5 w-4 shrink-0" aria-hidden="true">{right ? <Check className="size-4" /> : chosen ? <X className="size-4" /> : null}</span>
+                    <span className="mt-0.5 w-4 shrink-0" aria-hidden="true">{right ? <Check className="size-4 motion-safe:animate-icon-drop" style={{ animationDelay: `${Math.min(i, 6) * 80 + 300}ms` }} /> : chosen ? <X className="size-4" /> : null}</span>
                     <span className="min-w-0 flex-1 break-words">{option}</span>
                     {(chosen || right) && <span className="shrink-0 text-xs font-semibold">{[chosen && t.chosen, right && t.rightOption].filter(Boolean).join(", ")}</span>}
                   </li>

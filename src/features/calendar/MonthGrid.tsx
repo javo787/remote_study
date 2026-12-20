@@ -4,6 +4,7 @@ import { formatKey, formatTime, todayKey, zoned } from "@/lib/date";
 import { fmt, getDictionary } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
+import { CheckMark, checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon } from "./EventChip";
 
 export function MonthGrid({
@@ -62,16 +63,18 @@ export function MonthGrid({
                         <span className="truncate">
                           {formatTime(e.at, locale)} {e.title}
                         </span>
+                        {e.check && <CheckMark check={e.check} locale={locale} className="ms-auto size-3 shrink-0" />}
                       </>
                     );
+                    const label = `${e.title} — ${e.courseTitle}${e.check ? ` — ${checkLabel(e.check, locale)}` : ""}`;
                     return (
                       <li key={e.id}>
                         {href ? (
-                          <Link href={href} className={cls} title={`${e.title} — ${e.courseTitle}`}>
+                          <Link href={href} className={cls} title={label}>
                             {body}
                           </Link>
                         ) : (
-                          <span className={cls} title={`${e.title} — ${e.courseTitle}`}>
+                          <span className={cls} title={label}>
                             {body}
                           </span>
                         )}
