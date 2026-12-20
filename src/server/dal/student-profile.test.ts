@@ -74,6 +74,18 @@ describe("a student's page for the teacher", () => {
     expect(c.flags).toEqual(["lowAttendance", "missingWork", "lowScores", "flaggedTest"]);
   });
 
+  it("lists every attempt but judges a retaken test by its best one", async () => {
+    const s = await getStore();
+    // Ann retook Mock 1 (30%, left the page) and reached 90%.
+    await s.attempts.insert({ id: "at3", testId: "tt1", courseId: "c1", studentId: "ann", no: 2, status: "finished", scored: true, total: 10, score: 9, flagged: false, violations: [], pending: false, finishedAt: iso(NOW) } as never);
+    as("t1", "teacher");
+    const c = (await getStudentProfile("ann", NOW)).courses[0]!;
+    expect(c.tests.map((x) => [x.title, x.percent])).toEqual([["Mock 1", 90], ["Mock 2", 50], ["Mock 1", 30]]);
+    // (90 + 50) / 2 = 70: no longer a low score. The first try was still caught leaving the page.
+    expect(c.flags).not.toContain("lowScores");
+    expect(c.flags).toContain("flaggedTest");
+  });
+
   it("raises the same flags as the mentor's class view for the same students", async () => {
     as("m1", "mentor");
     const seen = (await getMyClass(NOW))[0]!.students;

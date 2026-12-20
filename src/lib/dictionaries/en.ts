@@ -517,6 +517,7 @@ export const en = {
       lesson: "Lesson",
       test: "Test",
       testInProgress: "Unfinished",
+      testRetake: "Retake",
     },
     overview: {
       greeting: "{greeting}, {name}",

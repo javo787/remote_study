@@ -582,6 +582,7 @@ export const tg: DeepPartial<Dictionary> = {
       lesson: "Дарс",
       test: "Тест",
       testInProgress: "Анҷом наёфт",
+      testRetake: "Аз нав супоридан",
     },
     overview: {
       greeting: "{greeting}, {name}",

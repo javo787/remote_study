@@ -19,6 +19,7 @@ import { getStore, type Store } from "@/server/db";
 import { getMongoClient } from "@/server/db/connect";
 import { openMemoryStore } from "@/server/db/memory";
 import { openMongoStore } from "@/server/db/mongo";
+import { getStudentToday } from "./today.dal";
 import * as dal from "./tests.dal";
 
 const as = (id: string, role: Role) => {
@@ -471,6 +472,17 @@ describe("retakes until the pass mark is reached", () => {
     const attempt = await dal.getAttemptForTeacher(testId, first);
     expect(attempt).toMatchObject({ no: 1, percent: 50 });
     expect(attempt.siblings.map((x) => [x.no, x.percent])).toEqual([[1, 50], [2, 100]]);
+  });
+
+  it("put the test on the student's Today panel until it is mastered", async () => {
+    const testId = await topical({ passingPercent: 100, retakes: true });
+    await (await getStore()).courses.update({ id: "c1" }, { $set: { modules: [] } }); // the panel also looks for the next lesson
+    student();
+    expect((await getStudentToday()).tests).toEqual([expect.objectContaining({ id: testId, inProgress: false, retake: false })]);
+    await take(testId, 1);
+    expect((await getStudentToday()).tests).toEqual([expect.objectContaining({ id: testId, inProgress: false, retake: true })]);
+    await take(testId, 2);
+    expect((await getStudentToday()).tests).toEqual([]);
   });
 
   it("read an attempt saved before retakes existed as the first one", async () => {

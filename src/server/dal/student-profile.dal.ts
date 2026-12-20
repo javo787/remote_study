@@ -79,7 +79,11 @@ export async function getStudentProfile(studentId: string, now = Date.now()): Pr
         .filter((t) => t.courseId === course.id)
         .map((t) => ({ id: t.testId, attemptId: t.id, title: exams.find((x) => x.id === t.testId)?.title ?? "", percent: t.scored && t.total > 0 ? Math.round((t.score / t.total) * 100) : null, finishedAt: t.finishedAt, flagged: t.flagged || t.violations.length > 0, pending: t.pending }))
         .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
-      const scored = exam.flatMap((t) => (t.percent === null ? [] : [t.percent]));
+      // Every attempt is listed (the history), but a test counts once in the average: by its best attempt. A student who
+      // retook it until the pass mark must not look weak because of the tries on the way.
+      const bestByTest = new Map<string, number>();
+      for (const t of exam) if (t.percent !== null) bestByTest.set(t.id, Math.max(bestByTest.get(t.id) ?? 0, t.percent));
+      const scored = [...bestByTest.values()];
       return {
         id: course.id,
         title: course.title,

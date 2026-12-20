@@ -505,6 +505,7 @@ export const ru: DeepPartial<Dictionary> = {
       lesson: "Урок",
       test: "Тест",
       testInProgress: "Не закончен",
+      testRetake: "Пересдать",
     },
     overview: {
       greeting: "{greeting}, {name}",

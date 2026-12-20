@@ -582,6 +582,7 @@ export const uz: DeepPartial<Dictionary> = {
       lesson: "Dars",
       test: "Test",
       testInProgress: "Tugallanmagan",
+      testRetake: "Qayta topshirish",
     },
     overview: {
       greeting: "{greeting}, {name}",
