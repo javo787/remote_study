@@ -20,7 +20,7 @@ export interface AttendanceCounts {
   total: number;
 }
 
-type Lock = "tooEarly" | "closed" | "cancelled";
+export type Lock = "tooEarly" | "closed" | "cancelled";
 
 export interface AttendanceSheetDto {
   session: { id: string; title: string; courseId: string; courseTitle: string; startsAt: string; durationMin: number };
@@ -53,7 +53,7 @@ export async function attendanceCounts(lessons: ReadonlyArray<{ id: string; cour
 }
 
 /** Why the register of this lesson cannot be changed by this person right now, if it cannot. */
-function lockOf(user: { role: string }, s: { status: string; startsAt: string; durationMin: number }): Lock | null {
+export function lockOf(user: { role: string }, s: { status: string; startsAt: string; durationMin: number }): Lock | null {
   if (s.status === "cancelled") return "cancelled";
   if (user.role !== "mentor") return null;
   const now = Date.now();

@@ -19,7 +19,7 @@ import type { Role } from "@/types";
 
 /** A rule of the test was broken; `code` is a key of the dictionary's `tests.errors`. */
 export class ExamError extends Error {
-  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished") {
+  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished" | "noSession" | "sessionTaken" | "choiceOnly") {
     super(code);
     this.name = "ExamError";
   }
@@ -28,7 +28,7 @@ export class ExamError extends Error {
 /** Slack after the deadline for an answer that was already on its way over a slow connection. */
 const GRACE_MS = 15_000;
 
-const LIST_FIELDS = ["id", "courseId", "title", "status", "timeLimitMin", "passingPercent", "questionsPerAttempt", "questionCount", "createdAt"] as const;
+const LIST_FIELDS = ["id", "courseId", "title", "status", "timeLimitMin", "passingPercent", "questionsPerAttempt", "questionCount", "createdAt", "sessionId"] as const;
 type TestHead = Pick<TestRecord, (typeof LIST_FIELDS)[number]>;
 
 const now = () => new Date().toISOString();
@@ -65,7 +65,7 @@ async function finish(a: Pick<AttemptRecord, "id" | "deadlineAt">, flagged = fal
 }
 
 /** An attempt whose time is up (the student closed the page, lost the connection) is finished on the next look. */
-async function settle(list: AttemptRecord[]): Promise<AttemptRecord[]> {
+export async function settle(list: AttemptRecord[]): Promise<AttemptRecord[]> {
   const stale = list.filter((a) => (a.status === "in_progress" && overdue(a)) || (a.status === "finished" && !a.scored));
   if (!stale.length) return list;
   for (const a of stale) {
@@ -118,6 +118,8 @@ export interface ManagedTestRow {
   taken: number;
   average: number | null;
   toGrade: number;
+  /** The short check after a live lesson (made from the lesson's screen), not a course test. */
+  check: boolean;
 }
 
 export async function listManagedTests(): Promise<ManagedTestRow[]> {
@@ -141,6 +143,7 @@ export async function listManagedTests(): Promise<ManagedTestRow[]> {
       taken: done.length,
       average: graded.length ? Math.round(graded.reduce((n, a) => n + (a.score / a.total) * 100, 0) / graded.length) : null,
       toGrade: done.filter((a) => a.pending).length,
+      check: !!t.sessionId,
     };
   });
 }
@@ -157,6 +160,8 @@ export interface TestInput {
   proctored: boolean;
   maxViolations: number;
   source: string;
+  /** Makes the test the after-class check of this live lesson (new tests only; see `saveSessionCheck`). */
+  sessionId?: string;
 }
 
 export async function saveTest(testId: string | null, input: TestInput): Promise<string> {
@@ -170,7 +175,15 @@ export async function saveTest(testId: string | null, input: TestInput): Promise
   if (tooManyOptions(questions)) throw new ExamError("tooManyOptions");
   if (input.questionsPerAttempt && input.questionsPerAttempt > questions.length) throw new ExamError("perAttempt");
 
-  const { tests, attempts } = await getStore();
+  const { tests, attempts, sessions } = await getStore();
+  // A check stays the check of its own lesson, in its own course; an ordinary test cannot become one later.
+  if (existing?.sessionId && (input.courseId !== existing.courseId || (input.sessionId !== undefined && input.sessionId !== existing.sessionId))) throw new ExamError("locked");
+  if (existing && !existing.sessionId && input.sessionId) throw new ExamError("locked");
+  if (input.sessionId && !existing) {
+    const lesson = await sessions.findOne({ id: input.sessionId }, { fields: ["id", "courseId", "status"] });
+    if (!lesson || lesson.courseId !== input.courseId || lesson.status === "cancelled") throw new ExamError("noSession");
+    if (await tests.count({ sessionId: input.sessionId })) throw new ExamError("sessionTaken");
+  }
   // Once somebody has started, their attempt points into these questions: they stay as they are.
   if (existing && (await attempts.count({ testId: existing.id }))) {
     const same = JSON.stringify(existing.questions) === JSON.stringify(questions);
@@ -187,7 +200,13 @@ export async function saveTest(testId: string | null, input: TestInput): Promise
     return existing.id;
   }
   const id = newId("t");
-  await tests.insert({ ...fields, id, status: "draft", createdAt: now() });
+  try {
+    await tests.insert({ ...fields, id, status: "draft", createdAt: now() });
+  } catch (err) {
+    // Two teachers saving the check of the same lesson at once: the unique key keeps one.
+    if (input.sessionId && (err as { code?: number }).code === 11000) throw new ExamError("sessionTaken");
+    throw err;
+  }
   return id;
 }
 
@@ -213,15 +232,20 @@ export async function getTestForEdit(testId: string) {
   };
 }
 
-export async function setTestStatus(testId: string, status: "published" | "closed"): Promise<void> {
-  const { test, course } = await ownTest(testId);
+/** Opens or closes a test and, the first time it opens, tells the course's students. The caller has already checked who may do it. */
+export async function applyTestStatus(test: Pick<TestRecord, "id" | "courseId" | "title" | "publishedAt">, courseTitle: string, status: "published" | "closed"): Promise<void> {
   const { tests, enrollments } = await getStore();
   const first = status === "published" && !test.publishedAt;
-  await tests.update({ id: testId }, { $set: { status, updatedAt: now(), ...(first ? { publishedAt: now() } : {}) } });
+  await tests.update({ id: test.id }, { $set: { status, updatedAt: now(), ...(first ? { publishedAt: now() } : {}) } });
   if (first) {
     const students = await enrollments.find({ courseId: test.courseId }, { fields: ["studentId"] });
-    notifyUsers(students.map((e) => e.studentId), { kind: "test-new", params: { course: course.title, title: test.title }, url: `/dashboard/tests/${testId}` });
+    notifyUsers(students.map((e) => e.studentId), { kind: "test-new", params: { course: courseTitle, title: test.title }, url: `/dashboard/tests/${test.id}` });
   }
+}
+
+export async function setTestStatus(testId: string, status: "published" | "closed"): Promise<void> {
+  const { test, course } = await ownTest(testId);
+  await applyTestStatus(test, course.title, status);
 }
 
 export async function deleteTest(testId: string): Promise<void> {
@@ -480,6 +504,8 @@ export interface MyTestRow {
   state: "open" | "inProgress" | "finished" | "stopped";
   percent: number | null;
   pending: boolean;
+  /** The short check after a live lesson. */
+  check: boolean;
 }
 
 export async function listMyTests(): Promise<MyTestRow[]> {
@@ -503,6 +529,7 @@ export async function listMyTests(): Promise<MyTestRow[]> {
       state: a ? (stateOf(a) as MyTestRow["state"]) : "open",
       percent: done ? outcome(a, t.passingPercent).percent : null,
       pending: !!done && a.pending,
+      check: !!t.sessionId,
     }];
   });
 }

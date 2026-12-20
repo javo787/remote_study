@@ -388,6 +388,11 @@ export interface TestRecord {
   showAnswers: AnswerVisibility;
   proctored: boolean;
   maxViolations: number;
+  /**
+   * Set when this test is the short check after one live lesson. A lesson has at most one (unique), the check belongs to
+   * the lesson's course for good, and the lesson's screen, the calendar and the progress tables read it through this key.
+   */
+  sessionId?: string;
   /** What the teacher typed or uploaded; the editor shows it again. */
   source: string;
   /** Parsed from `source`. Holds the right answers: never send it to a student. */

@@ -93,6 +93,8 @@ export async function ensureIndexes(db: Db) {
     idx("activity", { userId: 1, startedAt: -1 }),
     idx("activity", { expireAt: 1 }, { expireAfterSeconds: 0 }),
     idx("tests", { courseId: 1, status: 1 }),
+    // The after-class check of a live lesson: at most one per lesson. Ordinary tests have no `sessionId` and stay out of the index.
+    idx("tests", { sessionId: 1 }, { unique: true, partialFilterExpression: { sessionId: { $type: "string" } } }),
     idx("attempts", { testId: 1, studentId: 1 }, { unique: true }),
     idx("attempts", { studentId: 1, status: 1 }),
     idx("joinCodes", { courseId: 1 }, { unique: true }),
