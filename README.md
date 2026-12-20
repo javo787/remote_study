@@ -37,6 +37,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 - `src/server/{firebase-config,firebase-admin,firebase-auth,notify}.ts` — Firebase: проверка ID-токена, привязка пользователей, уведомления и push
 - `src/features/{auth/firebase,notifications}` — формы входа через Firebase, колокольчик, переключатель push
 - `src/lib/{rbac,i18n,date,cn}.ts`, `src/config/navigation.ts`, `src/middleware.ts` (локаль + проверка наличия сессии)
+- `src/config/social.ts` — соцсети академии (значки в футере публичных страниц): вставьте адрес в `href` — значок появится, пока адрес пуст, значка нет. Адрес должен быть `https://` на домене своей сети, иначе он не показывается, а `npm test` сообщает об ошибке
 - Токены дизайна — `src/app/globals.css` (#ff8a00 / #ff6a3d, светлая/тёмная тема); языки: en, ru, tg, uz
 
 Авторизация проверяется на сервере: `verifySession` / `requireRole` в layout и `assertPermission` в DAL. Middleware — только первая линия.

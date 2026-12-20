@@ -372,6 +372,7 @@ export const uz: DeepPartial<Dictionary> = {
       privacyNote: "Maxfiyligingizni hurmat qilamiz. Istalgan vaqtda obunani bekor qilishingiz mumkin.",
       subscribed: "Rahmat! Siz roʻyxatdasiz.",
       tagline: ["Oʻrgan.", "Rivojlan.", "Muvaffaq boʻl."],
+      social: "Biz ijtimoiy tarmoqlarda",
       secure: "Xavfsiz oʻqish",
       lifetime: "Umrbod kirish",
       anywhere: "Istalgan joyda oʻqing",
