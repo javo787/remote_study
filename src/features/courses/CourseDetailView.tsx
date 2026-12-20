@@ -153,7 +153,7 @@ export function CourseDetailView({ detail, materials, locale }: { detail: Studen
               <div className="mt-5 rounded-2xl bg-raised p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">{c.nextLesson}</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{detail.nextLesson.title}</p>
-                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} className="mt-3 w-full" />
+                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} waitMin={detail.nextLessonWaitMin} className="mt-3 w-full" />
               </div>
             )}
             <p className="mt-4 text-xs text-muted">{formatDate(detail.enrolledAt, locale)}</p>

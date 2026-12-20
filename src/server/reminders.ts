@@ -21,6 +21,8 @@ export interface ReminderResult {
   assignments: number;
   /** Lessons moved to "ended" in this run. */
   ended: number;
+  /** Students nudged for not having studied for a few days. */
+  nudged: number;
 }
 
 /**
@@ -95,7 +97,60 @@ async function remindAssignments(now: number): Promise<number> {
   return sent;
 }
 
+/** A student who has finished no lesson for this many days gets one nudge, and the next one no sooner than this many days later. */
+export const IDLE_DAYS = 3;
+const NUDGES_PER_RUN = 40;
+const DAY_MS = 86_400_000;
+
+/** 08:00-21:00 in Dushanbe (UTC+5): a nudge in the middle of the night only teaches people to mute the phone. */
+const isDaytime = (now: number) => {
+  const hour = (new Date(now).getUTCHours() + 5) % 24;
+  return hour >= 8 && hour < 21;
+};
+
+/**
+ * "You have not studied for three days": a short, kind push to a student who joined a course at least that long ago and
+ * has finished no lesson anywhere since. One nudge per student (not per course), repeated every three days while
+ * they stay away, only in the daytime. The mentor sees the same student under "has not started" in My class; this
+ * reaches the student before it has to reach the mentor. Safe to run twice: the nudge is claimed before it is sent.
+ */
+async function nudgeIdleStudents(now: number): Promise<number> {
+  // A scan of all open enrolments is the heaviest thing this job does, and a nudge repeats only every few days:
+  // the first ten minutes of each hour are enough (the job runs every five minutes).
+  if (!isDaytime(now) || new Date(now).getUTCMinutes() >= 10) return 0;
+  const { enrollments, lessonLog, courses } = await getStore();
+  const cutoff = iso(now - IDLE_DAYS * DAY_MS);
+  const open = (await enrollments.find({ enrolledAt: { $lte: cutoff }, completedAt: { $exists: false } }, { fields: ["id", "courseId", "studentId", "lessonsDone", "enrolledAt", "nudgedAt"] })).filter((e) => !e.nudgedAt || e.nudgedAt <= cutoff);
+  if (!open.length) return 0;
+
+  const students = [...new Set(open.map((e) => e.studentId))];
+  const busy = new Set((await lessonLog.find({ studentId: { $in: students }, at: { $gte: cutoff } }, { fields: ["studentId"] })).map((l) => l.studentId));
+  const idle = open.filter((e) => !busy.has(e.studentId));
+  if (!idle.length) return 0;
+
+  const docs = await courses.find({ id: { $in: [...new Set(idle.map((e) => e.courseId))] } }, { fields: ["id", "title", "modules"] });
+  const byId = new Map(docs.map((c) => [c.id, c]));
+  let sent = 0;
+  for (const student of new Set(idle.map((e) => e.studentId))) {
+    if (sent >= NUDGES_PER_RUN) break;
+    const mine = idle.filter((e) => e.studentId === student).sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+    const pick = mine.find((e) => {
+      const lessons = byId.get(e.courseId)?.modules.flatMap((m) => m.lessons) ?? [];
+      return e.lessonsDone < lessons.length;
+    });
+    if (!pick) continue;
+    const claimed = await enrollments.update({ id: pick.id, nudgedAt: pick.nudgedAt ?? { $exists: false } }, { $set: { nudgedAt: iso(now) } });
+    if (!claimed) continue;
+    const others = mine.filter((e) => e.id !== pick.id).map((e) => e.id);
+    if (others.length) await enrollments.update({ id: { $in: others } }, { $set: { nudgedAt: iso(now) } }, { many: true });
+    const course = byId.get(pick.courseId)!;
+    notifyUsers([student], { kind: "nudge-idle", params: { course: course.title, title: course.modules.flatMap((m) => m.lessons)[pick.lessonsDone]?.title ?? "" }, url: `/dashboard/courses/${pick.courseId}` });
+    sent += 1;
+  }
+  return sent;
+}
+
 /** Run every few minutes by an outside scheduler (see /api/cron/reminders). Safe to run twice: each item is claimed once. */
 export async function sendDueReminders(now = Date.now()): Promise<ReminderResult> {
-  return { sessions: await remindSessions(now), assignments: await remindAssignments(now), ended: await closeFinishedSessions(now) };
+  return { sessions: await remindSessions(now), assignments: await remindAssignments(now), ended: await closeFinishedSessions(now), nudged: await nudgeIdleStudents(now) };
 }

@@ -8,6 +8,7 @@ import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
 import { notifyUsers } from "@/server/notify";
+import { myCourseDocs, myEnrollments, myLessonLog } from "./_mine";
 import { ASSIGNMENT_REMINDER_HOURS, SESSION_REMINDER_MIN } from "@/server/reminders";
 import { attendanceCounts } from "./attendance.dal";
 
@@ -35,10 +36,8 @@ async function titlesFor(ids: Iterable<string>): Promise<Map<string, string>> {
 /** Course ids visible to the current user in their calendar. */
 async function visibleCourseIds() {
   const user = await assertPermission("calendar:view");
-  const { enrollments, courses } = await getStore();
-  if (user.role === "student") {
-    return { user, ids: (await enrollments.find({ studentId: user.id }, { fields: ["courseId"] })).map((e) => e.courseId) };
-  }
+  const { courses } = await getStore();
+  if (user.role === "student") return { user, ids: (await myEnrollments(user.id)).map((e) => e.courseId) };
   const scope = await instructorScope(user);
   return { user, ids: (await courses.find(scope, { fields: ["id"] })).map((c) => c.id) };
 }
@@ -49,11 +48,11 @@ export async function getCalendarEvents(fromKey: string, toKey: string): Promise
     const k = dayKey(new Date(iso));
     return k >= fromKey && k <= toKey;
   };
-  const { sessions, assignments, submissions, lessonLog } = await getStore();
+  const { sessions, assignments, submissions } = await getStore();
   const [sess, assigns, log] = await Promise.all([
     ids.length ? sessions.find({ courseId: { $in: ids } }) : [],
     ids.length ? assignments.find({ courseId: { $in: ids } }) : [],
-    user.role === "student" ? lessonLog.find({ studentId: user.id }) : [],
+    user.role === "student" ? myLessonLog(user.id) : [],
   ]);
   const visibleAssigns = assigns.filter((a) => inRange(a.dueAt));
   // "Handed in" means waiting for the teacher or already graded; a piece sent back for a redo is still the student's to do.
@@ -65,7 +64,7 @@ export async function getCalendarEvents(fromKey: string, toKey: string): Promise
             .map((s) => s.assignmentId),
         )
       : new Set<string>();
-  const titles = await titlesFor(ids);
+  const titles = user.role === "student" ? new Map((await myCourseDocs(user.id)).map((c) => [c.id, c.title])) : await titlesFor(ids);
   const title = (id: string) => titles.get(id) ?? "";
 
   const events: CalendarEventDto[] = [];
@@ -103,8 +102,7 @@ export async function getUpcomingEvents(limit = 6): Promise<CalendarEventDto[]> 
 
 export async function getStreak(): Promise<{ days: number; last7: boolean[] }> {
   const user = await assertPermission("calendar:view");
-  const { lessonLog } = await getStore();
-  const active = new Set((await lessonLog.find({ studentId: user.id }, { fields: ["at"] })).map((l) => dayKey(new Date(l.at))));
+  const active = new Set((await myLessonLog(user.id)).map((l) => dayKey(new Date(l.at))));
   const today = todayKey();
   let cursor = active.has(today) ? today : addDays(today, -1);
   let days = 0;

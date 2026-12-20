@@ -18,7 +18,9 @@ vi.mock("@/server/notify", () => ({ notifyUsers: (...args: unknown[]) => notify(
 
 import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
-import { completeLesson, listCourseRoster } from "./courses.dal";
+import { sendDueReminders } from "@/server/reminders";
+import { completeLesson, getStudentCourse, listCourseRoster } from "./courses.dal";
+import { getStudentToday } from "./today.dal";
 import { getAssignmentReview, getMyAssignment, gradeSubmission, listMyAssignments, returnSubmission, submitWork } from "./homework.dal";
 import { applyToTeach, decideApplication, getMyApplication, listApplications } from "./teacher-applications.dal";
 import { getJoinCode, joinCourse, renewJoinCode } from "./tests.dal";
@@ -48,8 +50,8 @@ beforeEach(async () => {
   await course("c1", "t1", "published");
   await course("c-draft", "t1", "draft");
   await course("c-pending", "t1", "pending");
-  await store.enrollments.insert({ id: "e1", courseId: "c1", studentId: "s1", lessonsDone: 0, enrolledAt: new Date().toISOString() } as never);
-  await store.enrollments.insert({ id: "e2", courseId: "c1", studentId: "s2", lessonsDone: 0, enrolledAt: new Date().toISOString() } as never);
+  await store.enrollments.insert({ id: "e1", courseId: "c1", studentId: "s1", lessonsDone: 0, enrolledAt: new Date(NOW - DAY).toISOString() } as never);
+  await store.enrollments.insert({ id: "e2", courseId: "c1", studentId: "s2", lessonsDone: 0, enrolledAt: new Date(NOW - DAY).toISOString() } as never);
   await store.assignments.insert({ id: "a1", courseId: "c1", title: "Essay", dueAt: new Date(NOW + DAY).toISOString(), maxScore: 10, status: "open" });
 });
 
@@ -145,8 +147,9 @@ describe("lesson progress", () => {
     expect((await lessonLog.find({ studentId: "s1" })).map((l) => l.lessonId)).toEqual(["c1-l1"]);
     expect((await enrollments.findOne({ id: "e1" }))?.completedAt).toBeUndefined();
 
-    expect(await completeLesson("c1", "c1-l2", new Date(NOW))).toEqual({ lessonsDone: 2, total: 2, completed: true });
-    expect((await enrollments.findOne({ id: "e1" }))?.completedAt).toBe(new Date(NOW).toISOString());
+    const finishedAt = new Date(NOW + 16 * 60_000); // 30-minute lesson: half of it has passed since the first one
+    expect(await completeLesson("c1", "c1-l2", finishedAt)).toEqual({ lessonsDone: 2, total: 2, completed: true });
+    expect((await enrollments.findOne({ id: "e1" }))?.completedAt).toBe(finishedAt.toISOString());
     expect(await lessonLog.count({ studentId: "s1" })).toBe(2);
   });
 
@@ -264,6 +267,126 @@ describe("student e-mail stays out of the teacher's screens", () => {
     expect((await getTestResults("tt1")).rows.every((r) => r.email === undefined)).toBe(true);
     as("admin", "admin");
     expect((await getTestResults("tt1")).rows.every((r) => typeof r.email === "string")).toBe(true);
+  });
+});
+
+describe("the pace of a lesson", () => {
+  it("does not let a student tap through a course: 'done' takes about half the lesson", async () => {
+    as("s1", "student");
+    // The first lesson became current the day the student joined, so it can be finished now.
+    await completeLesson("c1", "c1-l1", new Date(NOW));
+    // The second became current just now: 30 minutes long, so 15 must pass.
+    await expect(completeLesson("c1", "c1-l2", new Date(NOW + 60_000))).rejects.toMatchObject({ code: "tooFast" });
+    await expect(completeLesson("c1", "c1-l2", new Date(NOW + 14 * 60_000))).rejects.toMatchObject({ code: "tooFast" });
+    const { enrollments, lessonLog } = await getStore();
+    expect((await enrollments.findOne({ id: "e1" }))?.lessonsDone).toBe(1);
+    expect(await lessonLog.count({ studentId: "s1" })).toBe(1); // a refused tap leaves no trace
+    expect(await completeLesson("c1", "c1-l2", new Date(NOW + 15 * 60_000))).toMatchObject({ completed: true });
+  });
+
+  it("starts the clock when the student joins, and tells the page how long is left", async () => {
+    const { enrollments } = await getStore();
+    as("s1", "student");
+    await enrollments.update({ id: "e1" }, { $set: { enrolledAt: new Date().toISOString() } }); // joined a moment ago
+    await expect(completeLesson("c1", "c1-l1")).rejects.toMatchObject({ code: "tooFast" });
+    const detail = await getStudentCourse("c1");
+    expect(detail.nextLessonWaitMin).toBeGreaterThan(13);
+    expect(detail.nextLessonWaitMin).toBeLessThanOrEqual(15);
+  });
+});
+
+describe("today (the student's first screen)", () => {
+  const live = (over: Record<string, unknown> = {}) => ({ id: "cls", courseId: "c1", title: "Maths", startsAt: new Date(NOW - 10 * 60_000).toISOString(), durationMin: 60, room: "r", status: "live", ...over }) as never;
+
+  it("lists what is waiting, in the order to do it", async () => {
+    const { sessions, assignments, submissions, tests } = await getStore();
+    await sessions.insert(live());
+    await assignments.insert({ id: "a-late", courseId: "c1", title: "Late one", dueAt: new Date(NOW - DAY).toISOString(), maxScore: 10, status: "open" });
+    await assignments.insert({ id: "a-redo", courseId: "c1", title: "Redo me", dueAt: new Date(NOW + 5 * DAY).toISOString(), maxScore: 10, status: "open" });
+    await assignments.insert({ id: "a-far", courseId: "c1", title: "Far away", dueAt: new Date(NOW + 10 * DAY).toISOString(), maxScore: 10, status: "open" });
+    await assignments.insert({ id: "a-shut", courseId: "c1", title: "Closed", dueAt: new Date(NOW - DAY).toISOString(), maxScore: 10, status: "closed" });
+    await submissions.insert({ id: "sub", assignmentId: "a-redo", studentId: "s1", submittedAt: new Date(NOW - DAY).toISOString(), state: "returned", feedback: "again" } as never);
+    await tests.insert({ id: "tt", courseId: "c1", title: "Mock exam", status: "published", questionCount: 5, questions: [], timeLimitMin: 20, passingPercent: 50, createdAt: new Date(NOW).toISOString() } as never);
+
+    as("s1", "student");
+    const today = await getStudentToday(NOW);
+    expect(today.nextClass).toMatchObject({ id: "cls", live: true, courseTitle: "c1" });
+    expect(today.work.map((w) => [w.id, w.kind])).toEqual([["a-redo", "redo"], ["a-late", "missing"], ["a1", "due"]]); // far and closed ones stay out
+    expect(today.lessons).toEqual([{ courseId: "c1", courseTitle: "c1", title: "c1-l1", durationMin: 30, waitMin: 0 }]);
+    expect(today.tests).toEqual([{ id: "tt", title: "Mock exam", courseTitle: "c1", inProgress: false }]);
+    expect(today.clear).toBe(false);
+    expect(today.streak).toMatchObject({ days: 0 });
+  });
+
+  it("says so when nothing is waiting, and does not show a finished class or a handed-in piece of work", async () => {
+    const { sessions, submissions, enrollments } = await getStore();
+    await sessions.insert(live({ startsAt: new Date(NOW - 3 * 3_600_000).toISOString(), status: "ended" }));
+    await submissions.insert({ id: "sub", assignmentId: "a1", studentId: "s2", submittedAt: new Date(NOW).toISOString(), state: "submitted" } as never);
+    await enrollments.update({ id: "e2" }, { $set: { lessonsDone: 2, completedAt: new Date(NOW).toISOString() } });
+    as("s2", "student");
+    expect(await getStudentToday(NOW)).toMatchObject({ clear: true, work: [], lessons: [], tests: [] });
+  });
+
+  it("shows how long a lesson still has to be watched", async () => {
+    as("s1", "student");
+    await completeLesson("c1", "c1-l1", new Date(NOW));
+    expect((await getStudentToday(NOW + 5 * 60_000)).lessons[0]).toMatchObject({ title: "c1-l2", waitMin: 10 });
+  });
+
+  it("is for students only", async () => {
+    for (const [id, role] of [["t1", "teacher"], ["mentor", "mentor"], ["admin", "admin"]] as Array<[string, Role]>) {
+      as(id, role);
+      await expect(getStudentToday(NOW)).rejects.toMatchObject({ name: "ForbiddenError" });
+    }
+  });
+});
+
+describe("the nudge for a student who stopped studying", () => {
+  const AT = Date.parse("2026-12-17T10:00:00Z"); // 15:00 in Dushanbe
+  // The two students every test here starts with are not the ones being nudged: they have finished the course.
+  beforeEach(async () => {
+    const { enrollments } = await getStore();
+    await enrollments.update({ id: { $in: ["e1", "e2"] } }, { $set: { completedAt: new Date(AT - DAY).toISOString() } }, { many: true });
+  });
+  const idleAndEnrolled = async (id: string, enrolledAgoDays: number) => {
+    const { enrollments, users } = await getStore();
+    await users.insert({ id, name: id, email: `${id}@x.test`, role: "student", verified: true, status: "active", joinedAt: new Date().toISOString(), hue: 0 } as never);
+    await enrollments.insert({ id: `e_${id}`, courseId: "c1", studentId: id, lessonsDone: 0, enrolledAt: new Date(AT - enrolledAgoDays * DAY).toISOString() } as never);
+  };
+
+  it("goes once to a student who has done nothing for three days, then again three days later", async () => {
+    await idleAndEnrolled("idle", 5);
+    expect((await sendDueReminders(AT)).nudged).toBe(1);
+    expect(notify).toHaveBeenCalledWith(["idle"], { kind: "nudge-idle", params: { course: "c1", title: "c1-l1" }, url: "/dashboard/courses/c1" });
+    notify.mockClear();
+    expect((await sendDueReminders(AT + 60_000)).nudged).toBe(0); // not every five minutes
+    expect((await sendDueReminders(AT + 2 * DAY)).nudged).toBe(0);
+    expect((await sendDueReminders(AT + 3 * DAY)).nudged).toBe(1); // still away: a gentle repeat
+  });
+
+  it("leaves alone students who studied lately, joined lately, or finished the course", async () => {
+    const { lessonLog, enrollments } = await getStore();
+    await idleAndEnrolled("busy", 6);
+    await lessonLog.insert({ id: "ll", studentId: "busy", courseId: "c1", lessonId: "c1-l1", title: "x", at: new Date(AT - DAY).toISOString(), durationMin: 30, expireAt: new Date(AT + DAY) } as never);
+    await idleAndEnrolled("new", 1);
+    await idleAndEnrolled("done", 9);
+    await enrollments.update({ id: "e_done" }, { $set: { completedAt: new Date(AT - 2 * DAY).toISOString() } });
+    expect((await sendDueReminders(AT)).nudged).toBe(0);
+  });
+
+  it("is quiet at night, and sends one nudge per student however many courses they have", async () => {
+    await idleAndEnrolled("idle", 5);
+    const { courses, enrollments } = await getStore();
+    await courses.insert({ id: "c2", title: "English", instructorId: "t1", status: "published", studentsCount: 1, lessonsCount: 1, modules: [{ id: "m", title: "M", lessons: [lesson("c2-l1")] }] } as never);
+    await enrollments.insert({ id: "e_idle2", courseId: "c2", studentId: "idle", lessonsDone: 0, enrolledAt: new Date(AT - 8 * DAY).toISOString() } as never);
+    const night = Date.parse("2026-12-17T00:00:00Z"); // 05:00 in Dushanbe
+    expect((await sendDueReminders(night)).nudged).toBe(0);
+    expect((await sendDueReminders(Date.parse("2026-12-17T10:30:00Z"))).nudged).toBe(0); // the scan runs in the first ten minutes of an hour
+    expect((await sendDueReminders(AT)).nudged).toBe(1);
+    // (The same run also sends the homework reminder, so count only the nudges.)
+    expect(notify.mock.calls.filter(([, n]) => (n as { kind: string }).kind === "nudge-idle")).toHaveLength(1);
+    // The other course was marked too, so it does not nudge an hour later.
+    expect((await sendDueReminders(AT + 3_600_000)).nudged).toBe(0);
   });
 });
 

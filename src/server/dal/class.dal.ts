@@ -1,5 +1,5 @@
 import "server-only";
-import { tally } from "@/lib/attendance";
+import { tally, type AttendanceTally } from "@/lib/attendance";
 import { assertPermission } from "@/server/auth";
 import { getStore } from "@/server/db";
 import { submissionState } from "@/server/db/schema";
@@ -36,6 +36,20 @@ export interface ClassCourseDto {
   students: ClassStudentDto[];
   /** Students with at least one flag. */
   needAttention: number;
+}
+
+/**
+ * The rules that say a student needs attention, in one place: the mentor's class view and the teacher's student page
+ * must never disagree about who is in trouble.
+ */
+export function studentFlags(i: { attendance: AttendanceTally; missing: number; testAvg: number | null; flaggedTests: number; lessonsDone: number; enrolledAt: string; now: number }): ClassFlag[] {
+  const flags: ClassFlag[] = [];
+  if (i.attendance.marked >= MIN_LESSONS_FOR_ATTENDANCE_FLAG && i.attendance.rate < LOW_ATTENDANCE_PERCENT) flags.push("lowAttendance");
+  if (i.missing > 0) flags.push("missingWork");
+  if (i.testAvg !== null && i.testAvg < LOW_SCORE_PERCENT) flags.push("lowScores");
+  if (i.flaggedTests > 0) flags.push("flaggedTest");
+  if (i.lessonsDone === 0 && i.now - Date.parse(i.enrolledAt) > NOT_STARTED_DAYS * 86_400_000) flags.push("notStarted");
+  return flags;
 }
 
 const avg = (list: number[]) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
@@ -94,12 +108,7 @@ export async function getMyClass(now = Date.now()): Promise<ClassCourseDto[]> {
           const examResult = { taken: bestByTest.size, avgPct: avg(scored), flagged: myTries.filter((t) => t.flagged).length };
           const mine = lines.filter((l) => l.courseId === course.id && l.studentId === p.id).map((l) => l.status);
           const reg = tally(mine);
-          const flags: ClassFlag[] = [];
-          if (reg.marked >= MIN_LESSONS_FOR_ATTENDANCE_FLAG && reg.rate < LOW_ATTENDANCE_PERCENT) flags.push("lowAttendance");
-          if (homework.missing > 0) flags.push("missingWork");
-          if (examResult.avgPct !== null && examResult.avgPct < LOW_SCORE_PERCENT) flags.push("lowScores");
-          if (examResult.flagged > 0) flags.push("flaggedTest");
-          if (e.lessonsDone === 0 && now - Date.parse(e.enrolledAt) > NOT_STARTED_DAYS * 86_400_000) flags.push("notStarted");
+          const flags = studentFlags({ attendance: reg, missing: homework.missing, testAvg: examResult.avgPct, flaggedTests: examResult.flagged, lessonsDone: e.lessonsDone, enrolledAt: e.enrolledAt, now });
           return {
             id: p.id,
             name: p.name,

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { avatarThumb } from "@/lib/media";
 
 const SIZE = { xs: "size-6 text-[10px]", sm: "size-8 text-xs", md: "size-10 text-sm", lg: "size-14 text-lg", xl: "size-20 text-2xl" } as const;
 
@@ -10,7 +11,7 @@ export function initials(name: string) {
 /** Generated avatar: initials on a hue derived from the user record (no external images). */
 export function Avatar({ name, hue = 20, size = "md", className, src }: { src?: string; name: string; hue?: number; size?: keyof typeof SIZE; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already resizes and picks the format
-  if (src) return <img src={src} alt={name} loading="lazy" className={cn("shrink-0 rounded-full object-cover ring-1 ring-black/5", SIZE[size], className)} />;
+  if (src) return <img src={size === "xl" || size === "lg" ? src : avatarThumb(src)} alt={name} loading="lazy" decoding="async" className={cn("shrink-0 rounded-full object-cover ring-1 ring-black/5", SIZE[size], className)} />;
   return (
     <span
       role="img"

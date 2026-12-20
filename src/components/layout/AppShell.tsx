@@ -1,15 +1,14 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { navFor } from "@/config/navigation";
 import { getDictionary, fmt } from "@/lib/i18n";
 import type { SessionUser } from "@/server/auth";
-import { getStudentOverview } from "@/server/dal/analytics.dal";
 import { countMyUnreadNotifications } from "@/server/dal/notifications.dal";
 import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { getFirebaseWebConfig } from "@/server/firebase-config";
 import type { Locale } from "@/types";
-import { LearningTrendWidget } from "./LearningTrendWidget";
 import { ShellFrame } from "./ShellFrame";
 import { SidebarNav } from "./SidebarNav";
+import { TrendWidget, TrendWidgetFallback } from "@/features/student/TrendWidget";
 import { ActivityTracker } from "@/features/usage/ActivityTracker";
 import { Topbar } from "./Topbar";
 
@@ -26,13 +25,9 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const t = getDictionary(locale);
-  const [overview, unread, firebase, payments] = await Promise.all([
-    user.role === "student" ? getStudentOverview() : Promise.resolve(null),
-    user.role === "admin" ? Promise.resolve(0) : countMyUnreadNotifications(),
-    getFirebaseWebConfig(),
-    arePaymentsEnabled(),
-  ]);
-  const weekTotal = overview ? overview.trend.reduce((a, b) => a + b, 0) : 0;
+  // Only what the frame itself needs. The sidebar chart streams in on its own: the page used to wait for a full overview
+  // (all courses, categories, teachers) on every load, only to draw seven numbers.
+  const [unread, firebase, payments] = await Promise.all([user.role === "admin" ? Promise.resolve(0) : countMyUnreadNotifications(), getFirebaseWebConfig(), arePaymentsEnabled()]);
 
   return (
     <>
@@ -48,8 +43,10 @@ export async function AppShell({
             groups={navFor(user.role, payments)}
             logoutAction={logoutAction}
             widget={
-              overview ? (
-                <LearningTrendWidget title={t.topbar.learningTrend} values={overview.trend} caption={fmt(t.student.overview.activity.lessons, { n: weekTotal })} />
+              user.role === "student" ? (
+                <Suspense fallback={<TrendWidgetFallback />}>
+                  <TrendWidget locale={locale} />
+                </Suspense>
               ) : undefined
             }
           />
