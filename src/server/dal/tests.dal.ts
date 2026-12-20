@@ -21,7 +21,7 @@ import type { Role } from "@/types";
 
 /** A rule of the test was broken; `code` is a key of the dictionary's `tests.errors`. */
 export class ExamError extends Error {
-  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished" | "rateLimited") {
+  constructor(readonly code: "noQuestions" | "tooMany" | "tooManyOptions" | "locked" | "perAttempt" | "notOpen" | "badCode" | "notStudent" | "paidCourse" | "notPublished" | "rateLimited" | "aiUnavailable" | "aiBad") {
     super(code);
     this.name = "ExamError";
   }
@@ -126,7 +126,7 @@ async function assertOwnCourse(user: SessionUser, courseId: string) {
   return course;
 }
 
-async function ownTest(testId: string) {
+export async function ownTest(testId: string) {
   const user = await assertPermission("test:manage");
   const { tests } = await getStore();
   const test = await tests.findOne({ id: testId });
