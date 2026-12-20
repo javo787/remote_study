@@ -69,8 +69,8 @@ export function RosterTable({
               {withAttendance && (
                 <TD className="whitespace-nowrap text-center tabular-nums">
                   {r.attendance && r.attendance.marked > 0 ? (
-                    <Badge tone={r.attendance.present / r.attendance.marked >= 0.8 ? "ok" : r.attendance.present / r.attendance.marked >= 0.6 ? "warn" : "bad"}>
-                      {r.attendance.present}/{r.attendance.marked} · {Math.round((r.attendance.present / r.attendance.marked) * 100)}%
+                    <Badge tone={r.attendance.rate >= 80 ? "ok" : r.attendance.rate >= 60 ? "warn" : "bad"}>
+                      {r.attendance.present}/{r.attendance.marked} · {r.attendance.rate}%
                     </Badge>
                   ) : (
                     <span className="text-muted">—</span>

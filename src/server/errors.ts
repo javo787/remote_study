@@ -31,7 +31,7 @@ export class BroadcastError extends Error {
 
 /** A refusal while marking attendance, with a reason the screen can explain. */
 export class AttendanceError extends Error {
-  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany") {
+  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany" | "invalid") {
     super(code);
     this.name = "AttendanceError";
   }
@@ -63,8 +63,16 @@ export class ApplicationError extends Error {
 
 /** A refusal in the homework flow with a reason the screen can explain. */
 export class HomeworkError extends Error {
-  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback") {
+  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback" | "tooManyImages" | "invalidImage") {
     super(code);
     this.name = "HomeworkError";
+  }
+}
+
+/** A refusal in the hub screens with a reason the page can explain. */
+export class HubError extends Error {
+  constructor(public readonly code: "notFound" | "nameTaken" | "notMentor" | "archived") {
+    super(code);
+    this.name = "HubError";
   }
 }

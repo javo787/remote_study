@@ -10,9 +10,32 @@ const LATE_GRACE_MIN = 5;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
+/**
+ * A lesson stays open this long after it should have ended: a mentor can still start it (broadcast window) and a
+ * teacher may run over. After that it is over, whether anybody started it or not.
+ */
+export const SESSION_CLOSE_GRACE_MIN = 60;
+
 export interface ReminderResult {
   sessions: number;
   assignments: number;
+  /** Lessons moved to "ended" in this run. */
+  ended: number;
+}
+
+/**
+ * Moves finished lessons to "ended". Before this, a lesson that was started stayed "live" forever and one nobody started
+ * stayed "scheduled" forever. Whether it was started stays on the lesson (`startedAt`), so the teacher can still tell a
+ * lesson that was taught from one that was missed.
+ */
+async function closeFinishedSessions(now: number): Promise<number> {
+  const { sessions } = await getStore();
+  // Lessons are at most a few hours long: only look at the last day and a half so the scan stays small.
+  const candidates = await sessions.find({ status: { $in: ["scheduled", "live"] }, startsAt: { $lte: iso(now), $gt: iso(now - 36 * 3_600_000) } }, { fields: ["id", "startsAt", "durationMin"] });
+  const over = candidates.filter((s) => Date.parse(s.startsAt) + (s.durationMin + SESSION_CLOSE_GRACE_MIN) * 60_000 <= now).map((s) => s.id);
+  if (!over.length) return 0;
+  await sessions.update({ id: { $in: over }, status: { $in: ["scheduled", "live"] } }, { $set: { status: "ended" } }, { many: true });
+  return over.length;
 }
 
 /** Class reminders for students, mentors and the teacher of each class that starts within the next half hour. */
@@ -74,5 +97,5 @@ async function remindAssignments(now: number): Promise<number> {
 
 /** Run every few minutes by an outside scheduler (see /api/cron/reminders). Safe to run twice: each item is claimed once. */
 export async function sendDueReminders(now = Date.now()): Promise<ReminderResult> {
-  return { sessions: await remindSessions(now), assignments: await remindAssignments(now) };
+  return { sessions: await remindSessions(now), assignments: await remindAssignments(now), ended: await closeFinishedSessions(now) };
 }

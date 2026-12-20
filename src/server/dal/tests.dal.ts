@@ -473,7 +473,7 @@ export async function listMastery(): Promise<MasteryCourse[]> {
   const user = await assertPermission("attendance:mark");
   const { courses, tests, enrollments, attempts, users } = await getStore();
   const scope = user.role === "mentor" ? { mentorIds: user.id } : await instructorScope(user);
-  const mine = await courses.find(scope, { fields: ["id", "title"] });
+  const mine = (await courses.find(scope, { fields: ["id", "title", "status"] })).filter((c) => c.status !== "archived");
   if (!mine.length) return [];
   const open = (await tests.find({ courseId: { $in: mine.map((c) => c.id) }, status: "published" }, { fields: LIST_FIELDS, sort: { createdAt: -1 } })) as TestHead[];
   const graded = open.filter((t) => t.passingPercent);

@@ -38,7 +38,7 @@ export async function submitWorkAction(assignmentId: string, locale: string, _pr
   const parsed = submitSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error), values };
   try {
-    await submitWork(assignmentId, parsed.data);
+    await submitWork(assignmentId, { ...parsed.data, images: formData.getAll("images").filter((v): v is string => typeof v === "string") });
   } catch (error) {
     return failure(error, values);
   }

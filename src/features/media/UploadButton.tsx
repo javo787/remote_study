@@ -8,10 +8,10 @@ import type { UploadKind } from "@/server/cloudinary";
 import { saveUploadAction, signUploadAction } from "./actions";
 
 const TEXT = {
-  en: { avatar: "Upload photo", cover: "Upload cover", video: "Upload video", big: "The file is too large", fail: "Upload failed. Try again", off: "Uploads are not set up yet" },
-  ru: { avatar: "Загрузить фото", cover: "Загрузить обложку", video: "Загрузить видео", big: "Файл слишком большой", fail: "Не удалось загрузить. Попробуйте ещё раз", off: "Загрузка пока не подключена" },
-  tg: { avatar: "Боргузории сурат", cover: "Боргузории муқова", video: "Боргузории видео", big: "Файл аз ҳад калон аст", fail: "Боргузорӣ нашуд. Аз нав кӯшиш кунед", off: "Боргузорӣ ҳоло пайваст нашудааст" },
-  uz: { avatar: "Rasm yuklash", cover: "Muqova yuklash", video: "Video yuklash", big: "Fayl juda katta", fail: "Yuklab bo‘lmadi. Qayta urinib ko‘ring", off: "Yuklash hali ulanmagan" },
+  en: { avatar: "Upload photo", cover: "Upload cover", video: "Upload video", work: "Add a photo", big: "The file is too large", fail: "Upload failed. Try again", off: "Uploads are not set up yet" },
+  ru: { avatar: "Загрузить фото", cover: "Загрузить обложку", video: "Загрузить видео", work: "Добавить фото", big: "Файл слишком большой", fail: "Не удалось загрузить. Попробуйте ещё раз", off: "Загрузка пока не подключена" },
+  tg: { avatar: "Боргузории сурат", cover: "Боргузории муқова", video: "Боргузории видео", work: "Илова кардани сурат", big: "Файл аз ҳад калон аст", fail: "Боргузорӣ нашуд. Аз нав кӯшиш кунед", off: "Боргузорӣ ҳоло пайваст нашудааст" },
+  uz: { avatar: "Rasm yuklash", cover: "Muqova yuklash", video: "Video yuklash", work: "Rasm qo‘shish", big: "Fayl juda katta", fail: "Yuklab bo‘lmadi. Qayta urinib ko‘ring", off: "Yuklash hali ulanmagan" },
 };
 
 /** Shrinks a photo in the browser before upload: saves mobile traffic on a weak connection. */
