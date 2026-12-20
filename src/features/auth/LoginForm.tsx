@@ -32,7 +32,9 @@ export function LoginForm({ next, demo }: { next?: string; demo?: Demo }) {
         ? t.auth.login.suspended
         : failed.error === "invalid"
           ? t.auth.errors.invalid
-          : t.auth.errors.generic);
+          : failed.error === "tooMany"
+            ? t.auth.errors.tooMany
+            : t.auth.errors.generic);
   const fe = (key: string) => {
     const code = failed?.fieldErrors?.[key]?.[0];
     return code ? (t.auth.errors[code as keyof typeof t.auth.errors] ?? code) : undefined;

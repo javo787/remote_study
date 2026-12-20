@@ -1029,6 +1029,7 @@ export const en = {
       notStudent: "Only students can join with a code.",
       paidCourse: "Join this course with the code from your teacher or mentor.",
       notPublished: "This course has not been approved yet, so it cannot be joined.",
+      rateLimited: "Too many attempts. Please wait a few minutes and try again.",
     },
     results: {
       publish: "Open for students",

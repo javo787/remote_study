@@ -36,6 +36,9 @@ function redis(): Promise<RedisLike | null> {
   return g.__learnioRedis;
 }
 
+/** Shared with the rate limiter: the same lazily created connection, or null when REDIS_URL is not set. */
+export { redis as getRedis };
+
 export async function cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
   const full = PREFIX + key;
   const r = await redis();

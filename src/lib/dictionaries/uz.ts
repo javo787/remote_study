@@ -1277,6 +1277,7 @@ export const uz: DeepPartial<Dictionary> = {
       notStudent: "Kod bilan faqat oʻquvchilar qoʻshiladi.",
       paidCourse: "Oʻqituvchi yoki mentor kodi bilan kursga qoʻshiling.",
       notPublished: "Bu kurs hali tasdiqlanmagan, shuning uchun unga qoʻshilib boʻlmaydi.",
+      rateLimited: "Urinishlar juda koʻp. Bir necha daqiqa kutib, qayta urinib koʻring.",
     },
     results: {
       publish: "Oʻquvchilarga ochish",

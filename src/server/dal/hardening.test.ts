@@ -26,6 +26,7 @@ import { applyToTeach, decideApplication, getMyApplication, listApplications } f
 import { getJoinCode, joinCourse, renewJoinCode } from "./tests.dal";
 import { getTestResults } from "./tests.dal";
 import { registerUser } from "./users.dal";
+import { resetRateLimits } from "@/server/rate-limit";
 
 const as = (id: string, role: Role) => {
   current = { id, role, name: id, email: `${id}@x.test`, hue: 0 };
@@ -36,6 +37,7 @@ const lesson = (id: string) => ({ id, title: id, durationMin: 30, kind: "video" 
 
 beforeEach(async () => {
   notify.mockClear();
+  resetRateLimits();
   (globalThis as { __learnioStore?: unknown }).__learnioStore = Promise.resolve(openMemoryStore());
   const store = await getStore();
   for (const [id, role] of [["s1", "student"], ["s2", "student"], ["t1", "teacher"], ["t2", "teacher"], ["admin", "admin"], ["mentor", "mentor"]] as Array<[string, Role]>) {
@@ -440,5 +442,16 @@ describe("photos of the notebook", () => {
     as("s2", "student");
     for (let i = 0; i < 30; i++) expect(await signUploadAction("work")).not.toBeNull();
     await expect(signUploadAction("work")).rejects.toThrow("rate-limited");
+  });
+});
+
+describe("guessing course codes", () => {
+  it("is cut off after ten tries in ten minutes, for that student only", async () => {
+    as("s1", "student");
+    for (let i = 0; i < 10; i++) await expect(joinCourse("WRONGCODE")).rejects.toMatchObject({ code: "badCode" });
+    await expect(joinCourse("WRONGCODE")).rejects.toMatchObject({ code: "rateLimited" });
+
+    as("s2", "student");
+    await expect(joinCourse("WRONGCODE")).rejects.toMatchObject({ code: "badCode" });
   });
 });
