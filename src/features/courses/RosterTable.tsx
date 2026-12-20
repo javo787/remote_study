@@ -1,9 +1,10 @@
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
+import Link from "@/components/ui/Link";
 import { ProgressBar } from "@/components/ui/Progress";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { formatDate } from "@/lib/date";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { RosterEntryDto } from "@/server/dal/courses.dal";
 import type { Locale } from "@/types";
 
@@ -47,7 +48,9 @@ export function RosterTable({
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">{r.student.name}</p>
+                    <Link href={withLocale(locale, `/teacher/students/${r.student.id}`)} className="block truncate font-semibold text-ink hover:text-brand-ink hover:underline">
+                      {r.student.name}
+                    </Link>
                     {r.student.email && <p className="truncate text-xs text-muted">{r.student.email}</p>}
                   </div>
                 </div>

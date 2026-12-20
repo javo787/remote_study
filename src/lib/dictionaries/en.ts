@@ -1531,6 +1531,28 @@ export const en = {
       forbidden: "You cannot do this.",
     },
   },
+  studentProfile: {
+    back: "All students",
+    coursesN: "{n} courses",
+    enrolledOn: "Joined {date}",
+    lastLesson: "last lesson finished {when}",
+    neverStudied: "has not finished a lesson yet",
+    stats: {
+      lessons: "Lessons",
+      attendance: "Attendance",
+      homework: "Homework handed in",
+      tests: "Test average",
+    },
+    attendanceOf: "{present} of {marked} lessons",
+    recent: "Recent lessons",
+    noMarks: "No lessons marked yet.",
+    mentorNote: "Mentor's note",
+    homework: "Homework",
+    noHomework: "No assignments yet.",
+    tests: "Tests",
+    noTests: "No tests taken yet.",
+    awaitingGrade: "To grade",
+  },
 };
 
 export type Dictionary = Widen<typeof en>;
