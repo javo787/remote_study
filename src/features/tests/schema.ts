@@ -11,6 +11,8 @@ export const testSchema = z.object({
   title: z.string().trim().min(3, "titleShort").max(120),
   timeLimitMin: z.coerce.number({ message: "numberInvalid" }).int("numberInvalid").min(1, "numberInvalid").max(600, "numberInvalid"),
   passingPercent: optionalInt(1, 100),
+  retakes: z.boolean(),
+  maxAttempts: optionalInt(2, 20),
   questionsPerAttempt: optionalInt(1, LIMITS.questions),
   shuffleQuestions: z.boolean(),
   shuffleOptions: z.boolean(),
@@ -18,4 +20,7 @@ export const testSchema = z.object({
   proctored: z.boolean(),
   maxViolations: z.coerce.number({ message: "numberInvalid" }).int("numberInvalid").min(1, "numberInvalid").max(20, "numberInvalid"),
   source: z.string().max(LIMITS.source),
+}).superRefine((v, ctx) => {
+  // A retake is measured against the pass mark: without one there is nothing to reach.
+  if (v.retakes && !v.passingPercent) ctx.addIssue({ code: "custom", path: ["passingPercent"], message: "required" });
 });

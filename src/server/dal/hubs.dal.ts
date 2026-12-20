@@ -71,7 +71,7 @@ export async function getHubsOverview(now = Date.now()): Promise<HubsOverview> {
     : [[], [], [], []];
   const [subs, tries] = await Promise.all([
     work.length ? submissions.find({ assignmentId: { $in: work.map((a) => a.id) } }, { fields: ["assignmentId", "studentId", "state", "score"] }) : [],
-    exams.length ? attempts.find({ testId: { $in: exams.map((t) => t.id) }, status: "finished", scored: true }, { fields: ["testId", "score", "total"] }) : [],
+    exams.length ? attempts.find({ testId: { $in: exams.map((t) => t.id) }, status: "finished", scored: true }, { fields: ["testId", "studentId", "score", "total"] }) : [],
   ]);
   const courseOfTest = new Map(exams.map((t) => [t.id, t.courseId]));
 
@@ -100,7 +100,14 @@ export async function getHubsOverview(now = Date.now()): Promise<HubsOverview> {
         if (mine.marked >= MIN_LESSONS_FOR_ATTENDANCE_FLAG && mine.rate < LOW_ATTENDANCE_PERCENT) low += 1;
       }
 
-      const marks = tries.filter((t) => gid.has(courseOfTest.get(t.testId) ?? "")).filter((t) => t.total > 0).map((t) => (t.score / t.total) * 100);
+      // One mark per student and test, the best attempt: a retake until the pass mark must not drag the average down.
+      const bestMark = new Map<string, number>();
+      for (const t of tries) {
+        if (!gid.has(courseOfTest.get(t.testId) ?? "") || t.total <= 0) continue;
+        const key = `${t.studentId}:${t.testId}`;
+        bestMark.set(key, Math.max(bestMark.get(key) ?? 0, (t.score / t.total) * 100));
+      }
+      const marks = [...bestMark.values()];
       const lessonsTotal = roster.reduce((n, e) => n + (groups.find((g) => g.id === e.courseId)?.lessonsCount ?? 0), 0);
 
       return {

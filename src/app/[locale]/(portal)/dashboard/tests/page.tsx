@@ -46,14 +46,19 @@ export default async function MyTestsPage({ params }: { params: Promise<{ locale
                   <Badge tone="info" dot>{t.status.published}</Badge>
                 ) : test.pending ? (
                   <Badge tone="warn">{t.results.waiting}</Badge>
+                ) : test.mastered ? (
+                  <Badge tone="ok" dot>
+                    {t.results.mastered}
+                    {test.percent !== null && ` · ${test.percent}%`}
+                  </Badge>
                 ) : (
                   <Badge tone={STATUS_TONES[test.state]} dot>
                     {t.results[test.state]}
                     {test.percent !== null && ` · ${test.percent}%`}
                   </Badge>
                 )}
-                <ButtonLink size="sm" variant={test.state === "open" || test.state === "inProgress" ? "solid" : "outline"} href={withLocale(locale, `/dashboard/tests/${test.id}`)}>
-                  {test.state === "open" ? t.student.start : test.state === "inProgress" ? t.student.resume : t.student.view}
+                <ButtonLink size="sm" variant={test.state === "open" || test.state === "inProgress" || test.canRetake ? "solid" : "outline"} href={withLocale(locale, `/dashboard/tests/${test.id}`)}>
+                  {test.state === "open" ? t.student.start : test.state === "inProgress" ? t.student.resume : test.canRetake ? t.student.retake : t.student.view}
                 </ButtonLink>
               </div>
             </RimCard>

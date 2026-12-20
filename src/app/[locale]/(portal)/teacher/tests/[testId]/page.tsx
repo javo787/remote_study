@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { TestActions } from "@/features/tests/TeacherControls";
-import { orNotFound, ResultBadge, STATUS_TONES } from "@/features/tests/views";
+import { orNotFound, ResultBadge, STATUS_TONES, TopicList } from "@/features/tests/views";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getTestResults } from "@/server/dal/tests.dal";
 import { resolveLocale } from "@/server/locale";
@@ -25,7 +25,7 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
   const dict = getDictionary(locale);
   const t = dict.tests;
   const r = t.results;
-  const { test, rows, hardest } = await orNotFound(getTestResults(testId));
+  const { test, rows, hardest, topics } = await orNotFound(getTestResults(testId));
 
   return (
     <>
@@ -54,6 +54,7 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
             <tr>
               <TH>{r.student}</TH>
               <TH>{r.state}</TH>
+              {test.retakes && <TH className="text-center">{r.attempts}</TH>}
               <TH className="text-center">{r.score}</TH>
               <TH>{r.result}</TH>
               <TH className="text-center">{r.time}</TH>
@@ -62,7 +63,7 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
             </tr>
           </THead>
           <tbody>
-            {rows.length === 0 && <TableEmpty colSpan={7}>{dict.common.empty}</TableEmpty>}
+            {rows.length === 0 && <TableEmpty colSpan={test.retakes ? 8 : 7}>{dict.common.empty}</TableEmpty>}
             {rows.map((row) => (
               <TR key={row.studentId}>
                 <TD>
@@ -75,6 +76,7 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
                   </div>
                 </TD>
                 <TD><Badge tone={STATUS_TONES[row.state]} dot>{r[row.state]}</Badge></TD>
+                {test.retakes && <TD className="text-center tabular-nums">{row.attempts || "–"}</TD>}
                 <TD className="whitespace-nowrap text-center tabular-nums">{row.score === undefined ? "–" : `${row.score}/${row.total}`}</TD>
                 <TD><ResultBadge t={r} percent={row.percent} passed={row.passed} pending={row.pending} /></TD>
                 <TD className="text-center tabular-nums">{minutes(row.seconds)}</TD>
@@ -87,6 +89,8 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
           </tbody>
         </Table>
       </TableShell>
+
+      {topics.length > 0 && <TopicList t={r} title={r.topics} hint={r.topicsHint} stats={topics} />}
 
       {hardest.length > 0 && (
         <RimCard>

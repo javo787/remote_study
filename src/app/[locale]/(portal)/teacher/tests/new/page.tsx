@@ -22,7 +22,7 @@ export default async function NewTestPage({ params }: { params: Promise<{ locale
       <TestEditor
         testId={null}
         courses={courses}
-        initial={{ courseId: courses[0]!.id, title: "", timeLimitMin: "30", passingPercent: "", questionsPerAttempt: "", shuffleQuestions: true, shuffleOptions: true, showAnswers: "closed", proctored: true, maxViolations: "3", source: "" }}
+        initial={{ courseId: courses[0]!.id, title: "", timeLimitMin: "30", passingPercent: "", retakes: false, maxAttempts: "", questionsPerAttempt: "", shuffleQuestions: true, shuffleOptions: true, showAnswers: "closed", proctored: true, maxViolations: "3", source: "" }}
       />
     </>
   );

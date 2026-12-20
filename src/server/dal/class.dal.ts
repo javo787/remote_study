@@ -96,8 +96,16 @@ export async function getMyClass(now = Date.now()): Promise<ClassCourseDto[]> {
           });
           const homework = { due: due.length, missing: due.filter((a) => !handedIn.has(a.id)).length, toRedo: mySubs.filter((s) => submissionState(s) === "returned").length, avgPct: avg(graded) };
           const myTries = tries.filter((t) => t.studentId === p.id && courseOfTest.get(t.testId) === course.id);
-          const scored = myTries.filter((t) => t.scored && t.total > 0).map((t) => (t.score / t.total) * 100);
-          const examResult = { taken: myTries.length, avgPct: avg(scored), flagged: myTries.filter((t) => t.flagged).length };
+          // A student may retake a test until the pass mark is reached: each test counts once, by its best graded attempt,
+          // so the failed tries on the way to mastery do not read as low scores.
+          const bestByTest = new Map<string, number | null>();
+          for (const t of myTries) {
+            const pct = t.scored && t.total > 0 ? (t.score / t.total) * 100 : null;
+            const so_far = bestByTest.get(t.testId);
+            bestByTest.set(t.testId, pct === null ? (so_far ?? null) : Math.max(so_far ?? 0, pct));
+          }
+          const scored = [...bestByTest.values()].flatMap((pct) => (pct === null ? [] : [pct]));
+          const examResult = { taken: bestByTest.size, avgPct: avg(scored), flagged: myTries.filter((t) => t.flagged).length };
           const mine = lines.filter((l) => l.courseId === course.id && l.studentId === p.id).map((l) => l.status);
           const reg = tally(mine);
           const flags = studentFlags({ attendance: reg, missing: homework.missing, testAvg: examResult.avgPct, flaggedTests: examResult.flagged, lessonsDone: e.lessonsDone, enrolledAt: e.enrolledAt, now });

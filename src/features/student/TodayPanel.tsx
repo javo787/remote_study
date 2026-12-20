@@ -82,7 +82,7 @@ export function TodayPanel({ today, locale }: { today: TodayDto; locale: Locale 
                 icon={<FileCheck2 className="size-5" aria-hidden="true" />}
                 title={x.title}
                 sub={x.courseTitle}
-                badge={<Badge tone={x.inProgress ? "warn" : "info"}>{x.inProgress ? a.testInProgress : a.test}</Badge>}
+                badge={<Badge tone={x.inProgress || x.retake ? "warn" : "info"}>{x.inProgress ? a.testInProgress : x.retake ? a.testRetake : a.test}</Badge>}
               />
             ))}
           </ul>

@@ -23,7 +23,7 @@ export interface TodayDto {
   /** Redo first, then late, then due soon. */
   work: Array<{ id: string; title: string; courseTitle: string; dueAt: string; kind: "redo" | "missing" | "due" }>;
   lessons: Array<{ courseId: string; courseTitle: string; title: string; durationMin: number; waitMin: number }>;
-  tests: Array<{ id: string; title: string; courseTitle: string; inProgress: boolean }>;
+  tests: Array<{ id: string; title: string; courseTitle: string; inProgress: boolean; /** Below the pass mark, and the test lets the student try again. */ retake: boolean }>;
   /** Nothing is waiting for the student. */
   clear: boolean;
 }
@@ -83,10 +83,10 @@ export async function getStudentToday(now = Date.now()): Promise<TodayDto> {
     .map(({ since: _since, ...l }) => l);
 
   const tests = exams
-    .filter((t) => t.state === "open" || t.state === "inProgress")
+    .filter((t) => t.state === "open" || t.state === "inProgress" || t.canRetake)
     .sort((a, b) => Number(b.state === "inProgress") - Number(a.state === "inProgress"))
     .slice(0, 3)
-    .map((t) => ({ id: t.id, title: t.title, courseTitle: t.courseTitle, inProgress: t.state === "inProgress" }));
+    .map((t) => ({ id: t.id, title: t.title, courseTitle: t.courseTitle, inProgress: t.state === "inProgress", retake: t.canRetake }));
 
   return { streak, ...(nextClass ? { nextClass } : {}), work, lessons, tests, clear: !nextClass && !work.length && !lessons.length && !tests.length };
 }

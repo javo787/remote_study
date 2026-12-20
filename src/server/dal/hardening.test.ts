@@ -313,7 +313,7 @@ describe("today (the student's first screen)", () => {
     expect(today.nextClass).toMatchObject({ id: "cls", live: true, courseTitle: "c1" });
     expect(today.work.map((w) => [w.id, w.kind])).toEqual([["a-redo", "redo"], ["a-late", "missing"], ["a1", "due"]]); // far and closed ones stay out
     expect(today.lessons).toEqual([{ courseId: "c1", courseTitle: "c1", title: "c1-l1", durationMin: 30, waitMin: 0 }]);
-    expect(today.tests).toEqual([{ id: "tt", title: "Mock exam", courseTitle: "c1", inProgress: false }]);
+    expect(today.tests).toEqual([{ id: "tt", title: "Mock exam", courseTitle: "c1", inProgress: false, retake: false }]);
     expect(today.clear).toBe(false);
     expect(today.streak).toMatchObject({ days: 0 });
   });

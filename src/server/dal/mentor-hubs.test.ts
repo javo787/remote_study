@@ -66,6 +66,20 @@ describe("my class (the mentor's view)", () => {
     expect(JSON.stringify(cls)).not.toContain("@x.test"); // names only
   });
 
+  it("judges a test the student retook by its best attempt, and counts it once", async () => {
+    const s = await getStore();
+    await s.tests.insert({ id: "t", courseId: "c1", title: "T", status: "published", questionCount: 10, questions: [] } as never);
+    // Ann failed twice on the way to the pass mark (20%, 40%), then reached it (90%). Bek tried once (30%).
+    const tried = (id: string, student: string, no: number, score: number) => ({ id, testId: "t", courseId: "c1", studentId: student, no, status: "finished", scored: true, total: 10, score, flagged: false }) as never;
+    await s.attempts.insert(tried("a1", "ann", 1, 2), tried("a2", "ann", 2, 4), tried("a3", "ann", 3, 9), tried("b1", "bek", 1, 3));
+    as("m1", "mentor");
+    const students = (await getMyClass(NOW))[0]!.students;
+    const ann = students.find((x) => x.name === "Ann")!;
+    expect(ann.tests).toEqual({ taken: 1, avgPct: 90, flagged: 0 });
+    expect(ann.flags).not.toContain("lowScores");
+    expect(students.find((x) => x.name === "Bek")!.flags).toContain("lowScores");
+  });
+
   it("does not count an excused lesson as a miss, nor one bad day as a pattern", async () => {
     const s = await getStore();
     for (const [i, status] of (["present", "excused", "excused"] as const).entries()) {
@@ -165,5 +179,17 @@ describe("hubs", () => {
     await assignCourseToHub("c1", null);
     expect((await getHubsOverview(NOW)).freeCourses.map((c) => c.id)).toEqual(["c1"]);
     await expect(assignCourseToHub("nope", a)).rejects.toMatchObject({ code: "notFound" });
+  });
+
+  it("reads a retaken test by the best attempt of each student", async () => {
+    const s = await getStore();
+    as("admin", "admin");
+    const a = await createHub({ name: "A", city: "" }, NOW);
+    await assignCourseToHub("c1", a);
+    await s.tests.insert({ id: "t", courseId: "c1", title: "T", status: "published", questionCount: 10, questions: [] } as never);
+    const tried = (id: string, student: string, no: number, score: number) => ({ id, testId: "t", courseId: "c1", studentId: student, no, status: "finished", scored: true, total: 10, score, flagged: false }) as never;
+    await s.attempts.insert(tried("a1", "ann", 1, 2), tried("a2", "ann", 2, 9), tried("b1", "bek", 1, 5));
+    const { hubs } = await getHubsOverview(NOW);
+    expect(hubs.find((h) => h.id === a)!.metrics.testAvg).toBe(70); // (90 + 50) / 2: the failed first try of Ann does not count
   });
 });

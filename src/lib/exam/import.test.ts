@@ -261,3 +261,81 @@ describe('parseImport: an empty or marker-less file', () => {
     expect(r.issues.map(i => i.kind)).toEqual(['ignored-line', 'ignored-line']);
   });
 });
+
+describe('parseImport: topic and explanation lines', () => {
+  const file = [
+    'Topic: Endocrine system',
+    '?Which organ makes insulin?',
+    '-Liver',
+    '+Pancreas',
+    'Explanation: Beta cells of the islets',
+    'make insulin.',
+    '',
+    '?Name the hormone of the thyroid.',
+    '-Insulin',
+    '+Thyroxine',
+    '',
+    'Тема: Сердце',
+    '?Describe the cardiac cycle.',
+    '+Systole, then diastole.',
+    'Объяснение: Сначала сокращение, потом расслабление.',
+    '',
+    'Topic:',
+    '?Another one',
+    '-a',
+    '+b',
+  ].join('\n');
+
+  it('gives a question the topic above it and keeps it for the next ones', () => {
+    const r = parseImport(file);
+    const byText = (text: string) => r.questions.find(q => q.text.startsWith(text))!;
+    expect(byText('Which organ')).toMatchObject({ topic: 'Endocrine system' });
+    expect(byText('Name the hormone')).toMatchObject({ topic: 'Endocrine system' });
+    expect(byText('Describe the cardiac')).toMatchObject({ kind: 'open', topic: 'Сердце' });
+  });
+
+  it('an empty "Topic:" ends the topic', () => {
+    const r = parseImport(file);
+    expect(r.questions.find(q => q.text === 'Another one')).not.toHaveProperty('topic');
+  });
+
+  it('attaches an explanation to the question above it, wrapped lines included', () => {
+    const r = parseImport(file);
+    expect(choice(r.questions[0])).toMatchObject({ options: ['Liver', 'Pancreas'], correctOption: 1, explanation: 'Beta cells of the islets\nmake insulin.' });
+    const open = r.questions.find(q => q.kind === 'open' && q.text.startsWith('Describe'))!;
+    expect(open).toMatchObject({ explanation: 'Сначала сокращение, потом расслабление.', reference: 'Systole, then diastole.' });
+  });
+
+  it('never lets these lines leak into the options, the reference answer or the line numbers', () => {
+    const r = parseImport(file);
+    expect(r.issues).toEqual([]);
+    expect(r.counts).toEqual({ choice: 3, open: 1, openWithReference: 1 });
+    expect(choice(r.questions.find(q => q.text === 'Name the hormone of the thyroid.')!).line).toBe(8);
+  });
+
+  it('files without these lines read exactly as before: the questions carry no extra keys', () => {
+    const r = parseImport('?a\n+1\n-2\n\n?b\n+text\n');
+    for (const q of r.questions) {
+      expect(q).not.toHaveProperty('topic');
+      expect(q).not.toHaveProperty('explanation');
+    }
+  });
+
+  it('works with the legacy @ # format too', () => {
+    const r = parseImport('Mavzu: Yurak\n@Q one\n#&yes\n#no\nIzoh: because\n');
+    expect(r.questions).toHaveLength(1);
+    expect(r.questions[0]).toMatchObject({ topic: 'Yurak', explanation: 'because', options: ['yes', 'no'], correctOption: 0 });
+  });
+
+  it('reports an explanation with no question above it, and one that is too long', () => {
+    const lone = parseImport('Explanation: nobody asked\n?a\n+1\n-2\n');
+    expect(lone.issues).toEqual([expect.objectContaining({ kind: 'ignored-line', line: 1, skipped: false })]);
+    expect(lone.questions[0]).not.toHaveProperty('explanation');
+
+    const long = parseImport(`?a\n+1\n-2\nExplanation: ${'x'.repeat(LIMITS.explanation + 50)}\nTopic: ${'t'.repeat(LIMITS.topic + 5)}\n?b\n+1\n-2\n`);
+    expect(long.issues.map(i => i.kind)).toEqual(['meta-trimmed', 'meta-trimmed']);
+    expect(long.questions).toHaveLength(2);
+    expect(long.questions[0]).toMatchObject({ explanation: 'x'.repeat(LIMITS.explanation) });
+    expect(long.questions[1]).toMatchObject({ topic: 't'.repeat(LIMITS.topic) });
+  });
+});

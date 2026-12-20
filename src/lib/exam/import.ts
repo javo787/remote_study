@@ -15,6 +15,10 @@
 // @ (question), # (option) and #& (right option) work the same way. The mode can be forced: "choice" reads
 // everything as choice questions, "open" reads everything as open ones.
 //
+// Two more kinds of line can sit anywhere: "Topic: Endocrine system" (the questions below belong to that topic until the
+// next Topic line) and "Explanation: …" (belongs to the question above it; shown to students with the right answers).
+// See meta.ts. Files without them read exactly as before.
+//
 // Choice blocks go through the forgiving parser of the student Assistant (inline options, "&" marks, wrapped lines),
 // so a file that works there works here. Nothing is dropped silently: what cannot be used is reported as an issue.
 
@@ -29,6 +33,7 @@ import {
 } from './parser';
 import type { IssueKind as BankIssueKind } from './parser';
 import { LIMITS } from './limits';
+import { extractMeta } from './meta';
 
 export { decodeTextFile };
 
@@ -39,7 +44,9 @@ export type ImportIssueKind =
   /** Several right options are marked on a choice question; the first one is used. The question is kept. */
   | 'multiple-correct'
   /** Skipped: a text is longer than the limit (a sign that the file is broken at this point). */
-  | 'too-long';
+  | 'too-long'
+  /** A topic or an explanation was longer than its limit and was cut. The question is kept. */
+  | 'meta-trimmed';
 
 export interface ImportIssue {
   kind: ImportIssueKind;
@@ -51,7 +58,14 @@ export interface ImportIssue {
   skipped: boolean;
 }
 
-export interface ImportedChoice {
+export interface ImportedMeta {
+  /** The topic the question belongs to; absent when the file names none. */
+  topic?: string;
+  /** Why the right answer is right; absent when the file gives none. */
+  explanation?: string;
+}
+
+export interface ImportedChoice extends ImportedMeta {
   kind: 'choice';
   text: string;
   options: string[];
@@ -60,7 +74,7 @@ export interface ImportedChoice {
   line: number;
 }
 
-export interface ImportedOpen {
+export interface ImportedOpen extends ImportedMeta {
   kind: 'open';
   text: string;
   /** The teacher's reference answer; null when the file has none. */
@@ -192,9 +206,17 @@ const openKey = (text: string) => text.toLowerCase();
 export function parseImport(raw: string, options: ImportOptions = {}): ImportResult {
   const mode = options.mode ?? 'auto';
   const dedupe = options.dedupe ?? true;
-  const lines = raw.replace(/^﻿/, '').split(/\r\n|\r|\n/);
-  const legacy = isLegacyFormat(lines);
+  const source = raw.replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  const legacy = isLegacyFormat(source);
+  // Topic and explanation lines are taken out first (blanked, so line numbers stay): nothing below has to know them.
+  const meta = extractMeta(source, legacy);
+  const lines = meta.lines;
   const blocks = findBlocks(lines, legacy);
+  const metaOf = (start: number): ImportedMeta => {
+    const topic = meta.topicAt(start);
+    const explanation = meta.explanationOf(start);
+    return { ...(topic ? { topic } : {}), ...(explanation ? { explanation } : {}) };
+  };
 
   const questions: ImportedQuestion[] = [];
   const issues: ImportIssue[] = [];
@@ -204,6 +226,8 @@ export function parseImport(raw: string, options: ImportOptions = {}): ImportRes
 
   const note = (kind: ImportIssueKind, line: number, text: string, wasSkipped: boolean) =>
     issues.push({ kind, line, excerpt: excerptOf(text), skipped: wasSkipped });
+
+  for (const m of meta.issues) note(m.kind, m.line, m.excerpt, false);
 
   // Open blocks are read here; their lines are blanked in the copy given to the choice parser, so line numbers
   // stay those of the file and the choice parser never sees them.
@@ -240,7 +264,7 @@ export function parseImport(raw: string, options: ImportOptions = {}): ImportRes
       }
     }
     seenOpen.add(key);
-    questions.push({ kind: 'open', text, reference, line });
+    questions.push({ kind: 'open', text, reference, line, ...metaOf(block.start) });
   }
 
   const bank = parseBankText(masked.join('\n'), { dedupe, legacy });
@@ -263,6 +287,7 @@ export function parseImport(raw: string, options: ImportOptions = {}): ImportRes
       options: q.options.map(o => o.text),
       correctOption: right[0],
       line: q.line,
+      ...metaOf(q.line - 1),
     });
   }
 
