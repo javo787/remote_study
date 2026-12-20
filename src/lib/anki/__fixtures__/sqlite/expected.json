@@ -1,0 +1,467 @@
+{
+ "anki": {
+  "latest.db": {
+   "cards": {
+    "columns": [
+     "id",
+     "nid",
+     "did",
+     "ord",
+     "mod",
+     "usn",
+     "type",
+     "queue",
+     "due",
+     "ivl",
+     "factor",
+     "reps",
+     "lapses",
+     "left",
+     "odue",
+     "odid",
+     "flags",
+     "data"
+    ],
+    "count": 29,
+    "digest": "3476ca0b0ae166be3ca5fbe0a2829c093f341324768c35df986439382957bd27"
+   },
+   "col": {
+    "columns": [
+     "id",
+     "crt",
+     "mod",
+     "scm",
+     "ver",
+     "dty",
+     "usn",
+     "ls",
+     "conf",
+     "models",
+     "decks",
+     "dconf",
+     "tags"
+    ],
+    "count": 1,
+    "digest": "3477dcb3dc6c286ca5071ea8ddb2a1a41074c3374069ecf3c324b85c28772283"
+   },
+   "config": {
+    "columns": [
+     "key",
+     "usn",
+     "mtime_secs",
+     "val"
+    ],
+    "count": 16,
+    "digest": "6f67ee4f32c54064ac05ec78dc98c6055634707a8807ceafd0af6d64ea057952"
+   },
+   "deck_config": {
+    "columns": [
+     "id",
+     "name",
+     "mtime_secs",
+     "usn",
+     "config"
+    ],
+    "count": 1,
+    "digest": "2d7440a268e68705726378a8318e5dbb43964aabd6cb1d2827358ee1b0b8cecd"
+   },
+   "decks": {
+    "columns": [
+     "id",
+     "name",
+     "mtime_secs",
+     "usn",
+     "common",
+     "kind"
+    ],
+    "count": 8,
+    "digest": "814745b23f428ff0e4aceb08ae5da861b44a20ed4ec75d139bd0f68e627497dc"
+   },
+   "fields": {
+    "columns": [
+     "ntid",
+     "ord",
+     "name",
+     "config"
+    ],
+    "count": 31,
+    "digest": "34a7c398da47f3ab7482d6c3b7b7b729aa8ca266f90732de4e6185db6356ef86"
+   },
+   "graves": {
+    "columns": [
+     "oid",
+     "type",
+     "usn"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "notes": {
+    "columns": [
+     "id",
+     "guid",
+     "mid",
+     "mod",
+     "usn",
+     "tags",
+     "flds",
+     "sfld",
+     "csum",
+     "flags",
+     "data"
+    ],
+    "count": 23,
+    "digest": "933607aff5ae404df8f21cad09d2809a7ac169f9ed9ff5c2f8ad99a5c664c52c"
+   },
+   "notetypes": {
+    "columns": [
+     "id",
+     "name",
+     "mtime_secs",
+     "usn",
+     "config"
+    ],
+    "count": 6,
+    "digest": "5f35e4d07c5b0fc6b90a9bc0908cd12575e3c96a2c0e5cdc8d14f0e43eb0588e"
+   },
+   "revlog": {
+    "columns": [
+     "id",
+     "cid",
+     "usn",
+     "ease",
+     "ivl",
+     "lastivl",
+     "factor",
+     "time",
+     "type"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "sqlite_stat1": {
+    "columns": [
+     "tbl",
+     "idx",
+     "stat"
+    ],
+    "count": 3,
+    "digest": "f68226c986246d628bd221c5ae63cf9e945f3232870c9230e46b9f1140bdb641"
+   },
+   "sqlite_stat4": {
+    "columns": [
+     "tbl",
+     "idx",
+     "neq",
+     "nlt",
+     "ndlt",
+     "sample"
+    ],
+    "count": 8,
+    "digest": "7074503550cb2817c153f9b0e046054165071a489ac9c1579f08e9730c4f7a77"
+   },
+   "tags": {
+    "columns": [
+     "tag",
+     "usn",
+     "collapsed",
+     "config"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "templates": {
+    "columns": [
+     "ntid",
+     "ord",
+     "name",
+     "mtime_secs",
+     "usn",
+     "config"
+    ],
+    "count": 17,
+    "digest": "47006a3d89d43290fd7d28a2696c1d0b454b27f80f68e1a3b76bb7146bd563d0"
+   }
+  },
+  "legacy.db": {
+   "cards": {
+    "columns": [
+     "id",
+     "nid",
+     "did",
+     "ord",
+     "mod",
+     "usn",
+     "type",
+     "queue",
+     "due",
+     "ivl",
+     "factor",
+     "reps",
+     "lapses",
+     "left",
+     "odue",
+     "odid",
+     "flags",
+     "data"
+    ],
+    "count": 29,
+    "digest": "3476ca0b0ae166be3ca5fbe0a2829c093f341324768c35df986439382957bd27"
+   },
+   "col": {
+    "columns": [
+     "id",
+     "crt",
+     "mod",
+     "scm",
+     "ver",
+     "dty",
+     "usn",
+     "ls",
+     "conf",
+     "models",
+     "decks",
+     "dconf",
+     "tags"
+    ],
+    "count": 1,
+    "digest": "0135a584bfea3a5bca6b329da4af5a92b9ec005c9d31e6c097301c124711830c"
+   },
+   "graves": {
+    "columns": [
+     "usn",
+     "oid",
+     "type"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "notes": {
+    "columns": [
+     "id",
+     "guid",
+     "mid",
+     "mod",
+     "usn",
+     "tags",
+     "flds",
+     "sfld",
+     "csum",
+     "flags",
+     "data"
+    ],
+    "count": 23,
+    "digest": "933607aff5ae404df8f21cad09d2809a7ac169f9ed9ff5c2f8ad99a5c664c52c"
+   },
+   "revlog": {
+    "columns": [
+     "id",
+     "cid",
+     "usn",
+     "ease",
+     "ivl",
+     "lastivl",
+     "factor",
+     "time",
+     "type"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "sqlite_stat1": {
+    "columns": [
+     "tbl",
+     "idx",
+     "stat"
+    ],
+    "count": 1,
+    "digest": "7d0a98d254c4af17507ddc94956f46aef526578808c3723d3e1e390ac2531461"
+   },
+   "sqlite_stat4": {
+    "columns": [
+     "tbl",
+     "idx",
+     "neq",
+     "nlt",
+     "ndlt",
+     "sample"
+    ],
+    "count": 0,
+    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  }
+ },
+ "synthetic": {
+  "s4096.db": {
+   "big": {
+    "columns": [
+     "id",
+     "x"
+    ],
+    "count": 2000,
+    "digest": "7867581f08628bba33c2664d700d8585650584e97d5ec2a6d4e844e7347011ae"
+   },
+   "k": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "count": 120,
+    "digest": "d826d233f2cd7ad112abe31d8b91b1bf47d795c277d0e255f05cf036f4e1e515"
+   },
+   "nokey": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "count": 30,
+    "digest": "e5f46c32102f20d762c6e2d0c38f0192cd4122be461f504475d61676959e7080"
+   },
+   "odd name": {
+    "columns": [
+     "weird col",
+     "t"
+    ],
+    "count": 40,
+    "digest": "27ed23275481fb644fc5817acaa465ed4b0d32eb4cd933858c2020c5cd278eac"
+   },
+   "t": {
+    "columns": [
+     "id",
+     "i",
+     "f",
+     "s",
+     "b",
+     "n"
+    ],
+    "count": 48,
+    "digest": "2c7451bc0e6da38ee1c94491eeac372f9f90ae38ac4946c05381438bafdb092f"
+   },
+   "w": {
+    "columns": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "count": 60,
+    "digest": "9b824c141d2638293ce59a8f04ab6691bd537f843a6f6e088fbd86c7e3cd78b6"
+   }
+  },
+  "s512.db": {
+   "big": {
+    "columns": [
+     "id",
+     "x"
+    ],
+    "count": 12000,
+    "digest": "c591b82b718263b08ec88c8574060b1d43028a048f3b122160b0591cef4d019e"
+   },
+   "k": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "count": 120,
+    "digest": "853ec7ba085e5955d9f3906c132ae5ed05fdb2869e2e11f088451c40ec18560c"
+   },
+   "nokey": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "count": 30,
+    "digest": "47fa4245d5a65c290079b3700991f3b6f24f9f3f556aa3ea5d355852d3ae8f95"
+   },
+   "odd name": {
+    "columns": [
+     "weird col",
+     "t"
+    ],
+    "count": 40,
+    "digest": "da5557ae229b6230d13f80153fd732c52a7182fdc593349126903bdc4af9c24a"
+   },
+   "t": {
+    "columns": [
+     "id",
+     "i",
+     "f",
+     "s",
+     "b",
+     "n"
+    ],
+    "count": 120,
+    "digest": "dd62ba955b00c680d28535f3bdc7c13a0d1019a399c79b672e382bdf8a6cbbf0"
+   },
+   "w": {
+    "columns": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "count": 100,
+    "digest": "af3c6500d80284e4fdc9935f6dabe53552b46e20290731df3d57fe56cb1a1d6b"
+   }
+  },
+  "s65536.db": {
+   "big": {
+    "columns": [
+     "id",
+     "x"
+    ],
+    "count": 300,
+    "digest": "0fb50332906b1276c41cfa3dacf8184324391f663949dffc1898e4d0102883df"
+   },
+   "k": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "count": 120,
+    "digest": "0ff470277f9359344a8cbbdb1f3036d2ca13ba7c9942b8c434058930b72deb52"
+   },
+   "nokey": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "count": 30,
+    "digest": "efd5352b1cd0283fb2040c43112adbc8be5220e5becb87228b6c7361ca40a551"
+   },
+   "odd name": {
+    "columns": [
+     "weird col",
+     "t"
+    ],
+    "count": 40,
+    "digest": "bd3a42e22902830334875e2bed9b0c20909706f4d2612a380dc67d507ca1fe0a"
+   },
+   "t": {
+    "columns": [
+     "id",
+     "i",
+     "f",
+     "s",
+     "b",
+     "n"
+    ],
+    "count": 9,
+    "digest": "9b552222ea73d28c08de7c680406e067a40b034be26f02de4e0bb4f0810031f9"
+   },
+   "w": {
+    "columns": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "count": 10,
+    "digest": "b6a367a8f9c86bd25c838436792eed634dcfb35f17aa7d2b036d47458c5df356"
+   }
+  }
+ }
+}

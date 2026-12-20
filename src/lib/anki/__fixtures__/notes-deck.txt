@@ -1,0 +1,23 @@
+#separator:tab
+#html:true
+#deck column:1
+English::Verbs	go	went, gone		
+English::Verbs	<b>see</b>	saw<br>seen		
+English::Verbs	take &amp; bring	took &lt; brought &nbsp;(irregular)		
+English::Verbs	<div>give</div>	<div>gave</div><div>given</div>		
+English::Verbs	heart	"<img src=""heart.jpg""> the organ"		
+English::Verbs	hello	a greeting [sound:hello.mp3]		
+English::Verbs	only an image	"<img src=""heart.jpg"">"		
+English::Verbs	go	went, gone		
+English::Verbs	empty back			
+English::Verbs	long one	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx		
+English::Verbs	list	<ul><li>one</li><li>two</li></ul>		
+English::Verbs	tajik: салом	привет — hello		
+English::Nouns	dog	a pet that barks		
+English::Nouns	cat	a pet that purrs		
+English::Nouns	house	a building to live in	y	
+English::Nouns	tree	a tall plant		
+English::Spelling	Spell the colour of grass	green		
+English::Words	ubiquitous	found everywhere	Phones are ubiquitous.	
+English::Words	brief	short		[sound:hello.mp3]
+English::Verbs::Phrasal	give up	stop trying		
