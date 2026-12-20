@@ -28,7 +28,7 @@ export type CheckState = "notStarted" | "inProgress" | "finished" | "stopped";
 const minutesFor = (questions: number) => Math.min(30, Math.max(5, Math.ceil(questions * 1.5)));
 
 /** The fields of an attempt that scoring and the screens need; the answers themselves stay in the database. */
-const ATTEMPT_FIELDS = ["id", "testId", "studentId", "status", "flagged", "deadlineAt", "scored", "score", "total", "pending", "startedAt", "finishedAt"] as const;
+const ATTEMPT_FIELDS = ["id", "testId", "studentId", "no", "status", "flagged", "deadlineAt", "scored", "score", "total", "pending", "startedAt", "finishedAt"] as const;
 
 async function attemptsOf(testIds: string[]): Promise<AttemptRecord[]> {
   if (!testIds.length) return [];
@@ -41,10 +41,30 @@ const stateOf = (a: Pick<AttemptRecord, "status" | "flagged"> | undefined): Chec
 /** A finished attempt as a percent. A check has no open questions, so there is nothing left to wait for. */
 const percentOf = (a: AttemptRecord | undefined): number | null => (a && a.status === "finished" ? outcome(a).percent : null);
 
-/** Who took it and what the class got: the numbers every screen shows. */
+/**
+ * A student has more than one attempt only if retakes were switched on for the check (it is not offered by default).
+ * Every screen then reads the best finished attempt of each student, else the one still running: one line per student
+ * and test, keyed `testId:studentId`.
+ */
+function bestOf(list: readonly AttemptRecord[]): Map<string, AttemptRecord> {
+  const rank = (a: AttemptRecord) => (a.status === "finished" ? (percentOf(a) ?? 0) + 1 : 0);
+  const out = new Map<string, AttemptRecord>();
+  for (const a of list) {
+    const key = `${a.testId}:${a.studentId}`;
+    const held = out.get(key);
+    if (!held || rank(a) > rank(held) || (rank(a) === rank(held) && (a.no ?? 1) > (held.no ?? 1))) out.set(key, a);
+  }
+  return out;
+}
+
+/** Was in the room: the register's "present" and "late" (excused and absent were not). */
+const wasThere = (status: AttendanceStatus | undefined) => status === "present" || status === "late";
+
+/** Who took it and what the class got: the numbers every screen shows, one line per student. */
 function tally(list: AttemptRecord[]) {
-  const done = list.filter((a) => a.status === "finished");
-  return { started: list.length, finished: done.length, average: average(done.flatMap((a) => percentOf(a) ?? [])) };
+  const mine = [...bestOf(list).values()];
+  const done = mine.filter((a) => a.status === "finished");
+  return { started: mine.length, finished: done.length, average: average(done.flatMap((a) => percentOf(a) ?? [])) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -108,7 +128,8 @@ export async function getSessionCheck(sessionId: string): Promise<SessionCheckDt
   if (!test) return { ...base, test: null, summary: { enrolled: enrolled.length, started: 0, finished: 0, average: null }, rows: [], hardest: [] };
 
   const list = await attemptsOf([test.id]);
-  const byStudent = new Map(list.map((a) => [a.studentId, a]));
+  const best = [...bestOf(list).values()];
+  const byStudent = new Map(best.map((a) => [a.studentId, a]));
   const ids = [...new Set([...enrolled.map((e) => e.studentId), ...list.map((a) => a.studentId)])];
   const people = ids.length ? await users.find({ id: { $in: ids } }, { fields: ["id", "name", "hue"] }) : [];
   const register = new Map(marks.map((m) => [m.studentId, m.status]));
@@ -120,8 +141,7 @@ export async function getSessionCheck(sessionId: string): Promise<SessionCheckDt
     // Alphabetical, not by result: rows that jump around while the screen refreshes are hard to follow.
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const done = list.filter((a) => a.status === "finished");
-  const full = await attemptsFull(test.id, done.length > 0);
+  const full = await attemptsFull(best.filter((a) => a.status === "finished").map((a) => a.id));
   const hardest = test.questions
     .filter((q) => q.kind === "choice")
     .map((q) => {
@@ -149,11 +169,11 @@ export async function getSessionCheck(sessionId: string): Promise<SessionCheckDt
   };
 }
 
-/** The finished attempts with their answers, for the one place that needs them (the hardest questions). */
-async function attemptsFull(testId: string, any: boolean): Promise<AttemptRecord[]> {
-  if (!any) return [];
+/** These attempts with their answers, for the one place that needs them (the hardest questions). */
+async function attemptsFull(ids: string[]): Promise<AttemptRecord[]> {
+  if (!ids.length) return [];
   const { attempts } = await getStore();
-  return attempts.find({ testId, status: "finished" }, { fields: ["id", "items", "answers"] }) as Promise<AttemptRecord[]>;
+  return attempts.find({ id: { $in: ids } }, { fields: ["id", "items", "answers"] }) as Promise<AttemptRecord[]>;
 }
 
 /**
@@ -244,7 +264,7 @@ export async function myChecks(lessonIds: readonly string[], studentId: string):
   const rows = await tests.find({ sessionId: { $in: [...lessonIds] }, status: { $ne: "draft" } }, { fields: ["id", "sessionId", "status"] });
   if (!rows.length) return out;
   const mine = await settle((await attempts.find({ studentId, testId: { $in: rows.map((t) => t.id) } }, { fields: ATTEMPT_FIELDS })) as AttemptRecord[]);
-  const byTest = new Map(mine.map((a) => [a.testId, a]));
+  const byTest = new Map([...bestOf(mine).values()].map((a) => [a.testId, a]));
   for (const t of rows) {
     const a = byTest.get(t.id);
     // A closed check nobody started for this student is nothing to show.
@@ -275,7 +295,7 @@ export interface CourseProgressDto {
     taken: number;
     average: number | null;
     trend: Trend | null;
-    /** Checks of lessons they attended that they did not do. */
+    /** Checks of lessons they were in the room for (present or late) that they did not do. */
     skipped: number;
   }>;
 }
@@ -301,7 +321,7 @@ export async function getCourseCheckProgress(courseId: string, limit = 8): Promi
     enrollments.find({ courseId }, { fields: ["studentId"] }),
     attendance.find({ sessionId: { $in: columns.map((c) => c.lesson.id) } }, { fields: ["sessionId", "studentId", "status"] }),
   ]);
-  const attempt = new Map(list.map((a) => [`${a.testId}:${a.studentId}`, a]));
+  const attempt = bestOf(list);
   const register = new Map(marks.map((m) => [`${m.sessionId}:${m.studentId}`, m.status]));
   const ids = [...new Set([...enrolled.map((e) => e.studentId), ...list.map((a) => a.studentId)])];
   const people = ids.length ? await users.find({ id: { $in: ids } }, { fields: ["id", "name", "hue"] }) : [];
@@ -321,7 +341,7 @@ export async function getCourseCheckProgress(courseId: string, limit = 8): Promi
         taken: percents.length,
         average: average(percents),
         trend: trendOf(percents),
-        skipped: cells.filter((c) => c.attendance === "present" && c.state === "notStarted").length,
+        skipped: cells.filter((c) => wasThere(c.attendance) && c.state === "notStarted").length,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -334,7 +354,7 @@ export async function getCourseCheckProgress(courseId: string, limit = 8): Promi
         title: c.lesson.title,
         startsAt: c.lesson.startsAt,
         testId: c.test.id,
-        present: marks.filter((m) => m.sessionId === c.lesson.id && m.status === "present").length,
+        present: marks.filter((m) => m.sessionId === c.lesson.id && wasThere(m.status)).length,
         finished: tally(mine).finished,
         enrolled: enrolled.length,
         average: tally(mine).average,
@@ -355,9 +375,10 @@ export interface MyProgressDto {
 export async function getMyCheckProgress(limit = 6): Promise<MyProgressDto> {
   const user = await assertPermission("test:take");
   const { attempts, tests, courses } = await getStore();
-  const mine = await attempts.find({ studentId: user.id, status: "finished" }, { fields: ATTEMPT_FIELDS }) as AttemptRecord[];
+  const all = (await attempts.find({ studentId: user.id, status: "finished", sessionId: { $exists: true } }, { fields: ATTEMPT_FIELDS })) as AttemptRecord[];
+  const mine = [...bestOf(all).values()];
   if (!mine.length) return { items: [], average: null, trend: null };
-  const checks = await tests.find({ id: { $in: mine.map((a) => a.testId) }, sessionId: { $exists: true } }, { fields: ["id", "title", "courseId"] });
+  const checks = await tests.find({ id: { $in: mine.map((a) => a.testId) } }, { fields: ["id", "title", "courseId"] });
   const byTest = new Map(checks.map((t) => [t.id, t]));
   const titles = new Map((await courses.find({ id: { $in: [...new Set(checks.map((t) => t.courseId))] } }, { fields: ["id", "title"] })).map((c) => [c.id, c.title]));
   const items = mine

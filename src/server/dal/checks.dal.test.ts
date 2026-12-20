@@ -19,7 +19,7 @@ import { openMemoryStore } from "@/server/db/memory";
 import { notifyUsers } from "@/server/notify";
 import { getCalendarEvents, getStreak, listTeacherSessions } from "./calendar.dal";
 import * as dal from "./checks.dal";
-import { saveTest } from "./tests.dal";
+import { saveTest, startAttempt, submitAttempt } from "./tests.dal";
 
 const as = (id: string, role: Role) => {
   current = { id, role, name: id, email: `${id}@x.test`, hue: 0 };
@@ -37,14 +37,16 @@ async function addSession(id: string, minutesFromStart = 0, over: Record<string,
 }
 
 /** A finished attempt, as if the student had answered `right` of the three questions correctly. */
-async function finish(testId: string, studentId: string, right: number, at = T0.toISOString()) {
-  const { attempts } = await getStore();
+async function finish(testId: string, studentId: string, right: number, at = T0.toISOString(), no = 1) {
+  const { attempts, tests } = await getStore();
   const ids = ["q1", "q2", "q3"];
   await attempts.insert({
-    id: `a_${testId}_${studentId}`,
+    id: `a_${testId}_${studentId}_${no}`,
     testId,
     courseId: "c1",
+    sessionId: (await tests.findOne({ id: testId }, { fields: ["sessionId"] }))?.sessionId,
     studentId,
+    no,
     status: "finished",
     items: ids.map((q) => ({ q, o: [0, 1, 2] })),
     answers: Object.fromEntries(ids.map((q, i) => [q, i < right ? (q === "q3" ? 2 : 1) : 0])),
@@ -95,6 +97,7 @@ describe("writing the check of a lesson", () => {
     const { tests } = await getStore();
     expect(await tests.findOne({ id })).toMatchObject({ sessionId: "s1", courseId: "c1", title: "Lesson s1", status: "draft", questionCount: 3, showAnswers: "submit", proctored: false, shuffleQuestions: true, shuffleOptions: true, timeLimitMin: 5 });
 
+    expect((await tests.findOne({ id }))?.retakes).toBeFalsy(); // a check is taken once
     expect(await dal.saveSessionCheck("s1", SOURCE.split("\n\n").slice(0, 2).join("\n\n"))).toBe(id);
     expect(await tests.count({ sessionId: "s1" })).toBe(1);
     expect((await tests.findOne({ id }))?.questionCount).toBe(2);
@@ -108,6 +111,12 @@ describe("writing the check of a lesson", () => {
     await addSession("s2", 0, { courseId: "c2" });
     await expect(saveTest(null, { ...input, sessionId: "s2" })).rejects.toMatchObject({ code: "noSession" });
     await expect(saveTest(null, { ...input, sessionId: "nope" })).rejects.toMatchObject({ code: "noSession" });
+  });
+
+  it("keeps the explanation line under a question, to be shown with the right answer", async () => {
+    as("teacher", "teacher");
+    const id = await dal.saveSessionCheck("s1", "?Which organ pumps blood?\n-Liver\n+Heart\n-Lung\nExplanation: The heart muscle pushes blood into the vessels.");
+    expect((await (await getStore()).tests.findOne({ id }))?.questions[0]?.explanation).toBe("The heart muscle pushes blood into the vessels.");
   });
 
   it("takes questions with options only, because every answer is scored at once", async () => {
@@ -212,6 +221,36 @@ describe("the lesson's screen", () => {
   });
 });
 
+describe("the register's four marks and retakes", () => {
+  it("counts 'late' as being in the room and 'excused' as not held against the student", async () => {
+    await openCheck("s1");
+    const { attendance } = await getStore();
+    for (const [studentId, status] of [["anna", "late"], ["bek", "excused"], ["carl", "present"]] as const) {
+      await attendance.insert({ id: `m_${studentId}`, sessionId: "s1", courseId: "c1", studentId, status, markedBy: "mentor", markedAt: T0.toISOString() } as never);
+    }
+    as("teacher", "teacher");
+    expect((await dal.getSessionCheck("s1")).rows.map((r) => [r.name, r.attendance])).toEqual([["Anna", "late"], ["Bek", "excused"], ["Carl", "present"]]);
+    const progress = await dal.getCourseCheckProgress("c1");
+    expect(progress.checks[0]!.present).toBe(2); // Anna was late, Carl was there; Bek was excused
+    const skipped = Object.fromEntries(progress.students.map((s) => [s.name, s.skipped]));
+    expect(skipped).toEqual({ Anna: 1, Bek: 0, Carl: 1 });
+  });
+
+  it("reads the best attempt of a student who retook, and counts the student once", async () => {
+    const id = await openCheck("s1");
+    await finish(id, "anna", 1, T0.toISOString(), 1);
+    await finish(id, "anna", 3, T0.toISOString(), 2);
+    await finish(id, "bek", 2);
+
+    const sheet = await dal.getSessionCheck("s1");
+    expect(sheet.summary).toEqual({ enrolled: 3, started: 2, finished: 2, average: 84 });
+    expect(sheet.rows.find((r) => r.name === "Anna")?.percent).toBe(100);
+    expect((await dal.getCourseCheckProgress("c1")).students.find((s) => s.name === "Anna")).toMatchObject({ taken: 1, average: 100 });
+    as("anna", "student");
+    expect((await dal.getMyCheckProgress()).items.map((i) => i.percent)).toEqual([100]);
+  });
+});
+
 describe("the calendar and the lessons table", () => {
   it("shows the teacher how the class did and the student their own state", async () => {
     const id = await openCheck("s1");
@@ -246,6 +285,35 @@ describe("the streak", () => {
     expect((await getStreak()).days).toBe(0);
     await finish(id, "anna", 2);
     expect(await getStreak()).toMatchObject({ days: 1 });
+  });
+});
+
+describe("a real attempt", () => {
+  it("is marked with its lesson when it starts, and only a finished one counts for the streak and the student's line", async () => {
+    const id = await openCheck("s1");
+    as("anna", "student");
+    const attemptId = await startAttempt(id);
+    expect(await (await getStore()).attempts.findOne({ id: attemptId })).toMatchObject({ sessionId: "s1", testId: id, no: 1 });
+    expect((await getStreak()).days).toBe(0); // started is not finished
+    expect((await dal.getMyCheckProgress()).items).toHaveLength(0);
+
+    await submitAttempt(attemptId, {});
+    expect(await getStreak()).toMatchObject({ days: 1 });
+    expect((await dal.getMyCheckProgress()).items).toMatchObject([{ title: "Lesson s1", percent: 0 }]);
+
+    as("teacher", "teacher");
+    expect((await dal.getSessionCheck("s1")).rows.find((r) => r.name === "Anna")).toMatchObject({ state: "finished", percent: 0 });
+  });
+
+  it("is not marked on an ordinary test, so nothing else leaks into the streak", async () => {
+    as("teacher", "teacher");
+    const id = await saveTest(null, { courseId: "c1", title: "Unit test", timeLimitMin: 10, shuffleQuestions: false, shuffleOptions: false, showAnswers: "never", proctored: false, maxViolations: 3, source: SOURCE });
+    await (await getStore()).tests.update({ id }, { $set: { status: "published" } });
+    as("anna", "student");
+    const attemptId = await startAttempt(id);
+    await submitAttempt(attemptId, {});
+    expect((await (await getStore()).attempts.findOne({ id: attemptId }))?.sessionId).toBeUndefined();
+    expect((await getStreak()).days).toBe(0);
   });
 });
 

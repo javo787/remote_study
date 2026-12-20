@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CourseDetailView } from "@/features/courses/CourseDetailView";
 import { getDictionary } from "@/lib/i18n";
 import { getStudentCourse } from "@/server/dal/courses.dal";
+import { listMyMaterials } from "@/server/dal/library.dal";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { resolveLocale } from "@/server/locale";
 
@@ -26,5 +27,6 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
   const { courseId } = await params;
   const locale = await resolveLocale(params);
   const detail = await load(courseId);
-  return <CourseDetailView detail={detail} locale={locale} />;
+  const { materials } = await listMyMaterials({ courseId });
+  return <CourseDetailView detail={detail} materials={materials} locale={locale} />;
 }

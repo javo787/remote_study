@@ -1,4 +1,5 @@
-import { ArrowLeft, Star, Users, Video } from "lucide-react";
+import { ArrowLeft, Plus, Star, Users, Video } from "lucide-react";
+import { UploadButton } from "@/features/media/UploadButton";
 import type { Metadata } from "next";
 import Link from "@/components/ui/Link";
 import { notFound } from "next/navigation";
@@ -9,9 +10,11 @@ import { CourseCover } from "@/components/ui/CourseCover";
 import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { KpiStatCard } from "@/features/analytics/KpiStatCard";
+import { KIND_ICON } from "@/features/library/MaterialCard";
 import { formatCurrency, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getManagedCourse, type ManagedCourseDetail } from "@/server/dal/courses.dal";
+import { listManagedMaterials } from "@/server/dal/library.dal";
 import { arePaymentsEnabled } from "@/server/dal/settings.dal";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { resolveLocale } from "@/server/locale";
@@ -38,6 +41,7 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
   const t = getDictionary(locale);
   const d = t.teacher.detail;
   const course = await load(courseId);
+  const materials = await listManagedMaterials({ courseId });
   const showPrice = await arePaymentsEnabled();
 
   return (
@@ -109,8 +113,44 @@ export default async function TeacherCourseDetailPage({ params, searchParams }: 
         </RimCard>
 
         <div className="space-y-6">
+          <RimCard>
+            <SectionTitle
+              title={t.library.courseMaterials}
+              action={
+                <Link href={withLocale(locale, `/teacher/library?course=${course.id}`)} className="text-sm font-semibold text-brand-ink hover:underline">
+                  {t.common.viewAll}
+                </Link>
+              }
+            />
+            {materials.length ? (
+              <ul className="space-y-2">
+                {materials.slice(0, 5).map((m) => {
+                  const Icon = KIND_ICON[m.kind];
+                  return (
+                    <li key={m.id} className="flex items-center gap-2.5 text-sm">
+                      <Icon className="size-4 shrink-0 text-brand" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-ink-2">{m.title}</span>
+                      {!m.published && <Badge tone="neutral">{t.library.status.hidden}</Badge>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">{t.library.emptyTeacher}</p>
+            )}
+            {course.status !== "archived" && (
+              <ButtonLink href={withLocale(locale, `/teacher/library/new?course=${course.id}`)} variant="soft" className="mt-4 w-full">
+                <Plus className="size-4" aria-hidden="true" />
+                {t.library.add}
+              </ButtonLink>
+            )}
+          </RimCard>
+
           <RimCard pad="none" className="overflow-hidden">
-            <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]" />
+            <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-[16/9]" />
+            <div className="px-5 pt-4">
+              <UploadButton kind="cover" courseId={course.id} />
+            </div>
             <dl className="space-y-3 p-5 text-sm">
               <p className="text-base font-semibold text-ink">{d.info}</p>
               {[

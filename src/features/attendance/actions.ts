@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ATTENDANCE_STATUSES } from "@/lib/attendance";
 import { formatTime } from "@/lib/date";
 import { isLocale, withLocale } from "@/lib/i18n";
 import { saveAttendance } from "@/server/dal/attendance.dal";
 import { AttendanceError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 
 const marksSchema = z
-  .array(z.object({ studentId: z.string().min(1).max(64), status: z.enum(["present", "absent"]) }))
+  .array(z.object({ studentId: z.string().min(1).max(64), status: z.enum(ATTENDANCE_STATUSES), remark: z.string().max(200).optional() }))
   .max(200);
 
 export type SaveAttendanceResult = { ok: true; saved: number; time: string } | { ok: false; error: string };
@@ -23,7 +24,7 @@ export async function saveAttendanceAction(locale: string, sessionId: string, ma
   if (typeof sessionId !== "string" || sessionId.length > 64 || !parsed.success) return { ok: false, error: "generic" };
   try {
     const { saved, markedAt } = await saveAttendance(sessionId, parsed.data);
-    for (const path of [`/mentor/attendance/${sessionId}`, `/teacher/schedule/${sessionId}`, "/mentor", "/teacher/schedule"]) revalidatePath(withLocale(l, path));
+    for (const path of [`/mentor/attendance/${sessionId}`, `/teacher/schedule/${sessionId}`, "/mentor", "/mentor/class", "/teacher/schedule", "/teacher/students"]) revalidatePath(withLocale(l, path));
     return { ok: true, saved, time: formatTime(markedAt, l) };
   } catch (error) {
     if (error instanceof AttendanceError) return { ok: false, error: error.code };

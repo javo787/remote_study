@@ -1,7 +1,8 @@
-import { youTubeEmbedUrl } from "@/lib/media";
+import { isUploadedVideo, youTubeEmbedUrl } from "@/lib/media";
 
 /** Responsive YouTube (unlisted) player. Lazy-loaded; only rendered for enrolled students. */
 export function LessonPlayer({ id, title }: { id: string; title: string }) {
+  if (isUploadedVideo(id)) return <video src={id} title={title} controls playsInline preload="none" className="aspect-video w-full bg-black" />;
   return (
     <div className="aspect-video w-full bg-black">
       <iframe

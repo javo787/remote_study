@@ -8,6 +8,7 @@ import { RimCard } from "@/components/ui/RimCard";
 import { Table, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { bandOf } from "@/lib/progress";
+import type { AttendanceStatus } from "@/server/db/schema";
 import { getSessionCheck } from "@/server/dal/checks.dal";
 import { SESSION_OPEN_EARLY_MIN } from "@/server/dal/session-access";
 import type { Locale } from "@/types";
@@ -16,6 +17,7 @@ import { CheckControls } from "./CheckControls";
 import { CheckEditor } from "./CheckEditor";
 
 export const BAND_TONE = { good: "ok", mid: "warn", low: "bad" } as const satisfies Record<string, Tone>;
+const MARK_TONE = { present: "ok", late: "warn", excused: "info", absent: "bad" } as const satisfies Record<AttendanceStatus, Tone>;
 const STATE_TONE = { notStarted: "neutral", inProgress: "info", finished: "ok", stopped: "bad" } as const satisfies Record<string, Tone>;
 
 /**
@@ -23,7 +25,9 @@ const STATE_TONE = { notStarted: "neutral", inProgress: "info", finished: "ok", 
  * for the room and watches the class finish; both see who answered, how, and where the class went wrong.
  */
 export async function SessionCheck({ sessionId, locale }: { sessionId: string; locale: Locale }) {
-  const c = getDictionary(locale).check;
+  const t = getDictionary(locale);
+  const c = t.check;
+  const marks = t.mentor.attendance;
   const dto = await getSessionCheck(sessionId);
   const { test, summary } = dto;
   const lockText = dto.locked === "tooEarly" ? fmt(c.locked.tooEarly, { n: SESSION_OPEN_EARLY_MIN }) : dto.locked ? c.locked[dto.locked] : null;
@@ -114,7 +118,7 @@ export async function SessionCheck({ sessionId, locale }: { sessionId: string; l
                     </TD>
                     <TD>
                       {r.attendance ? (
-                        <Badge tone={r.attendance === "present" ? "ok" : "bad"}>{r.attendance === "present" ? c.present : c.absent}</Badge>
+                        <Badge tone={MARK_TONE[r.attendance]}>{marks[r.attendance]}</Badge>
                       ) : (
                         <span className="text-xs text-muted">{c.notMarked}</span>
                       )}

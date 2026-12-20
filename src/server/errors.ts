@@ -31,7 +31,7 @@ export class BroadcastError extends Error {
 
 /** A refusal while marking attendance, with a reason the screen can explain. */
 export class AttendanceError extends Error {
-  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany") {
+  constructor(public readonly code: "tooEarly" | "closed" | "cancelled" | "notEnrolled" | "tooMany" | "invalid") {
     super(code);
     this.name = "AttendanceError";
   }
@@ -53,6 +53,14 @@ export class TeamError extends Error {
   }
 }
 
+/** A library upload or change that was refused; `code` is a key of the dictionary's `library.errors`. */
+export class LibraryError extends Error {
+  constructor(public readonly code: "noStorage" | "badType" | "tooBig" | "full" | "noCourse" | "uploadMissing" | "badContent" | "storage") {
+    super(code);
+    this.name = "LibraryError";
+  }
+}
+
 /** A refusal while applying to teach, or while an admin decides an application. */
 export class ApplicationError extends Error {
   constructor(public readonly code: "alreadyPending" | "tooSoon" | "notStudent" | "notFound") {
@@ -63,8 +71,24 @@ export class ApplicationError extends Error {
 
 /** A refusal in the homework flow with a reason the screen can explain. */
 export class HomeworkError extends Error {
-  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback") {
+  constructor(public readonly code: "closed" | "graded" | "empty" | "invalidLink" | "badScore" | "notSubmitted" | "noFeedback" | "tooManyImages" | "invalidImage") {
     super(code);
     this.name = "HomeworkError";
+  }
+}
+
+/** A refusal in the hub screens with a reason the page can explain. */
+export class HubError extends Error {
+  constructor(public readonly code: "notFound" | "nameTaken" | "notMentor" | "archived") {
+    super(code);
+    this.name = "HubError";
+  }
+}
+
+/** A refusal while finishing a lesson. */
+export class ProgressError extends Error {
+  constructor(public readonly code: "tooFast") {
+    super(code);
+    this.name = "ProgressError";
   }
 }

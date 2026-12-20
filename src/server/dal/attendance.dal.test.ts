@@ -86,8 +86,10 @@ describe("marking attendance", () => {
     notify.mockClear();
     const marks = [{ studentId: "anna", status: "present" as const }, { studentId: "carl", status: "absent" as const }];
     await dal.saveAttendance("s1", marks);
-    expect(notify).toHaveBeenCalledTimes(1);
+    // The absent student hears at once; the teacher hears too, once, with the number.
+    expect(notify).toHaveBeenCalledTimes(2);
     expect(notify).toHaveBeenCalledWith(["carl"], { kind: "attendance-absent", params: { course: "ММТ", title: "Lesson s1" }, url: "/dashboard/courses/c1" });
+    expect(notify).toHaveBeenCalledWith(["teacher"], { kind: "class-absences", params: { course: "ММТ", title: "Lesson s1", n: "1" }, url: "/teacher/schedule/s1" });
 
     notify.mockClear();
     await dal.saveAttendance("s1", marks); // a retry changes nothing, so it says nothing
@@ -154,9 +156,9 @@ describe("who sees the register", () => {
     as("teacher", "teacher");
     const roster = await listCourseRoster("c1");
     const of = (name: string) => roster.find((r) => r.student.name === name)?.attendance;
-    expect(of("Anna")).toEqual({ present: 1, marked: 2 });
-    expect(of("Bek")).toEqual({ present: 0, marked: 1 });
-    expect(of("Carl")).toEqual({ present: 0, marked: 0 });
+    expect(of("Anna")).toEqual({ present: 1, marked: 2, rate: 50 });
+    expect(of("Bek")).toEqual({ present: 0, marked: 1, rate: 0 });
+    expect(of("Carl")).toEqual({ present: 0, marked: 0, rate: 0 });
 
     as("anna", "student");
     const mine = (await getStudentCourse("c1")).attendance;
@@ -164,5 +166,70 @@ describe("who sees the register", () => {
     expect(mine.recent.map((r) => [r.sessionId, r.status])).toEqual([["s2", "absent"], ["s1", "present"]]);
     as("carl", "student");
     expect((await getStudentCourse("c1")).attendance).toMatchObject({ marked: 0, rate: 0, recent: [] });
+  });
+});
+
+describe("late, excused and a note", () => {
+  const lineOf = async (studentId: string) => (await (await getStore()).attendance.findOne({ sessionId: "s1", studentId }))!;
+
+  it("keeps all four marks and the mentor's note", async () => {
+    as("mentor", "mentor");
+    await dal.saveAttendance("s1", [
+      { studentId: "anna", status: "late", remark: "  bus was late  " },
+      { studentId: "bek", status: "excused", remark: "fever" },
+      { studentId: "carl", status: "present" },
+    ]);
+    expect(await lineOf("anna")).toMatchObject({ status: "late", remark: "bus was late" });
+    expect(await lineOf("bek")).toMatchObject({ status: "excused", remark: "fever" });
+    expect((await lineOf("carl")).remark).toBeUndefined();
+    const sheet = await dal.getAttendanceSheet("s1");
+    expect(sheet.students.map((s) => [s.name, s.status, s.remark])).toEqual([["Anna", "late", "bus was late"], ["Bek", "excused", "fever"], ["Carl", "present", undefined]]);
+  });
+
+  it("changes a note without a second alarm, and removes it when it is emptied", async () => {
+    as("mentor", "mentor");
+    const notify = vi.mocked(notifyUsers);
+    await dal.saveAttendance("s1", [{ studentId: "carl", status: "absent" }]);
+    notify.mockClear();
+    await dal.saveAttendance("s1", [{ studentId: "carl", status: "absent", remark: "sick, mother called" }]);
+    expect((await lineOf("carl")).remark).toBe("sick, mother called");
+    expect(notify).not.toHaveBeenCalled(); // already absent: nobody is told again
+    await dal.saveAttendance("s1", [{ studentId: "carl", status: "absent", remark: "  " }]);
+    expect((await lineOf("carl")).remark).toBeUndefined();
+  });
+
+  it("tells the student and the teacher about absences, and not about lates or excused ones", async () => {
+    as("mentor", "mentor");
+    const notify = vi.mocked(notifyUsers);
+    notify.mockClear();
+    await dal.saveAttendance("s1", [{ studentId: "anna", status: "late" }, { studentId: "bek", status: "excused" }]);
+    expect(notify).not.toHaveBeenCalled();
+    // A late arrival who is then marked absent by the teacher (a correction) counts as newly absent.
+    await dal.saveAttendance("s1", [{ studentId: "anna", status: "absent" }, { studentId: "carl", status: "absent" }]);
+    expect(notify).toHaveBeenCalledWith(["teacher"], expect.objectContaining({ kind: "class-absences", params: expect.objectContaining({ n: "2" }) }));
+  });
+
+  it("does not hold an excused lesson against the student, and counts a late arrival as half", async () => {
+    await addSession("s2");
+    await addSession("s3");
+    as("mentor", "mentor");
+    await dal.saveAttendance("s1", [{ studentId: "anna", status: "present" }, { studentId: "bek", status: "present" }]);
+    await dal.saveAttendance("s2", [{ studentId: "anna", status: "late" }, { studentId: "bek", status: "excused" }]);
+    await dal.saveAttendance("s3", [{ studentId: "anna", status: "present" }, { studentId: "bek", status: "absent" }]);
+    as("anna", "student");
+    expect((await getStudentCourse("c1")).attendance).toMatchObject({ present: 3, late: 1, excused: 0, marked: 3, rate: 83 }); // 2.5 of 3
+    as("bek", "student");
+    const bek = (await getStudentCourse("c1")).attendance;
+    expect(bek).toMatchObject({ present: 1, excused: 1, marked: 2, rate: 50 }); // the excused lesson is not counted
+    expect(JSON.stringify(bek)).not.toContain("remark");
+  });
+
+  it("still refuses a mark that is not one of the four", async () => {
+    as("mentor", "mentor");
+    await expect(dal.saveAttendance("s1", [{ studentId: "anna", status: "sleeping" as never }])).rejects.toMatchObject({ code: "invalid" });
+    expect(await count()).toBe(0);
+    const { saveAttendanceAction } = await import("@/features/attendance/actions");
+    expect(await saveAttendanceAction("en", "s1", [{ studentId: "anna", status: "sleeping" }])).toMatchObject({ ok: false });
+    expect(await saveAttendanceAction("en", "s1", [{ studentId: "anna", status: "late", remark: "x".repeat(201) }])).toMatchObject({ ok: false });
   });
 });

@@ -1,7 +1,7 @@
 import { ArrowLeft, Award, BookOpen, CircleHelp, FileText, Play, PlayCircle, Radio, CircleCheck, Clock } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { Avatar } from "@/components/ui/Avatar";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, type Tone } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CourseCover } from "@/components/ui/CourseCover";
 import { ProgressBar, ProgressRing } from "@/components/ui/Progress";
@@ -10,10 +10,12 @@ import { RimCard } from "@/components/ui/RimCard";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { CompleteLessonButton } from "./CompleteLessonButton";
+import { MaterialGrid } from "@/features/library/MaterialCard";
 import { LessonPlayer } from "./LessonPlayer";
 import { formatDateTime, formatDate } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { LessonView, StudentCourseDetail } from "@/server/dal/courses.dal";
+import type { MaterialDto } from "@/server/dal/library.dal";
 import type { Locale } from "@/types";
 
 const KIND_ICON = { video: PlayCircle, reading: FileText, quiz: CircleHelp, live: Radio } as const;
@@ -42,8 +44,8 @@ function LessonRow({ lesson, locale }: { lesson: LessonView; locale: Locale }) {
   );
 }
 
-/** Course page for an enrolled student: player placeholder, curriculum, sidebar with progress / sessions / certificate. */
-export function CourseDetailView({ detail, locale }: { detail: StudentCourseDetail; locale: Locale }) {
+/** Course page for an enrolled student: player placeholder, curriculum, materials, sidebar with progress / sessions / certificate. */
+export function CourseDetailView({ detail, materials, locale }: { detail: StudentCourseDetail; materials: MaterialDto[]; locale: Locale }) {
   const t = getDictionary(locale);
   const c = t.student.course;
   const { course } = detail;
@@ -63,7 +65,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             {detail.nextLesson?.youtubeId ? (
               <LessonPlayer id={detail.nextLesson.youtubeId} title={detail.nextLesson.title} />
             ) : (
-              <CourseCover hue={course.hue} icon={course.categoryIcon} className="aspect-video">
+              <CourseCover src={course.cover} hue={course.hue} icon={course.categoryIcon} className="aspect-video">
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/25 text-center text-white">
                   <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/90 text-brand shadow-lg">
                     <Play className="size-7 translate-x-0.5 fill-current rtl:-translate-x-0.5 rtl:-scale-x-100" aria-hidden="true" />
@@ -82,7 +84,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{course.title}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                 <span className="inline-flex items-center gap-2">
-                  <Avatar name={course.instructor.name} hue={course.instructor.hue} size="sm" />
+                  <Avatar src={course.instructor.avatar} name={course.instructor.name} hue={course.instructor.hue} size="sm" />
                   {course.instructor.name}
                 </span>
                 <Rating value={course.rating} count={String(course.reviewsCount)} />
@@ -117,6 +119,18 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             </div>
           </RimCard>
 
+          {/* The target of the "new in the library" notification. */}
+          <section id="materials" className="scroll-mt-24">
+            <SectionTitle title={t.library.courseMaterials} subtitle={materials.length ? t.library.courseMaterialsHint : undefined} />
+            {materials.length ? (
+              <MaterialGrid materials={materials} hue={course.hue} t={t} locale={locale} />
+            ) : (
+              <RimCard pad="sm">
+                <p className="text-sm text-muted">{t.library.emptyStudent}</p>
+              </RimCard>
+            )}
+          </section>
+
           <RimCard>
             <SectionTitle title={c.about} />
             <p className="max-w-3xl leading-relaxed text-ink-2">{detail.summary}</p>
@@ -139,7 +153,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
               <div className="mt-5 rounded-2xl bg-raised p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">{c.nextLesson}</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{detail.nextLesson.title}</p>
-                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} className="mt-3 w-full" />
+                <CompleteLessonButton courseId={course.id} lessonId={detail.nextLesson.id} waitMin={detail.nextLessonWaitMin} className="mt-3 w-full" />
               </div>
             )}
             <p className="mt-4 text-xs text-muted">{formatDate(detail.enrolledAt, locale)}</p>
@@ -172,7 +186,7 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
             </RimCard>
           )}
 
-          {detail.attendance.marked > 0 && (
+          {detail.attendance.recent.length > 0 && (
             <RimCard>
               <SectionTitle title={c.attendance.title} />
               <p className="flex items-baseline gap-2">
@@ -186,8 +200,8 @@ export function CourseDetailView({ detail, locale }: { detail: StudentCourseDeta
                       <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
                       <span className="text-xs text-muted">{formatDateTime(r.startsAt, locale)}</span>
                     </span>
-                    <Badge tone={r.status === "present" ? "ok" : "bad"} dot>
-                      {r.status === "present" ? c.attendance.present : c.attendance.absent}
+                    <Badge tone={{ present: "ok", late: "warn", excused: "info", absent: "bad" }[r.status] as Tone} dot>
+                      {c.attendance[r.status]}
                     </Badge>
                   </li>
                 ))}

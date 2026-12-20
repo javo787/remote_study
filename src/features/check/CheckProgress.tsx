@@ -23,7 +23,7 @@ export async function CheckProgress({ courseId, locale }: { courseId: string; lo
     if (c.percent !== null) return <Badge tone={BAND_TONE[bandOf(c.percent)]}>{c.percent}%</Badge>;
     if (c.state === "inProgress") return <span className="text-muted">…</span>;
     if (c.attendance === "absent") return <span className="text-xs text-muted">{p.absent}</span>;
-    if (c.attendance === "present") return <span className="text-xs font-medium text-[var(--st-bad-fg)]">{p.notTaken}</span>;
+    if (c.attendance === "present" || c.attendance === "late") return <span className="text-xs font-medium text-[var(--st-bad-fg)]">{p.notTaken}</span>;
     return <span className="text-muted">—</span>;
   };
 

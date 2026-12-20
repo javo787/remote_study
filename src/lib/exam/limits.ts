@@ -3,6 +3,10 @@ export const LIMITS = {
   question: 3000,
   option: 1000,
   reference: 5000,
+  /** The topic a question belongs to ("Endocrine system"). */
+  topic: 80,
+  /** Why the right answer is right: what the student reads once the answers are shown. */
+  explanation: 1500,
   /** What a student may type for one open question. */
   answer: 4000,
   /** A teacher's comment on one answer. */

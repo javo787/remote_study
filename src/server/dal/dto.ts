@@ -9,10 +9,10 @@ export type PublicUser = Omit<UserRecord, "passwordHash" | "firebaseUid">;
 export type CourseCard = Omit<CourseRecord, "modules">;
 
 /** Projections: explicit include-lists keep secrets and large arrays off the wire. */
-export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "headline", "bio", "categoryId", "rating", "reviewsCount"] as const;
+export const USER_FIELDS = ["id", "name", "email", "role", "phone", "country", "verified", "status", "joinedAt", "hue", "avatar", "headline", "bio", "introVideo", "experienceYears", "languages", "categoryId", "rating", "reviewsCount"] as const;
 export const COURSE_CARD_FIELDS = [
   "id", "title", "summary", "categoryId", "format", "status", "level", "instructorId", "price", "compareAtPrice",
-  "rating", "reviewsCount", "studentsCount", "badge", "hue", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes", "resaleOf", "resellerId",
+  "rating", "reviewsCount", "studentsCount", "badge", "hue", "cover", "createdAt", "submittedAt", "rejectionReason", "lessonsCount", "minutes", "resaleOf", "resellerId",
 ] as const;
 
 /** Users by id in one `$in` query. */
@@ -47,6 +47,7 @@ export interface PersonDto {
   id: string;
   name: string;
   hue: number;
+  avatar?: string;
   headline?: string;
 }
 
@@ -59,6 +60,9 @@ export interface UserDto extends PersonDto {
   status: UserRecord["status"];
   joinedAt: string;
   bio?: string;
+  introVideo?: string;
+  experienceYears?: number;
+  languages?: string[];
   rating?: number;
   reviewsCount?: number;
   categoryId?: string;
@@ -81,6 +85,8 @@ export interface CourseDto {
   studentsCount: number;
   badge?: Course["badge"];
   hue: number;
+  cover?: string;
+  avatar?: string;
   lessons: number;
   minutes: number;
   createdAt: string;
@@ -89,13 +95,14 @@ export interface CourseDto {
   instructor: PersonDto;
 }
 
-export const toPerson = (u: Pick<UserRecord, "id" | "name" | "hue" | "headline">): PersonDto => ({ id: u.id, name: u.name, hue: u.hue, headline: u.headline });
+export const toPerson = (u: Pick<UserRecord, "id" | "name" | "hue" | "avatar" | "headline">): PersonDto => ({ id: u.id, name: u.name, hue: u.hue, avatar: u.avatar, headline: u.headline });
 
 export function toUserDto(u: PublicUser): UserDto {
   return {
     id: u.id,
     name: u.name,
     hue: u.hue,
+    avatar: u.avatar,
     headline: u.headline,
     email: u.email,
     role: u.role,
@@ -105,6 +112,9 @@ export function toUserDto(u: PublicUser): UserDto {
     status: u.status,
     joinedAt: u.joinedAt,
     bio: u.bio,
+    introVideo: u.introVideo,
+    experienceYears: u.experienceYears,
+    languages: u.languages,
     rating: u.rating,
     reviewsCount: u.reviewsCount,
     categoryId: u.categoryId,
@@ -130,6 +140,7 @@ export function toCourseDto(c: CourseCard, lk: Lookup): CourseDto {
     studentsCount: c.studentsCount,
     badge: c.badge,
     hue: c.hue,
+    cover: c.cover,
     lessons: c.lessonsCount,
     minutes: c.minutes,
     createdAt: c.createdAt,

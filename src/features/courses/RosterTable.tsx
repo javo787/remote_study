@@ -1,9 +1,10 @@
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, STATUS_TONE } from "@/components/ui/Badge";
+import Link from "@/components/ui/Link";
 import { ProgressBar } from "@/components/ui/Progress";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
 import { formatDate } from "@/lib/date";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { RosterEntryDto } from "@/server/dal/courses.dal";
 import type { Locale } from "@/types";
 
@@ -45,9 +46,11 @@ export function RosterTable({
             <TR key={r.enrollmentId}>
               <TD>
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={r.student.name} hue={r.student.hue} size="md" />
+                  <Avatar src={r.student.avatar} name={r.student.name} hue={r.student.hue} size="md" />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">{r.student.name}</p>
+                    <Link href={withLocale(locale, `/teacher/students/${r.student.id}`)} className="block truncate font-semibold text-ink hover:text-brand-ink hover:underline">
+                      {r.student.name}
+                    </Link>
                     {r.student.email && <p className="truncate text-xs text-muted">{r.student.email}</p>}
                   </div>
                 </div>
@@ -69,8 +72,8 @@ export function RosterTable({
               {withAttendance && (
                 <TD className="whitespace-nowrap text-center tabular-nums">
                   {r.attendance && r.attendance.marked > 0 ? (
-                    <Badge tone={r.attendance.present / r.attendance.marked >= 0.8 ? "ok" : r.attendance.present / r.attendance.marked >= 0.6 ? "warn" : "bad"}>
-                      {r.attendance.present}/{r.attendance.marked} · {Math.round((r.attendance.present / r.attendance.marked) * 100)}%
+                    <Badge tone={r.attendance.rate >= 80 ? "ok" : r.attendance.rate >= 60 ? "warn" : "bad"}>
+                      {r.attendance.present}/{r.attendance.marked} · {r.attendance.rate}%
                     </Badge>
                   ) : (
                     <span className="text-muted">—</span>

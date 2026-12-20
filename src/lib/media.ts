@@ -25,6 +25,22 @@ export function parseYouTubeId(input: string | undefined | null): string | undef
   }
 }
 
+/**
+ * Lists show a course cover about 400 px wide, and a profile picture 24-56 px wide, but uploads are delivered at 960 and 256
+ * px for the full page. Asking Cloudinary for the smaller size is about a quarter of the bytes: on a 3G phone in a village
+ * that is the difference between a list that opens and one that stalls. Anything that is not our own delivery URL is left alone.
+ */
+export const coverThumb = (url: string) => url.replace("c_fill,g_auto,w_960,h_540", "c_fill,g_auto,w_480,h_270");
+export const avatarThumb = (url: string) => url.replace("c_fill,g_auto,w_256,h_256", "c_fill,g_auto,w_96,h_96");
+
+/** A student may attach this many photos of their notebook to one piece of work. */
+export const MAX_WORK_PHOTOS = 5;
+
+/** The small square shown in lists; the full picture (readable handwriting) is the delivery URL itself. */
+export const workThumb = (url: string) => url.replace("c_limit,w_1600", "c_fill,w_240,h_240");
+
+export const isUploadedVideo = (v: string) => /^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\/[\w,/-]+\.mp4$/.test(v);
+
 export const youTubeEmbedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`;
 
 /** Cloudinary delivery URL. Set NEXT_PUBLIC_CLOUDINARY_CLOUD to enable; otherwise returns undefined. */

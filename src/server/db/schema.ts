@@ -1,4 +1,5 @@
 import type { AttemptItem, OpenGrade, TestQuestion } from "@/lib/exam/engine";
+import type { MaterialKind } from "@/lib/library";
 import type { Locale, Role } from "@/types";
 
 /**
@@ -19,6 +20,10 @@ export interface Category {
 }
 
 export interface UserRecord {
+  /** Parents who asked for WhatsApp messages. */
+  guardians?: Array<{ phone: string; linkedAt: string }>;
+  /** Sunday of the last weekly summary sent to the parents. */
+  guardianWeek?: string;
   id: string;
   name: string;
   email: string;
@@ -36,7 +41,14 @@ export interface UserRecord {
   hue: number;
   /** Instructor-only profile fields */
   headline?: string;
+  /** Cloudinary photo URL. */
+  avatar?: string;
   bio?: string;
+  /** Teacher's short intro video: a YouTube id. */
+  introVideo?: string;
+  experienceYears?: number;
+  /** Languages the teacher teaches in (tg, ru, en, uz). */
+  languages?: string[];
   categoryId?: string;
   rating?: number;
   reviewsCount?: number;
@@ -44,6 +56,8 @@ export interface UserRecord {
   leadId?: string;
   /** Senior teacher only: appear in the public "our teachers" list. Teachers are always listed. */
   showInDirectory?: boolean;
+  /** Mentor only: the hub room this person sits in. Set by an admin. */
+  hubId?: string;
   /** A student's request to become a teacher. Removed when it is approved; kept (as "rejected") with the reason otherwise. */
   teacherApplication?: TeacherApplication;
 }
@@ -67,7 +81,7 @@ export interface Lesson {
   durationMin: number;
   kind: LessonKind;
   preview?: boolean;
-  /** YouTube (unlisted) video id for `video` lessons. */
+  /** `video` lessons: a YouTube (unlisted) id, or the URL of a file uploaded to Cloudinary. */
   youtubeId?: string;
 }
 
@@ -93,12 +107,16 @@ export interface Course {
   studentsCount: number;
   badge?: CourseBadge;
   hue: number;
+  /** Cloudinary cover URL; the generated art is shown without it. */
+  cover?: string;
   modules: Module[];
   createdAt: string;
   submittedAt?: string;
   rejectionReason?: string;
   /** Mentors (role "mentor") who sit with the class and start its live lessons. Never sent to the public site. */
   mentorIds?: string[];
+  /** The hub room this group studies in. Set by an admin; courses nobody put in a room have none. */
+  hubId?: string;
   /**
    * A group created by a senior teacher from another course's programme (`resaleOf` = that course, `resellerId` = the
    * senior teacher). It is joined by code only: it never appears in the public catalogue.
@@ -115,6 +133,8 @@ export interface Enrollment {
   enrolledAt: string;
   completedAt?: string;
   lastLessonId?: string;
+  /** When the "you have not studied for a few days" nudge went out, so it is not repeated every hour. */
+  nudgedAt?: string;
 }
 
 export interface LiveSession {
@@ -134,13 +154,31 @@ export interface LiveSession {
   reminderSentAt?: string;
 }
 
+/**
+ * Moodle's four marks. Present and late were in the room; excused was not, but is not held against the student
+ * (an illness is not a skipped lesson); absent is a skipped lesson.
+ */
+export type AttendanceStatus = "present" | "late" | "excused" | "absent";
+
+/** A hub: one room with a screen, a camera and a mentor, where a group studies. The unit the owner compares results by. */
+export interface HubRecord {
+  id: string;
+  name: string;
+  city: string;
+  status: "active" | "archived";
+  createdAt: string;
+}
+
 /** One line of the class register: was this student in the room for this lesson. No line = not marked yet. */
 export interface AttendanceRecord {
+  guardianNotifiedAt?: string;
   id: string;
   sessionId: string;
   courseId: string;
   studentId: string;
-  status: "present" | "absent";
+  status: AttendanceStatus;
+  /** What the mentor saw ("on the phone", "doctor's note"). Visible to the mentor, the teacher and the admin, never to the student. */
+  remark?: string;
   /** Who marked it (the mentor in the room, or the teacher) and when it was last changed. */
   markedBy: string;
   markedAt: string;
@@ -172,6 +210,8 @@ export interface Submission {
   answer?: string;
   /** Optional https link to the work (a document, photos of the notebook). */
   link?: string;
+  /** Photos of the notebook, uploaded straight to Cloudinary from the student's phone (delivery URLs, at most five). */
+  images?: string[];
   /** Handed in after the deadline. Fixed when the work is handed in. */
   late?: boolean;
   state?: "submitted" | "graded" | "returned";
@@ -339,10 +379,13 @@ export type NotificationKind =
   | "student-joined"
   | "attendance-absent"
   | "mentor-assigned"
+  | "class-absences"
+  | "nudge-idle"
   | "teacher-approved"
   | "teacher-rejected"
   | "work-graded"
-  | "work-returned";
+  | "work-returned"
+  | "material-new";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -381,6 +424,13 @@ export interface TestRecord {
   status: TestStatus;
   timeLimitMin: number;
   passingPercent?: number;
+  /**
+   * Mastery: a student who is below the pass mark may try again (see canRetake), with a fresh random draw of questions
+   * when `questionsPerAttempt` is set. Only with a pass mark; absent or false = one attempt.
+   */
+  retakes?: boolean;
+  /** Attempts in all, the first one included; absent = until the pass mark is reached. Only with `retakes`. */
+  maxAttempts?: number;
   /** Each student gets this many random questions; absent = all of them. */
   questionsPerAttempt?: number;
   shuffleQuestions: boolean;
@@ -403,13 +453,20 @@ export interface TestRecord {
   publishedAt?: string;
 }
 
-/** One per student per test. Results are kept (no TTL): they are the student's progress history. */
+/** One per attempt: a student has several only on a test that allows retakes. Results are kept (no TTL): they are the student's progress history. */
 export interface AttemptRecord {
   id: string;
   testId: string;
   courseId: string;
+  /**
+   * Set when the attempt is on the check of a live lesson (copied from the test, which never changes its lesson), so that
+   * the streak and a student's own line of checks read one narrow query without looking tests up.
+   */
+  sessionId?: string;
   studentId: string;
   status: "in_progress" | "finished";
+  /** 1 for the first attempt, then 2, 3… Attempts from before retakes existed have none: that is 1. */
+  no?: number;
   items: AttemptItem[];
   /** question id → index into the question's options (not the shown position). */
   answers: Record<string, number>;
@@ -438,6 +495,35 @@ export interface JoinCodeRecord {
   courseId: string;
 }
 
+/**
+ * A book, presentation or other file of the library. The file itself is in object storage (see server/storage);
+ * the database keeps only what is needed to list it and to decide who may open it.
+ */
+export interface MaterialRecord {
+  id: string;
+  /** Students of any of these courses may open it, so one upload can serve several courses. */
+  courseIds: string[];
+  title: string;
+  author?: string;
+  description?: string;
+  kind: MaterialKind;
+  /** Students and mentors see only published material. */
+  published: boolean;
+  /** "uploading" until the file has arrived in storage and passed the checks. */
+  status: "uploading" | "ready";
+  ext: string;
+  size: number;
+  /** Object key in the bucket. Never sent to the browser. */
+  storageKey: string;
+  uploadedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Set when students were told about it, so hiding and showing it again stays quiet. */
+  announcedAt?: string;
+  /** Students who have opened or downloaded it. */
+  openedBy?: string[];
+}
+
 /** Collection name → record type. The single source of truth for the data store. */
 export interface Records {
   users: UserRecord;
@@ -446,6 +532,7 @@ export interface Records {
   enrollments: Enrollment;
   sessions: LiveSession;
   attendance: AttendanceRecord;
+  hubs: HubRecord;
   assignments: Assignment;
   submissions: Submission;
   reviews: Review;
@@ -463,6 +550,7 @@ export interface Records {
   tests: TestRecord;
   attempts: AttemptRecord;
   joinCodes: JoinCodeRecord;
+  materials: MaterialRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>

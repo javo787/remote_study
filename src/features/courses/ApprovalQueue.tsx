@@ -30,7 +30,7 @@ export async function ApprovalQueue({ items, locale }: { items: Queue; locale: L
         <li key={c.id}>
           <RimCard as="article" pad="none" className="overflow-hidden">
             <div className="grid gap-0 md:grid-cols-[16rem_minmax(0,1fr)]">
-              <CourseCover hue={c.hue} icon={c.categoryIcon} className="aspect-[16/9] md:aspect-auto md:min-h-full" />
+              <CourseCover src={c.cover} hue={c.hue} icon={c.categoryIcon} className="aspect-[16/9] md:aspect-auto md:min-h-full" />
               <div className="p-5 sm:p-6">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="brand">{c.categoryName}</Badge>
@@ -42,7 +42,7 @@ export async function ApprovalQueue({ items, locale }: { items: Queue; locale: L
                 <p className="mt-1.5 line-clamp-3 max-w-3xl text-sm text-ink-2">{c.summary}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
                   <span className="inline-flex items-center gap-2">
-                    <Avatar name={c.instructor.name} hue={c.instructor.hue} size="xs" />
+                    <Avatar src={c.instructor.avatar} name={c.instructor.name} hue={c.instructor.hue} size="xs" />
                     {c.instructor.name}
                   </span>
                   <span>{fmt(a.submitted, { date: formatDate(c.submittedAt ?? c.createdAt, locale) })}</span>

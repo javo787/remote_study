@@ -1,13 +1,14 @@
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import Link from "@/components/ui/Link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { GradeForm, RetakeButton } from "@/features/tests/TeacherControls";
-import { AnswerList, orNotFound, ResultBadge, STATUS_TONES } from "@/features/tests/views";
+import { AnswerList, orNotFound, ResultBadge, STATUS_TONES, TopicList } from "@/features/tests/views";
 import { formatDateTime, formatTime } from "@/lib/date";
-import { getDictionary, withLocale } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getAttemptForTeacher } from "@/server/dal/tests.dal";
 import { resolveLocale } from "@/server/locale";
 
@@ -41,6 +42,20 @@ export default async function AttemptPage({ params }: { params: Promise<{ locale
           </>
         }
       />
+      {a.siblings.length > 1 && (
+        <nav aria-label={r.attempts} className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-semibold text-muted">{r.attempts}:</span>
+          {a.siblings.map((x) => {
+            const label = `${fmt(r.attemptNo, { n: x.no })}${x.percent !== null ? ` · ${x.percent}%` : ""}`;
+            return x.id === attemptId ? (
+              <Badge key={x.id} tone="brand">{label}</Badge>
+            ) : (
+              <ButtonLink key={x.id} size="sm" variant="outline" href={withLocale(locale, `/teacher/tests/${testId}/attempts/${x.id}`)}>{label}</ButtonLink>
+            );
+          })}
+        </nav>
+      )}
+      {a.topics.length > 0 && <TopicList t={r} title={t.student.topicsTitle} stats={a.topics} />}
       {a.violations.length > 0 && (
         <RimCard className="mb-4">
           <h2 className="text-sm font-semibold text-ink">{r.violationLog}</h2>

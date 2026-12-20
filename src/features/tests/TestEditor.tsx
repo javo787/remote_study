@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { RimCard } from "@/components/ui/RimCard";
@@ -20,6 +21,8 @@ export interface EditorValues {
   title: string;
   timeLimitMin: string;
   passingPercent: string;
+  retakes: boolean;
+  maxAttempts: string;
   questionsPerAttempt: string;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
@@ -63,13 +66,13 @@ export function TestEditor({ testId, initial, courses, locked = false }: { testI
     });
   };
 
-  const check = (key: "shuffleQuestions" | "shuffleOptions" | "proctored", label: string) => (
+  const check = (key: "shuffleQuestions" | "shuffleOptions" | "proctored" | "retakes", label: string) => (
     <label className="flex items-start gap-2.5 text-sm text-ink">
       <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" checked={v[key]} onChange={(ev) => set(key, ev.target.checked)} />
       {label}
     </label>
   );
-  const number = (key: "timeLimitMin" | "passingPercent" | "questionsPerAttempt" | "maxViolations", label: string, hint?: string) => (
+  const number = (key: "timeLimitMin" | "passingPercent" | "maxAttempts" | "questionsPerAttempt" | "maxViolations", label: string, hint?: string) => (
     <Field label={label} htmlFor={`t-${key}`} hint={hint} error={fieldError(key)}>
       <Input id={`t-${key}`} type="number" inputMode="numeric" min={1} value={v[key]} invalid={!!fieldError(key)} onChange={(ev) => set(key, ev.target.value)} />
     </Field>
@@ -98,7 +101,6 @@ export function TestEditor({ testId, initial, courses, locked = false }: { testI
             className="min-h-96 font-mono text-[13px]"
             value={v.source}
             maxLength={LIMITS.source}
-            readOnly={locked}
             placeholder={e.example}
             spellCheck={false}
             onChange={(ev) => set("source", ev.target.value)}
@@ -141,7 +143,10 @@ export function TestEditor({ testId, initial, courses, locked = false }: { testI
             <ol className="scroll-thin max-h-96 space-y-3 overflow-y-auto rounded-xl bg-raised p-4 text-sm">
               {preview.questions.map((q, i) => (
                 <li key={i}>
-                  <p className="font-medium text-ink">{i + 1}. {q.text}</p>
+                  <p className="font-medium text-ink">
+                    {i + 1}. {q.text}
+                    {q.topic && <Badge tone="brand" className="ms-2 align-middle">{q.topic}</Badge>}
+                  </p>
                   {q.kind === "choice" ? (
                     <ul className="mt-1 space-y-0.5 ps-5">
                       {q.options.map((option, j) => (
@@ -152,6 +157,11 @@ export function TestEditor({ testId, initial, courses, locked = false }: { testI
                     </ul>
                   ) : (
                     <p className="mt-1 whitespace-pre-wrap ps-5 text-muted">✎ {q.reference ?? "…"}</p>
+                  )}
+                  {q.explanation && (
+                    <p className="mt-1.5 whitespace-pre-wrap ps-5 text-[13px] text-ink-2">
+                      <span className="font-semibold">{e.explanationLabel}:</span> {q.explanation}
+                    </p>
                   )}
                 </li>
               ))}
@@ -164,6 +174,9 @@ export function TestEditor({ testId, initial, courses, locked = false }: { testI
         <RimCard className="space-y-4">
           {number("timeLimitMin", e.minutes)}
           {number("passingPercent", e.passing, e.passingHint)}
+          {check("retakes", e.retakes)}
+          {v.retakes && <p className="-mt-2 ps-6 text-xs text-muted">{e.retakesHint}</p>}
+          {v.retakes && number("maxAttempts", e.maxAttempts, e.maxAttemptsHint)}
           {number("questionsPerAttempt", e.perAttempt, e.perAttemptHint)}
           {check("shuffleQuestions", e.shuffleQuestions)}
           {check("shuffleOptions", e.shuffleOptions)}

@@ -49,7 +49,7 @@ export async function LivePromoBand({ locale }: { locale: Locale }) {
                 className="flex items-center gap-4 rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/10 backdrop-blur-sm"
                 style={{ marginInlineStart: `${i * 1.25}rem` }}
               >
-                <Avatar name={c.instructor.name} hue={c.instructor.hue} size="md" />
+                <Avatar src={c.instructor.avatar} name={c.instructor.name} hue={c.instructor.hue} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold">{c.title}</p>
                   <p className="mt-0.5 truncate text-[13px] text-white/60">{c.instructor.name}</p>

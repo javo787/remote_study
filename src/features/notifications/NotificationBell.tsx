@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, Bell, CalendarClock, CalendarX2, CircleCheck, CircleX, ClipboardList, FileCheck2, MessageSquare, UserCheck, UserPlus, UserX } from "lucide-react";
+import { AlarmClock, Bell, CalendarClock, CalendarX2, CircleCheck, CircleX, ClipboardList, FileCheck2, Library, MessageSquare, UserCheck, UserPlus, UserX, PlayCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import Link from "@/components/ui/Link";
@@ -29,6 +29,9 @@ const ICON: Record<NotificationDto["kind"], ReactNode> = {
   "teacher-rejected": <CircleX />,
   "work-graded": <CircleCheck />,
   "work-returned": <ClipboardList />,
+  "class-absences": <CircleX />,
+  "nudge-idle": <PlayCircle />,
+  "material-new": <Library />,
 };
 
 const POLL_MS = 60_000;

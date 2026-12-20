@@ -83,7 +83,7 @@ export async function MessagesView({
                 aria-current={c.id === active?.id ? "true" : undefined}
                 className={cn("flex gap-3 border-b border-line/50 px-4 py-3.5 transition hover:bg-raised/70", c.id === active?.id && "bg-brand-dim/60")}
               >
-                <Avatar name={c.other.name} hue={c.other.hue} size="md" />
+                <Avatar src={c.other.avatar} name={c.other.name} hue={c.other.hue} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={cn("truncate text-sm text-ink", c.unread ? "font-bold" : "font-semibold")}>{c.other.name}</span>
@@ -113,7 +113,7 @@ export async function MessagesView({
               <Link href={href({ c: undefined })} aria-label={t.common.back} className="inline-flex size-9 items-center justify-center rounded-xl text-ink-2 hover:bg-raised lg:hidden">
                 <ArrowLeft className="size-4 flip-rtl" />
               </Link>
-              <Avatar name={active.other.name} hue={active.other.hue} size="md" />
+              <Avatar src={active.other.avatar} name={active.other.name} hue={active.other.hue} size="md" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-ink">{active.other.name}</p>
                 <Link href={courseHref(active.course.id)} className="block truncate text-xs text-brand-ink hover:underline">

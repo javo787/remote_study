@@ -86,7 +86,7 @@ export async function ManagedCoursesTable({
               {showInstructor && (
                 <TD>
                   <div className="flex items-center gap-2.5">
-                    <Avatar name={c.instructor.name} hue={c.instructor.hue} size="sm" />
+                    <Avatar src={c.instructor.avatar} name={c.instructor.name} hue={c.instructor.hue} size="sm" />
                     <span className="whitespace-nowrap font-medium text-ink">{c.instructor.name}</span>
                   </div>
                 </TD>

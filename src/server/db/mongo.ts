@@ -2,12 +2,12 @@ import "server-only";
 import type { Collection, Db, Document } from "mongodb";
 import { getMongoDb } from "./connect";
 import type { Records } from "./schema";
-import type { Change, Col, Filter, FindOptions, Store } from "./types";
+import type { Change, Col, Filter, FindOptions, Stage, Store } from "./types";
 
 const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
-  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance",
+  "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "hubs", "materials",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -50,12 +50,20 @@ class MongoCol<T> implements Col<T> {
   async distinct<K extends keyof T & string>(field: K, filter: Filter = {}) {
     return (await this.c.distinct(field, filter)) as Array<T[K]>;
   }
+
+  async aggregate<R = Record<string, unknown>>(pipeline: readonly Stage[]): Promise<R[]> {
+    return (await this.c.aggregate(pipeline as Document[]).toArray()) as unknown as R[];
+  }
 }
 
 /** Indexes follow the access paths used by the DAL. TTL keeps the activity log inside Atlas M0's 512 MB. */
 export async function ensureIndexes(db: Db) {
   const idx = (name: keyof Records, spec: Record<string, 1 | -1>, opts: { unique?: boolean; expireAfterSeconds?: number; partialFilterExpression?: Document } = {}) =>
     db.collection(name).createIndex(spec, opts);
+  // The old one-attempt-per-student index would refuse every retake. Dropping it is safe to repeat and fine when it is gone.
+  await db.collection("attempts").dropIndex("testId_1_studentId_1").catch((error: { codeName?: string }) => {
+    if (error.codeName !== "IndexNotFound" && error.codeName !== "NamespaceNotFound") throw error;
+  });
   await Promise.all([
     ...NAMES.filter((n) => n !== "saved").map((n) => idx(n, { id: 1 }, { unique: true })),
     idx("users", { email: 1 }, { unique: true }),
@@ -65,8 +73,13 @@ export async function ensureIndexes(db: Db) {
     idx("courses", { status: 1, categoryId: 1 }),
     idx("courses", { instructorId: 1, status: 1 }),
     idx("enrollments", { studentId: 1, courseId: 1 }, { unique: true }),
-    idx("enrollments", { courseId: 1 }),
+    // Starts with `courseId`, so it serves every lookup by course; the date keeps "newest first" and "since last week" off the documents.
+    idx("enrollments", { courseId: 1, enrolledAt: -1 }),
+    // The "has not studied for days" scan looks at unfinished enrolments by age.
+    idx("enrollments", { completedAt: 1, enrolledAt: 1 }),
     idx("sessions", { courseId: 1, startsAt: 1 }),
+    // The reminder job: lessons that should be over (closeFinishedSessions) and the next class of a student.
+    idx("sessions", { status: 1, startsAt: 1 }),
     idx("courses", { mentorIds: 1 }),
     idx("courses", { resellerId: 1 }, { partialFilterExpression: { resellerId: { $type: "string" } } }),
     // Only people on a team have a lead; the team list of a senior teacher is one lookup on this key.
@@ -95,12 +108,16 @@ export async function ensureIndexes(db: Db) {
     idx("tests", { courseId: 1, status: 1 }),
     // The after-class check of a live lesson: at most one per lesson. Ordinary tests have no `sessionId` and stay out of the index.
     idx("tests", { sessionId: 1 }, { unique: true, partialFilterExpression: { sessionId: { $type: "string" } } }),
-    idx("attempts", { testId: 1, studentId: 1 }, { unique: true }),
+    // One per attempt number: a student has several attempts only on a test that allows retakes. Attempts saved before
+    // that have no number and sort as null, which is still one per student and test.
+    idx("attempts", { testId: 1, studentId: 1, no: 1 }, { unique: true }),
     idx("attempts", { studentId: 1, status: 1 }),
     idx("joinCodes", { courseId: 1 }, { unique: true }),
+    idx("hubs", { status: 1 }),
     // One line per student per lesson; the second index serves a student's own register and the teacher's roster.
     idx("attendance", { sessionId: 1, studentId: 1 }, { unique: true }),
     idx("attendance", { courseId: 1, studentId: 1 }),
+    idx("materials", { courseIds: 1, status: 1 }),
   ]);
 }
 
