@@ -5,6 +5,7 @@ import { formatHourLabel, formatKey, formatTime, todayKey, zoned } from "@/lib/d
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
+import { CheckMark, checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon, StateLabel, stateClass } from "./EventChip";
 import { ScrollOnMount } from "./ScrollOnMount";
 
@@ -110,8 +111,8 @@ export function WeekTimeGrid({ keys, events, locale, area, now }: { keys: string
                     <Link
                       key={e.id}
                       href={withLocale(locale, eventPath(e, area))}
-                      title={`${e.title} — ${e.courseTitle}`}
-                      aria-label={`${e.title}, ${e.courseTitle}, ${formatKey(k, locale, { weekday: "long", day: "numeric", month: "long" })}, ${when}${c.state[state as keyof typeof c.state] ? `, ${c.state[state as keyof typeof c.state]}` : ""}`}
+                      title={`${e.title} — ${e.courseTitle}${e.check ? ` — ${checkLabel(e.check, locale)}` : ""}`}
+                      aria-label={`${e.title}, ${e.courseTitle}, ${formatKey(k, locale, { weekday: "long", day: "numeric", month: "long" })}, ${when}${c.state[state as keyof typeof c.state] ? `, ${c.state[state as keyof typeof c.state]}` : ""}${e.check ? `, ${checkLabel(e.check, locale)}` : ""}`}
                       className={cn("absolute z-10 overflow-hidden rounded-lg border-s-4 px-2 py-1 text-[11px] leading-tight shadow-sm transition hover:z-30 hover:brightness-95 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand", EVENT_STYLE[e.kind], stateClass(state))}
                       style={{ top: p.top + 1, height: p.height, insetInlineStart: `${(p.lane / p.lanes) * 100}%`, width: `calc(${100 / p.lanes}% - 3px)` }}
                     >
@@ -119,6 +120,7 @@ export function WeekTimeGrid({ keys, events, locale, area, now }: { keys: string
                         <EventIcon kind={e.kind} className="size-3" />
                         <span className="truncate">{e.title}</span>
                         <StateLabel state={state} text={state === "live" || state === "past" ? undefined : c.state[state as keyof typeof c.state]} />
+                        {e.check && <CheckMark check={e.check} locale={locale} className="ms-auto size-3 shrink-0" />}
                       </span>
                       <span className="block truncate opacity-80">{when}</span>
                     </Link>

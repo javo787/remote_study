@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function TeacherTestsPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await resolveLocale(params);
   const t = getDictionary(locale).tests;
+  const afterLesson = getDictionary(locale).check.badge;
   const [courses, tests] = await Promise.all([listTestCourseOptions(), listManagedTests()]);
   const add = courses.length > 0 && (
     <ButtonLink href={withLocale(locale, "/teacher/tests/new")}>
@@ -55,6 +56,7 @@ export default async function TeacherTestsPage({ params }: { params: Promise<{ l
                     <Link href={withLocale(locale, `/teacher/tests/${row.id}`)} className="font-semibold text-ink hover:text-brand-ink hover:underline">
                       {row.title}
                     </Link>
+                    {row.check && <Badge tone="brand" className="ms-2">{afterLesson}</Badge>}
                   </TD>
                   <TD><span className="line-clamp-2 max-w-64">{row.courseTitle}</span></TD>
                   <TD className="text-center tabular-nums">{row.questions}</TD>

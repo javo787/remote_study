@@ -37,6 +37,14 @@ export class AttendanceError extends Error {
   }
 }
 
+/** A refusal while opening or closing the check of a lesson, with a reason the screen can explain. */
+export class CheckError extends Error {
+  constructor(public readonly code: "noCheck" | "tooEarly" | "closed" | "cancelled") {
+    super(code);
+    this.name = "CheckError";
+  }
+}
+
 /** A refusal in the senior teacher's area with a reason the screen can explain. */
 export class TeamError extends Error {
   constructor(public readonly code: "memberNotFound" | "inAnotherTeam" | "notInTeam" | "sourceNotFound") {

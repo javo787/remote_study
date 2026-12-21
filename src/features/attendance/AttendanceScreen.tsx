@@ -8,6 +8,7 @@ import { getAttendanceSheet } from "@/server/dal/attendance.dal";
 import { SESSION_OPEN_EARLY_MIN } from "@/server/dal/session-access";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import type { Locale } from "@/types";
+import { SessionCheck } from "@/features/check/SessionCheck";
 import { AttendanceSheet } from "./AttendanceSheet";
 
 /** The register of one lesson. The mentor's page and the teacher's page are this same screen with a different way back. */
@@ -25,6 +26,7 @@ export async function AttendanceScreen({ sessionId, locale, backHref }: { sessio
       </Link>
       <PageHeader title={sheet.session.title} subtitle={`${sheet.session.courseTitle} · ${formatDateTime(sheet.session.startsAt, locale)}`} />
       <AttendanceSheet sheet={sheet} savedAt={sheet.markedAt ? formatTime(sheet.markedAt, locale) : null} openMin={SESSION_OPEN_EARLY_MIN} />
+      <SessionCheck sessionId={sessionId} locale={locale} />
     </>
   );
 }

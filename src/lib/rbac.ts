@@ -31,6 +31,7 @@ const TEACHER = [
   "course:join-code",
   "session:broadcast",
   "attendance:mark",
+  "check:run",
   "material:manage",
 ] as const;
 
@@ -46,7 +47,7 @@ const SENIOR = [...TEACHER, "team:manage", "resale:manage"] as const;
  * a mentor starts the lessons the teacher scheduled, marks who is in the room and opens the materials of those
  * classes, nothing more.
  */
-const MENTOR = ["session:broadcast", "attendance:mark", "class:view", "material:read", "profile:edit-own"] as const;
+const MENTOR = ["session:broadcast", "attendance:mark", "check:run", "class:view", "material:read", "profile:edit-own"] as const;
 
 const ADMIN = [
   ...TEACHER,

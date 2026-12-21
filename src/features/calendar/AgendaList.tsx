@@ -5,6 +5,7 @@ import { formatKey, formatTime, todayKey } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
+import { CheckLine, checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon, StateLabel, stateClass } from "./EventChip";
 
 /**
@@ -35,7 +36,7 @@ export function AgendaList({ keys, events, locale, area, now }: { keys: string[]
                 const state = eventState(e, now);
                 const end = e.kind === "session" && e.durationMin ? formatTime(new Date(Date.parse(e.at) + e.durationMin * 60_000), locale) : null;
                 const when = e.kind === "assignment" ? fmt(c.dueBy, { time: formatTime(e.at, locale) }) : end ? `${formatTime(e.at, locale)}–${end}` : formatTime(e.at, locale);
-                const label = `${e.title}, ${e.courseTitle}, ${long}, ${when}${c.state[state as keyof typeof c.state] ? `, ${c.state[state as keyof typeof c.state]}` : ""}`;
+                const label = `${e.title}, ${e.courseTitle}, ${long}, ${when}${c.state[state as keyof typeof c.state] ? `, ${c.state[state as keyof typeof c.state]}` : ""}${e.check ? `, ${checkLabel(e.check, locale)}` : ""}`;
                 return (
                   <li key={e.id}>
                     <Link href={withLocale(locale, eventPath(e, area))} aria-label={label} className={cn("flex items-stretch gap-3 rounded-2xl border-s-4 p-3 transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand", EVENT_STYLE[e.kind], stateClass(state))}>
@@ -49,6 +50,7 @@ export function AgendaList({ keys, events, locale, area, now }: { keys: string[]
                           <span className="truncate">{e.title}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-xs opacity-80">{e.courseTitle}</span>
+                        {e.check && <CheckLine check={e.check} locale={locale} className="mt-1" />}
                       </span>
                       <StateLabel state={state} text={c.state[state as keyof typeof c.state]} />
                     </Link>

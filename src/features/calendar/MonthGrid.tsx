@@ -5,6 +5,7 @@ import { formatKey, formatTime, todayKey } from "@/lib/date";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import type { CalendarEventDto } from "@/server/dal/calendar.dal";
 import type { Locale } from "@/types";
+import { CheckMark, checkLabel } from "./CheckMark";
 import { EVENT_STYLE, EventIcon, stateClass } from "./EventChip";
 
 const DOT = { session: "bg-brand", assignment: "bg-[var(--st-warn-fg)]", lesson: "bg-[var(--st-ok-fg)]" } as const;
@@ -81,11 +82,12 @@ export function MonthGrid({ keys, month, events, locale, area, now, dayHref }: {
                   <ul className="mt-1 space-y-1">
                     {day.slice(0, 3).map((e) => (
                       <li key={e.id}>
-                        <Link href={withLocale(locale, eventPath(e, area))} title={`${e.title} — ${e.courseTitle}`} className={cn("flex items-center gap-1 truncate rounded-md border-s-2 px-1.5 py-0.5 text-[11px] font-medium hover:brightness-95", EVENT_STYLE[e.kind], stateClass(eventState(e, now)))}>
+                        <Link href={withLocale(locale, eventPath(e, area))} title={`${e.title} — ${e.courseTitle}${e.check ? ` — ${checkLabel(e.check, locale)}` : ""}`} className={cn("flex items-center gap-1 truncate rounded-md border-s-2 px-1.5 py-0.5 text-[11px] font-medium hover:brightness-95", EVENT_STYLE[e.kind], stateClass(eventState(e, now)))}>
                           <EventIcon kind={e.kind} className="size-3" />
                           <span className="truncate">
                             {formatTime(e.at, locale)} {e.title}
                           </span>
+                          {e.check && <CheckMark check={e.check} locale={locale} className="ms-auto size-3 shrink-0" />}
                         </Link>
                       </li>
                     ))}

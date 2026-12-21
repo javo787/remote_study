@@ -3,6 +3,7 @@ import { addDays, dayKey, todayKey, zonedToInstant } from "@/lib/date";
 import { assertPermission } from "@/server/auth";
 import { getStore, newId } from "@/server/db";
 import { parseMeetingUrl } from "@/lib/meeting-url";
+import { submissionState, type TestStatus } from "@/server/db/schema";
 import { patch } from "@/server/db/types";
 import { BroadcastError, ForbiddenError, NotFoundError } from "@/server/errors";
 import { instructorScope } from "./_scope";
@@ -10,8 +11,13 @@ import { notifyUsers } from "@/server/notify";
 import { myCourseDocs, myEnrollments, myLessonLog } from "./_mine";
 import { ASSIGNMENT_REMINDER_HOURS, SESSION_REMINDER_MIN } from "@/server/reminders";
 import { attendanceCounts } from "./attendance.dal";
-import { submissionState } from "@/server/db/schema";
+import { checkBadges, myChecks } from "./checks.dal";
 import { workStatus, type WorkStatus } from "./homework.dal";
+
+/** The after-class check of a lesson as the calendar shows it: staff see how the class did, a student sees their own state. */
+export type CalendarCheck =
+  | { kind: "class"; testId: string; status: TestStatus; finished: number; enrolled: number; average: number | null }
+  | { kind: "mine"; testId: string; status: TestStatus; state: "open" | "inProgress" | "finished" | "stopped"; percent: number | null };
 
 export interface CalendarEventDto {
   id: string;
@@ -27,6 +33,8 @@ export interface CalendarEventDto {
   status?: string;
   /** Students only: where their own work on an assignment stands. */
   work?: WorkStatus;
+  /** Sessions only: the lesson's check, if it has one. */
+  check?: CalendarCheck;
 }
 
 /** id → title for a set of courses (one `$in` query). */
@@ -94,6 +102,28 @@ async function loadEvents(user: { id: string; role: string }, ids: string[], tit
 /** What still needs doing, soonest first: no finished lessons, nothing handed in, no closed assignments, nothing that ended long ago. */
 const pickUpcoming = (events: CalendarEventDto[], limit: number, now: number) => events.filter((e) => e.kind !== "lesson" && Date.parse(e.at) >= now - 30 * 60_000 && !e.submitted && e.status !== "closed").slice(0, limit);
 
+/**
+ * Puts each lesson's check on the events that are actually shown (the period in view and "Upcoming"): staff see how the
+ * class did, a student sees their own state. Two or three queries however many lessons there are, none when none is shown.
+ * The events are fresh objects of this request, so they are filled in place.
+ */
+async function attachChecks(user: { id: string; role: string }, lists: CalendarEventDto[][]): Promise<void> {
+  const lessons = new Map<string, { id: string; courseId: string }>();
+  for (const list of lists) for (const e of list) if (e.kind === "session") lessons.set(e.id, { id: e.id, courseId: e.courseId });
+  if (!lessons.size) return;
+  const student = user.role === "student";
+  const [staff, own] = await Promise.all([student ? undefined : checkBadges([...lessons.values()]), student ? myChecks([...lessons.keys()], user.id) : undefined]);
+  for (const list of lists) {
+    for (const e of list) {
+      if (e.kind !== "session") continue;
+      const c = staff?.get(e.id);
+      const m = own?.get(e.id);
+      if (c) e.check = { kind: "class", testId: c.testId, status: c.status, finished: c.finished, enrolled: c.enrolled, average: c.average };
+      else if (m) e.check = { kind: "mine", testId: m.testId, status: m.status, state: m.state, percent: m.percent };
+    }
+  }
+}
+
 export interface CalendarBundle {
   /** Inside [fromKey, toKey]. */
   events: CalendarEventDto[];
@@ -124,19 +154,32 @@ export async function getCalendarBundle(input: { fromKey: string; toKey: string;
     return k >= input.fromKey && k <= input.toKey;
   };
 
-  if (limit === 0) return { events: await loadEvents(user, shown, titles, input.fromKey, input.toKey), upcoming: [], courses };
+  const done = async (events: CalendarEventDto[], upcoming: CalendarEventDto[]): Promise<CalendarBundle> => {
+    await attachChecks(user, [events, upcoming]);
+    return { events, upcoming, courses };
+  };
+
+  if (limit === 0) return done(await loadEvents(user, shown, titles, input.fromKey, input.toKey), []);
   if (daysBetween(lo, hi) <= MAX_COMBINED_DAYS) {
     const all = await loadEvents(user, shown, titles, lo, hi);
-    return { events: all.filter(inView), upcoming: pickUpcoming(all, limit, Date.now()), courses };
+    return done(all.filter(inView), pickUpcoming(all, limit, Date.now()));
   }
   // Looking far from today (a year back, say): two small reads beat one huge one.
   const [events, ahead] = await Promise.all([loadEvents(user, shown, titles, input.fromKey, input.toKey), loadEvents(user, shown, titles, today, horizon)]);
-  return { events, upcoming: pickUpcoming(ahead, limit, Date.now()), courses };
+  return done(events, pickUpcoming(ahead, limit, Date.now()));
 }
 
 export async function getStreak(): Promise<{ days: number; last7: boolean[] }> {
   const user = await assertPermission("calendar:view");
-  const active = new Set((await myLessonLog(user.id)).map((l) => dayKey(new Date(l.at))));
+  const { attempts } = await getStore();
+  const [log, checks] = await Promise.all([
+    myLessonLog(user.id),
+    // A finished after-class check counts as a day too: unlike "I finished the lesson", it shows the lesson was understood.
+    // One narrow query: only attempts on a lesson's check carry `sessionId`.
+    attempts.find({ studentId: user.id, status: "finished", sessionId: { $exists: true } }, { fields: ["finishedAt"] }),
+  ]);
+  const active = new Set(log.map((l) => dayKey(new Date(l.at))));
+  for (const a of checks) if (a.finishedAt) active.add(dayKey(new Date(a.finishedAt)));
   const today = todayKey();
   let cursor = active.has(today) ? today : addDays(today, -1);
   let days = 0;
@@ -175,8 +218,8 @@ export async function listTeacherSessions() {
   const starters = [...new Set(rows.flatMap((s) => (s.startedBy ? [s.startedBy] : [])))];
   const { users } = await getStore();
   const names = new Map((starters.length ? await users.find({ id: { $in: starters } }, { fields: ["id", "name"] }) : []).map((u) => [u.id, u.name]));
-  const counts = await attendanceCounts(rows);
-  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined, attendance: counts.get(s.id) ?? { marked: 0, present: 0, total: 0 } }));
+  const [counts, checks] = await Promise.all([attendanceCounts(rows), checkBadges(rows)]);
+  return rows.map((s) => ({ ...s, courseTitle: titles.get(s.courseId) ?? "", startedByName: s.startedBy ? names.get(s.startedBy) : undefined, attendance: counts.get(s.id) ?? { marked: 0, present: 0, total: 0 }, check: checks.get(s.id) }));
 }
 
 export async function createSession(input: { courseId: string; title: string; startsAt: string; durationMin: number; meetingUrl?: string }) {
