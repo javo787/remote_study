@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { fieldErrors } from "@/lib/form";
-import { isLocale, withLocale } from "@/lib/i18n";
+import type { PracticeQuestion } from "@/lib/exam/practice";
+import { fmt, getDictionary, isLocale, withLocale } from "@/lib/i18n";
+import { createPracticeTest, suggestPracticeQuestions } from "@/server/dal/practice.dal";
 import { deleteTest, enrollInCourse, ExamError, gradeAnswer, joinCourse, renewJoinCode, resetAttempt, saveTest, setTestStatus, startAttempt } from "@/server/dal/tests.dal";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 import type { ActionResult } from "@/types";
@@ -79,4 +81,21 @@ export async function enrollCourseAction(locale: string, courseId: string) {
 
 export async function renewJoinCodeAction(locale: string, courseId: string) {
   return run(locale, () => renewJoinCode(courseId), `/teacher/courses/${courseId}/students`);
+}
+
+/** Drafts of new questions on one topic, for the teacher to read; nothing is saved. */
+export async function suggestPracticeAction(testId: string, topic: string): Promise<ActionResult<PracticeQuestion[]>> {
+  if (typeof testId !== "string" || typeof topic !== "string" || !topic) return { ok: false, error: "invalid" };
+  try {
+    return { ok: true, data: await suggestPracticeQuestions(testId, topic) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** The picked drafts become a new draft test in the same course; the id is for the redirect to its editor. */
+export async function createPracticeTestAction(locale: string, testId: string, topic: string, picked: unknown): Promise<ActionResult<string>> {
+  if (typeof testId !== "string" || typeof topic !== "string" || !topic) return { ok: false, error: "invalid" };
+  const title = fmt(getDictionary(isLocale(locale) ? locale : "en").tests.practice.titleTemplate, { topic });
+  return run(locale, () => createPracticeTest(testId, topic, title, picked));
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { dushanbeDay, noFinalDot, onlyKnownNumbers } from "@/lib/guardian-code";
+import { askGemini } from "@/server/ai";
 import { getStore } from "@/server/db";
 import { sendWhatsApp } from "@/server/whatsapp";
 
@@ -27,24 +28,6 @@ async function weekFacts(studentId: string, now: Date): Promise<string | null> {
   if (due.length) lines.push(`Задания в срок этой недели, сдано / Вазифаҳо: ${done.length} из ${due.length}`);
   if (tests.length) lines.push(`Тесты / Санҷишҳо: ${tests.length}, средний результат ${Math.round((tests.reduce((s, t) => s + t.score / t.total, 0) / tests.length) * 100)}%`);
   return lines.join("\n");
-}
-
-async function askGemini(system: string, question: string): Promise<string | null> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return null;
-  for (const model of [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: question }] }] }),
-      signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
-    if (!res?.ok) continue;
-    const data = await res.json();
-    const text: string = data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim();
-    if (text) return text;
-  }
-  return null;
 }
 
 /** Sundays 10:00–20:00 Dushanbe, a few students per scheduler run, once per week each. */

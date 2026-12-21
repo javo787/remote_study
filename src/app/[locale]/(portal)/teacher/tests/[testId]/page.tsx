@@ -7,8 +7,10 @@ import Link from "@/components/ui/Link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { Table, TableEmpty, TableShell, TD, TH, THead, TR } from "@/components/ui/Table";
+import { PracticePanel } from "@/features/tests/PracticePanel";
 import { TestActions } from "@/features/tests/TeacherControls";
 import { orNotFound, ResultBadge, STATUS_TONES, TopicList } from "@/features/tests/views";
+import { PRACTICE, weakTopics } from "@/lib/exam/practice";
 import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { getTestResults } from "@/server/dal/tests.dal";
 import { resolveLocale } from "@/server/locale";
@@ -26,6 +28,8 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
   const t = dict.tests;
   const r = t.results;
   const { test, rows, hardest, topics } = await orNotFound(getTestResults(testId));
+  // Practice for the weak topics needs the AI key: without it the panel is not offered at all, not offered and then refused.
+  const weak = process.env.GEMINI_API_KEY ? weakTopics(topics, test.passingPercent) : [];
 
   return (
     <>
@@ -91,6 +95,8 @@ export default async function TestResultsPage({ params }: { params: Promise<{ lo
       </TableShell>
 
       {topics.length > 0 && <TopicList t={r} title={r.topics} hint={r.topicsHint} stats={topics} />}
+
+      {weak.length > 0 && <PracticePanel testId={test.id} topics={weak.map(({ topic, percent }) => ({ topic, percent }))} bar={Math.max(PRACTICE.weakBelow, test.passingPercent ?? 0)} count={PRACTICE.count} />}
 
       {hardest.length > 0 && (
         <RimCard>
