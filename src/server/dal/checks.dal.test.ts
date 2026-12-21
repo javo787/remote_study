@@ -17,7 +17,7 @@ vi.mock("@/server/notify", () => ({ notifyUsers: vi.fn() }));
 import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 import { notifyUsers } from "@/server/notify";
-import { getCalendarEvents, getStreak, listTeacherSessions } from "./calendar.dal";
+import { getCalendarBundle, getStreak, listTeacherSessions } from "./calendar.dal";
 import * as dal from "./checks.dal";
 import { saveTest, startAttempt, submitAttempt } from "./tests.dal";
 
@@ -27,6 +27,9 @@ const as = (id: string, role: Role) => {
 const T0 = new Date("2026-12-14T10:00:00.000Z");
 const DAY = 24 * 60;
 const clock = (minutesFromStart: number) => vi.setSystemTime(new Date(T0.getTime() + minutesFromStart * 60_000));
+
+/** The calendar page's data for the days around the lesson: what is in view, and what is coming up. */
+const calendar = () => getCalendarBundle({ fromKey: "2026-12-13", toKey: "2026-12-15" });
 
 /** Three questions; the right option is the second one in each. */
 const SOURCE = ["?Which organ pumps blood?", "-Liver", "+Heart", "-Lung", "", "?Which gas do we breathe in?", "-Helium", "+Oxygen", "-Argon", "", "?How many chambers has the heart?", "-Two", "-Three", "+Four"].join("\n");
@@ -258,23 +261,25 @@ describe("the calendar and the lessons table", () => {
     await finish(id, "bek", 3);
 
     as("teacher", "teacher");
-    const events = await getCalendarEvents("2026-12-13", "2026-12-15");
+    const { events, upcoming } = await calendar();
     expect(events.find((e) => e.id === "s1")?.check).toEqual({ kind: "class", testId: id, status: "published", finished: 2, enrolled: 3, average: 84 });
+    expect(upcoming.find((e) => e.id === "s1")?.check).toMatchObject({ kind: "class", finished: 2, average: 84 });
     expect((await listTeacherSessions()).find((s) => s.id === "s1")?.check).toMatchObject({ testId: id, finished: 2, average: 84 });
 
     as("anna", "student");
-    expect((await getCalendarEvents("2026-12-13", "2026-12-15")).find((e) => e.id === "s1")?.check).toEqual({ kind: "mine", testId: id, status: "published", state: "finished", percent: 67 });
+    expect((await calendar()).events.find((e) => e.id === "s1")?.check).toEqual({ kind: "mine", testId: id, status: "published", state: "finished", percent: 67 });
     as("carl", "student");
-    expect((await getCalendarEvents("2026-12-13", "2026-12-15")).find((e) => e.id === "s1")?.check).toMatchObject({ kind: "mine", state: "open", percent: null });
+    expect((await calendar()).events.find((e) => e.id === "s1")?.check).toMatchObject({ kind: "mine", state: "open", percent: null });
+    expect((await calendar()).upcoming.find((e) => e.id === "s1")?.check).toMatchObject({ kind: "mine", state: "open" });
   });
 
   it("keeps a check nobody has opened out of the students' sight", async () => {
     as("teacher", "teacher");
     await dal.saveSessionCheck("s1", SOURCE);
     as("anna", "student");
-    expect((await getCalendarEvents("2026-12-13", "2026-12-15")).find((e) => e.id === "s1")?.check).toBeUndefined();
+    expect((await calendar()).events.find((e) => e.id === "s1")?.check).toBeUndefined();
     as("teacher", "teacher");
-    expect((await getCalendarEvents("2026-12-13", "2026-12-15")).find((e) => e.id === "s1")?.check).toMatchObject({ kind: "class", status: "draft", finished: 0 });
+    expect((await calendar()).events.find((e) => e.id === "s1")?.check).toMatchObject({ kind: "class", status: "draft", finished: 0 });
   });
 });
 
