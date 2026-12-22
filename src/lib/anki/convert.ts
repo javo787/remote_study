@@ -30,8 +30,11 @@ export interface Conversion {
   tooMany: boolean;
 }
 
-/** More cards than this in one selection and the file is turned away: a deck here holds 1000. */
-export const MAX_CARDS = 20_000;
+/**
+ * More cards than this in one selection and it is turned away. A deck here holds 1000, and turning every card of a big
+ * selection into text takes memory that a small server does not have to spare (measured: about 150 MB for 15 000 cards).
+ */
+export const MAX_CARDS = 5_000;
 
 const ANSWER = /<hr\s+id\s*=\s*["']?answer["']?\s*\/?>/i;
 const ancestors = (name: string) => name.split("::").map((_, i, parts) => parts.slice(0, i + 1).join("::"));

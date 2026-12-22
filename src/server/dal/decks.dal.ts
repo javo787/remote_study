@@ -219,14 +219,9 @@ export interface AddOutcome {
   duplicates: number;
 }
 
-/** Adds cards at the end of the deck. A card the deck already has is left out; a deck over its limit takes nothing. */
-export async function addCards(deckId: string, input: readonly ParsedCard[], now = new Date()): Promise<AddOutcome> {
-  await ownDeck(deckId, "cards:manage");
-  const { cards } = await getStore();
+/** What a list of cards comes to once trimmed, cleaned and set against what the deck already holds. */
+function plan(existing: ReadonlyArray<{ front: string; back: string }>, input: readonly ParsedCard[]) {
   const fresh = input.map(trimCard).filter((c) => c.front && c.back && !tooLong(c));
-  if (!fresh.length) throw new CardsError("emptyImport");
-
-  const existing = await cards.find({ deckId }, { fields: ["id", "front", "back", "position"] });
   const known = new Set(existing.map((c) => cardKey(c.front, c.back)));
   const wanted = fresh.filter((c) => {
     const key = cardKey(c.front, c.back);
@@ -234,6 +229,34 @@ export async function addCards(deckId: string, input: readonly ParsedCard[], now
     known.add(key);
     return true;
   });
+  return { fresh, wanted };
+}
+
+export interface CardsFit {
+  /** Cards that are new to the deck. */
+  add: number;
+  /** Cards it already has. */
+  duplicates: number;
+  /** How many more cards the deck can take. */
+  room: number;
+}
+
+/** What `addCards` would do with these cards, without doing it: the preview of an import. */
+export async function checkCards(deckId: string, input: readonly ParsedCard[]): Promise<CardsFit> {
+  await ownDeck(deckId, "cards:manage");
+  const { cards } = await getStore();
+  const existing = await cards.find({ deckId }, { fields: ["front", "back"] });
+  const { fresh, wanted } = plan(existing, input);
+  return { add: wanted.length, duplicates: fresh.length - wanted.length, room: Math.max(0, DECK_LIMITS.cardsPerDeck - existing.length) };
+}
+
+/** Adds cards at the end of the deck. A card the deck already has is left out; a deck over its limit takes nothing. */
+export async function addCards(deckId: string, input: readonly ParsedCard[], now = new Date()): Promise<AddOutcome> {
+  await ownDeck(deckId, "cards:manage");
+  const { cards } = await getStore();
+  const existing = await cards.find({ deckId }, { fields: ["id", "front", "back", "position"] });
+  const { fresh, wanted } = plan(existing, input);
+  if (!fresh.length) throw new CardsError("emptyImport");
   if (existing.length + wanted.length > DECK_LIMITS.cardsPerDeck) throw new CardsError("tooManyCards");
 
   if (wanted.length) {
@@ -250,13 +273,14 @@ export interface ImportOutcome extends AddOutcome {
   skipped: number;
 }
 
-/** Cards pasted as text (see lib/cards/import.ts). The whole text is refused when nothing in it is a card. */
+/**
+ * Cards pasted or uploaded as text, an Anki text export among them (see lib/cards/import.ts). Bringing cards in this way
+ * is for senior teachers and admins; the whole text is refused when nothing in it is a card.
+ */
 export async function importCards(deckId: string, source: string, now = new Date()): Promise<ImportOutcome> {
+  await ownDeck(deckId, "cards:import");
   const parsed = parseCards(source.slice(0, DECK_LIMITS.source));
-  if (!parsed.cards.length) {
-    await ownDeck(deckId, "cards:manage");
-    throw new CardsError("emptyImport");
-  }
+  if (!parsed.cards.length) throw new CardsError("emptyImport");
   const outcome = await addCards(deckId, parsed.cards, now);
   return { ...outcome, issues: parsed.issues, skipped: parsed.skipped };
 }

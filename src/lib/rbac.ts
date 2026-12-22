@@ -42,8 +42,11 @@ const TEACHER = [
  * Senior teacher: appointed by an admin. Teaches like any teacher and, on top of that, runs a team of teachers and
  * mentors (sees and manages their courses, schedule and mentors) and may resell the team's lessons to new groups.
  * Course approval, finance and user management stay with the admin.
+ *
+ * `cards:import` is bringing cards in from outside: an Anki package or text export, or a pasted list. Only a senior
+ * teacher and an admin do that; every other deck manager adds the cards of a deck one at a time.
  */
-const SENIOR = [...TEACHER, "team:manage", "resale:manage"] as const;
+const SENIOR = [...TEACHER, "team:manage", "resale:manage", "cards:import"] as const;
 
 /**
  * The person in the room with the students (the hub mentor). Not part of the student → teacher → admin ladder:
@@ -66,6 +69,7 @@ const ADMIN = [
   "hub:manage",
   "class:view",
   "settings:platform",
+  "cards:import",
 ] as const;
 
 export type Permission = (typeof ADMIN)[number] | (typeof SENIOR)[number];

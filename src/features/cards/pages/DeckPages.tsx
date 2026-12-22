@@ -6,6 +6,7 @@ import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
 import { fmt, getDictionary } from "@/lib/i18n";
 import { DECK_LIMITS } from "@/lib/srs/types";
+import { importOptions } from "@/server/dal/anki.dal";
 import { getDeckForEdit, getDeckHead, listCardCourseOptions, listCards } from "@/server/dal/decks.dal";
 import { getDeckProgress } from "@/server/dal/progress.dal";
 import type { Locale } from "@/types";
@@ -78,13 +79,18 @@ export async function DeckProgressPage({ locale, area, deckId }: { locale: Local
   );
 }
 
-/** Cards: write them one by one, or paste a whole list. */
+/** Cards: write them one by one; senior teachers and admins can also bring in a whole list or an Anki package. */
 export async function DeckCardsPage({ locale, area, deckId }: { locale: Locale; area: Area; deckId: string }) {
-  const [head, cards] = await orNotFound(Promise.all([getDeckHead(deckId), listCards(deckId)]));
+  const [head, cards, imports] = await orNotFound(Promise.all([getDeckHead(deckId), listCards(deckId), importOptions()]));
   return (
     <>
       <DeckHead locale={locale} area={area} head={head} />
-      <CardsEditor area={area} deckId={deckId} cards={cards.map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) }))} />
+      <CardsEditor
+        area={area}
+        deckId={deckId}
+        imports={imports}
+        cards={cards.map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) }))}
+      />
     </>
   );
 }

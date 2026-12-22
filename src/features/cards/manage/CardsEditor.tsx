@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2, Upload } from "lucide-react";
+import { Package, Pencil, Trash2, Upload } from "lucide-react";
 import { useDeferredValue, useMemo, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
@@ -12,10 +12,12 @@ import { parseCards } from "@/lib/cards/import";
 import { decodeTextFile } from "@/lib/exam/parser";
 import { fmt } from "@/lib/i18n";
 import { DECK_LIMITS } from "@/lib/srs/types";
+import type { ImportOptions } from "@/server/dal/anki.dal";
 import type { ActionResult } from "@/types";
 import { addCardAction, deleteCardAction, importCardsAction, updateCardAction } from "../actions";
 import type { Area } from "../schema";
 import { useErrorText } from "../useErrorText";
+import { PackagePanel, usePackageImport } from "./ImportPackage";
 
 export interface CardRow {
   id: string;
@@ -56,16 +58,17 @@ function Status({ note, error }: { note: string | null; error: string | null }) 
   );
 }
 
-export function CardsEditor({ area, deckId, cards }: { area: Area; deckId: string; cards: CardRow[] }) {
+export function CardsEditor({ area, deckId, cards, imports }: { area: Area; deckId: string; cards: CardRow[]; imports: ImportOptions }) {
   const { t } = useI18n();
   const e = t.cards.editor;
   const full = cards.length >= DECK_LIMITS.cardsPerDeck;
   return (
     <div className="space-y-6">
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className={imports.allowed ? "grid items-start gap-6 xl:grid-cols-2" : "max-w-2xl"}>
         <AddCard area={area} deckId={deckId} full={full} />
-        <ImportCards area={area} deckId={deckId} full={full} />
+        {imports.allowed && <ImportCards area={area} deckId={deckId} full={full} packages={imports.packages} />}
       </div>
+      {!imports.allowed && <p className="max-w-2xl text-[13px] text-muted">{e.importLocked}</p>}
 
       <RimCard pad="none">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-6">
@@ -139,7 +142,10 @@ function AddCard({ area, deckId, full }: { area: Area; deckId: string; full: boo
   );
 }
 
-function ImportCards({ area, deckId, full }: { area: Area; deckId: string; full: boolean }) {
+const UPLOAD_BUTTON =
+  "inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:bg-raised focus-within:ring-2 focus-within:ring-brand has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50";
+
+function ImportCards({ area, deckId, full, packages }: { area: Area; deckId: string; full: boolean; packages: boolean }) {
   const { t, locale } = useI18n();
   const e = t.cards.editor;
   const { pending, error, run } = useRun();
@@ -148,6 +154,7 @@ function ImportCards({ area, deckId, full }: { area: Area; deckId: string; full:
   const parsed = useMemo(() => parseCards(source), [source]);
   const read = useDeferredValue(parsed);
   const ready = parsed.cards.length > 0 && !full;
+  const pack = usePackageImport(area, deckId, (outcome) => setNote(fmt(e.pkgImported, { ...outcome })));
 
   return (
     <RimCard className="space-y-4">
@@ -155,38 +162,68 @@ function ImportCards({ area, deckId, full }: { area: Area; deckId: string; full:
         <h2 className="text-base font-semibold text-ink">{e.import}</h2>
         <p className="mt-1 text-[13px] text-muted">{e.importHint}</p>
       </div>
-      <Textarea
-        aria-label={e.import}
-        className="min-h-40 font-mono text-[13px]"
-        value={source}
-        maxLength={DECK_LIMITS.source}
-        placeholder={e.importPlaceholder}
-        spellCheck={false}
-        onChange={(ev) => {
-          setNote(null);
-          setSource(ev.target.value);
-        }}
-      />
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink ring-1 ring-inset ring-line hover:bg-raised focus-within:ring-2 focus-within:ring-brand">
-        <Upload className="size-4" aria-hidden="true" />
-        {e.upload}
-        <input
-          type="file"
-          accept=".txt,.tsv,.csv,.text,text/plain,text/csv,text/tab-separated-values"
-          className="sr-only"
-          onChange={async (ev) => {
-            const input = ev.target;
-            const file = input.files?.[0];
-            if (file && file.size <= DECK_LIMITS.source * 4) {
-              setNote(null);
-              setSource(decodeTextFile(await file.arrayBuffer()).slice(0, DECK_LIMITS.source));
-            }
-            input.value = "";
+
+      {!pack.run && (
+        <Textarea
+          aria-label={e.import}
+          className="min-h-40 font-mono text-[13px]"
+          value={source}
+          maxLength={DECK_LIMITS.source}
+          placeholder={e.importPlaceholder}
+          spellCheck={false}
+          onChange={(ev) => {
+            setNote(null);
+            setSource(ev.target.value);
           }}
         />
-      </label>
+      )}
 
-      {source.trim() !== "" && (
+      <div className="flex flex-wrap gap-2">
+        <label className={UPLOAD_BUTTON}>
+          <Upload className="size-4" aria-hidden="true" />
+          {e.upload}
+          <input
+            type="file"
+            accept=".txt,.tsv,.csv,.text,text/plain,text/csv,text/tab-separated-values"
+            className="sr-only"
+            onChange={async (ev) => {
+              const input = ev.target;
+              const file = input.files?.[0];
+              if (file && file.size <= DECK_LIMITS.source * 4) {
+                setNote(null);
+                pack.cancel();
+                setSource(decodeTextFile(await file.arrayBuffer()).slice(0, DECK_LIMITS.source));
+              }
+              input.value = "";
+            }}
+          />
+        </label>
+        {packages && (
+          <label className={UPLOAD_BUTTON}>
+            <Package className="size-4" aria-hidden="true" />
+            {e.uploadPackage}
+            <input
+              type="file"
+              accept=".apkg,.colpkg"
+              className="sr-only"
+              disabled={full}
+              onChange={(ev) => {
+                const input = ev.target;
+                const file = input.files?.[0];
+                input.value = "";
+                if (!file) return;
+                setNote(null);
+                void pack.start(file);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <p className="-mt-2 text-xs text-muted">{packages ? e.packageHint : e.packageOff}</p>
+
+      {pack.run && <PackagePanel run={pack.run} onPick={pack.choose} onAdd={pack.add} onCancel={pack.cancel} />}
+
+      {!pack.run && source.trim() !== "" && (
         <div className="space-y-3 rounded-xl bg-raised p-4" aria-live="polite">
           <p className="text-sm font-semibold text-ink">
             {e.preview}: {fmt(e.found, { n: read.cards.length })}
@@ -206,6 +243,7 @@ function ImportCards({ area, deckId, full }: { area: Area; deckId: string; full:
               {read.cards.length > 4 && <li className="text-xs text-muted">…</li>}
             </ul>
           )}
+          {read.media.images + read.media.sounds > 0 && <p className="text-[13px] text-muted">{fmt(e.pkgMedia, { images: read.media.images, sounds: read.media.sounds })}</p>}
           {read.issues.length > 0 && (
             <ul className="space-y-1 text-xs text-[var(--st-warn-fg)]">
               {read.issues.slice(0, 5).map((issue) => (
@@ -219,21 +257,23 @@ function ImportCards({ area, deckId, full }: { area: Area; deckId: string; full:
         </div>
       )}
 
-      <Button
-        disabled={!ready || pending}
-        onClick={() => {
-          setNote(null);
-          run(
-            () => importCardsAction(locale, area, deckId, source),
-            (data) => {
-              setSource("");
-              setNote(fmt(e.imported, { added: data?.added ?? 0, duplicates: data?.duplicates ?? 0, skipped: data?.skipped ?? 0 }));
-            },
-          );
-        }}
-      >
-        {e.importButton}
-      </Button>
+      {!pack.run && (
+        <Button
+          disabled={!ready || pending}
+          onClick={() => {
+            setNote(null);
+            run(
+              () => importCardsAction(locale, area, deckId, source),
+              (data) => {
+                setSource("");
+                setNote(fmt(e.imported, { added: data?.added ?? 0, duplicates: data?.duplicates ?? 0, skipped: data?.skipped ?? 0 }));
+              },
+            );
+          }}
+        >
+          {e.importButton}
+        </Button>
+      )}
       <Status note={note} error={error} />
     </RimCard>
   );

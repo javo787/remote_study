@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseCards } from "@/lib/cards/import";
 import { emptyMemory, review } from "@/lib/srs/scheduler";
 import { SRS, type OfflineAnswer, type Rating } from "@/lib/srs/types";
 import type { Role } from "@/types";
@@ -105,10 +106,13 @@ beforeEach(async () => {
 
 const words = (count: number, prefix = "w") => Array.from({ length: count }, (_, i) => `${prefix}${i + 1} | answer ${i + 1}`).join("\n");
 
+/** Puts cards into a deck the way every deck manager does, one after another (importing is for senior teachers and admins). */
+const fill = (id: string, source: string) => decks.addCards(id, parseCards(source).cards, AT);
+
 async function deck(over: Partial<decks.DeckInput> = {}, source = words(6), publish = true): Promise<string> {
   teacher();
   const id = await decks.saveDeck(null, { courseId: "c1", title: "Words", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100, ...over }, AT);
-  if (source) await decks.importCards(id, source, AT);
+  if (source) await fill(id, source);
   if (publish) await decks.setDeckStatus(id, "published", AT);
   return id;
 }
@@ -168,7 +172,7 @@ describe("who may do what", () => {
     const id = await decks.saveDeck(null, input());
     expect(await decks.listManagedDecks()).toHaveLength(1);
     await expect(decks.saveDeck(null, input({ courseId: "c2" }))).rejects.toBeInstanceOf(ForbiddenError);
-    await decks.importCards(id, words(2), AT);
+    await fill(id, words(2));
     await expect(progress.getClassBoard("c1", AT)).resolves.toMatchObject({ course: { id: "c1" } });
     await expect(progress.getClassBoard("c2", AT)).rejects.toBeInstanceOf(ForbiddenError);
   });
@@ -176,7 +180,7 @@ describe("who may do what", () => {
   it("lets a senior teacher work with the courses of his team, and only those", async () => {
     as("senior", "senior"); // leads teacher2, who teaches c2
     const id = await decks.saveDeck(null, input({ courseId: "c2" }));
-    await decks.importCards(id, words(2), AT);
+    await fill(id, words(2));
     await expect(decks.saveDeck(null, input({ courseId: "c1" }))).rejects.toBeInstanceOf(ForbiddenError);
     expect(await decks.listManagedDecks()).toHaveLength(1);
     await expect(progress.getClassBoard("c2", AT)).resolves.toMatchObject({ course: { id: "c2" } });
@@ -261,7 +265,7 @@ describe("writing decks", () => {
     const id = await deck({}, "", false);
     await expect(decks.setDeckStatus(id, "published", AT)).rejects.toMatchObject({ code: "noCards" });
 
-    await decks.importCards(id, words(3), AT);
+    await fill(id, words(3));
     await decks.setDeckStatus(id, "published", AT);
     expect(notifyUsers).toHaveBeenCalledTimes(1);
     const [ids, note] = notifyUsers.mock.calls[0] as [string[], { kind: string; params: Record<string, string> }];
@@ -273,8 +277,34 @@ describe("writing decks", () => {
     expect(notifyUsers).toHaveBeenCalledTimes(1);
   });
 
+  it("brings cards in from text only for senior teachers and admins", async () => {
+    const id = await deck({}, "", false);
+    const paste = "Hello | Салом\nBook | Китоб";
+    // Teachers and mentors of the course add cards one at a time.
+    for (const [who, role] of [["teacher", "teacher"], ["mentor", "mentor"], ["s1", "student"], ["senior2", "senior"]] as const) {
+      as(who, role);
+      await expect(decks.importCards(id, paste, AT), who).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    teacher();
+    await expect(decks.addCards(id, [{ front: "Hello", back: "Салом" }], AT)).resolves.toMatchObject({ added: 1 });
+    mentor();
+    await expect(decks.addCards(id, [{ front: "Book", back: "Китоб" }], AT)).resolves.toMatchObject({ added: 1 });
+    // An admin may import anywhere; a senior teacher into the courses of his team (senior leads teacher2, who teaches c2).
+    as("admin", "admin");
+    await expect(decks.importCards(id, "Pen | Ручка", AT)).resolves.toMatchObject({ added: 1 });
+    as("senior", "senior");
+    await expect(decks.importCards(id, "Pen | Ручка", AT)).rejects.toBeInstanceOf(ForbiddenError);
+    as("teacher2", "teacher");
+    const team = await decks.saveDeck(null, { courseId: "c2", title: "Team deck", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100 });
+    as("senior", "senior");
+    await expect(decks.importCards(team, paste, AT)).resolves.toMatchObject({ added: 2 });
+    teacher();
+    expect(await decks.listCards(id)).toHaveLength(3);
+  });
+
   it("reads pasted cards, leaves out what is already in the deck and counts what it kept", async () => {
     const id = await deck({}, "", false);
+    as("admin", "admin");
     const first = await decks.importCards(id, "Hello | Салом\nBook | Китоб | a thing to read\nbad line\nHello | Салом", AT);
     expect(first).toMatchObject({ added: 2, duplicates: 0, skipped: 2 });
     expect(first.issues.map((i) => i.kind).sort()).toEqual(["duplicate", "no-separator"]);
@@ -291,6 +321,7 @@ describe("writing decks", () => {
 
   it("refuses text without a single card, and a deck that would grow past its limit", async () => {
     const id = await deck({}, "", false);
+    as("admin", "admin");
     await expect(decks.importCards(id, "just words\nno separators", AT)).rejects.toMatchObject({ code: "emptyImport" });
     await decks.importCards(id, words(1000), AT);
     await expect(decks.importCards(id, words(1, "extra"), AT)).rejects.toMatchObject({ code: "tooManyCards" });
@@ -969,7 +1000,7 @@ describe("a device that keeps the cards", () => {
       const draft = await deck({ title: "Draft" }, words(1, "d"), false);
       as("teacher2", "teacher");
       const elsewhere = await decks.saveDeck(null, { courseId: "c2", title: "Other", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100 }, AT);
-      await decks.importCards(elsewhere, words(1, "o"), AT);
+      await fill(elsewhere, words(1, "o"));
       await decks.setDeckStatus(elsewhere, "published", AT);
       const otherCard = (await decks.listCards(elsewhere))[0]!.id;
       const [mine, typedCard, draftCard] = [(await cardIds(open))[0]!, (await cardIds(typed))[0]!, (await cardIds(draft))[0]!];

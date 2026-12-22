@@ -7,9 +7,23 @@ import { canManageInstructor, instructorScope } from "./_scope";
 
 /** Pieces shared by the deck, study and progress parts of the flashcards DAL. */
 
+/** Why a package from Anki could not be used, and what went wrong around the file storage; see anki.dal.ts. */
+export type PackageErrorCode =
+  | "noStorage"
+  | "badType"
+  | "fileTooBig"
+  | "uploadMissing"
+  | "storage"
+  | "notAnki"
+  | "unsupportedAnki"
+  | "damagedAnki"
+  | "ankiTooBig"
+  | "ankiTooMany"
+  | "emptyAnki";
+
 /** A rule of the cards was broken; `code` is a key of the dictionary's `cards.errors`. */
 export class CardsError extends Error {
-  constructor(readonly code: "noCards" | "tooManyCards" | "emptyImport" | "wrongMode" | "locked" | "wrongUser") {
+  constructor(readonly code: "noCards" | "tooManyCards" | "emptyImport" | "wrongMode" | "locked" | "wrongUser" | PackageErrorCode) {
     super(code);
     this.name = "CardsError";
   }
@@ -40,8 +54,8 @@ export async function assertCourse(user: SessionUser, courseId: string): Promise
   return { id: course.id, title: course.title };
 }
 
-/** A deck the signed-in teacher, mentor or admin may work with. */
-export async function ownDeck(deckId: string, permission: "cards:manage" | "cards:progress") {
+/** A deck the signed-in teacher, mentor or admin may work with; `cards:import` is for senior teachers and admins only. */
+export async function ownDeck(deckId: string, permission: "cards:manage" | "cards:progress" | "cards:import") {
   const user = await assertPermission(permission);
   const { decks } = await getStore();
   const deck = (await decks.findOne({ id: deckId })) as DeckRecord | null;

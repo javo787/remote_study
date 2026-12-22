@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { fieldErrors } from "@/lib/form";
 import { isLocale, withLocale } from "@/lib/i18n";
+import { createImportUpload, importFromPackage, previewImport, type ImportPreview, type ImportTicket, type PackageOutcome } from "@/server/dal/anki.dal";
 import { CardsError } from "@/server/dal/cards.core";
 import { addCards, copyDeck, deleteCard, deleteDeck, importCards, saveDeck, setDeckStatus, updateCard } from "@/server/dal/decks.dal";
 import { remindStudents, type RemindOutcome } from "@/server/dal/progress.dal";
@@ -27,6 +28,9 @@ function failure(error: unknown): ActionResult<never> {
 const areaOf = (value: unknown): Area => (value === "mentor" ? "mentor" : "teacher");
 const idOk = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
 const bad = { ok: false as const, error: "notFound" };
+/** The name of a package waiting in the bucket, and the deck of it that was picked (`null`: all of it); the DAL checks both again. */
+const keyOk = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
+const pickOk = (value: unknown): value is string | null => value === null || idOk(value);
 
 /** Pages that show decks: the list, the deck's own pages and what the students see. */
 function refresh(locale: string, area: Area, deckId?: string, students = false) {
@@ -104,6 +108,36 @@ export async function importCardsAction(locale: string, area: Area, deckId: stri
     const { added, duplicates, skipped } = await importCards(deckId, source);
     refresh(locale, areaOf(area), deckId);
     return { ok: true, data: { added, duplicates, skipped } };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Anki packages: the browser sends the file to the bucket itself, and these steps only name it, look inside and add its cards. */
+export async function prepareApkgUploadAction(deckId: string, file: { name: string; size: number }): Promise<ActionResult<ImportTicket>> {
+  if (!idOk(deckId) || typeof file?.name !== "string" || file.name.length > 255 || typeof file.size !== "number") return bad;
+  try {
+    return { ok: true, data: await createImportUpload(deckId, { name: file.name, size: file.size }) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function previewApkgAction(deckId: string, key: string, pick: string | null): Promise<ActionResult<ImportPreview>> {
+  if (!idOk(deckId) || !keyOk(key) || !pickOk(pick)) return bad;
+  try {
+    return { ok: true, data: await previewImport(deckId, key, pick) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function importApkgAction(locale: string, area: Area, deckId: string, key: string, pick: string | null): Promise<ActionResult<PackageOutcome>> {
+  if (!idOk(deckId) || !keyOk(key) || !pickOk(pick)) return bad;
+  try {
+    const outcome = await importFromPackage(deckId, key, pick);
+    refresh(locale, areaOf(area), deckId);
+    return { ok: true, data: outcome };
   } catch (error) {
     return failure(error);
   }

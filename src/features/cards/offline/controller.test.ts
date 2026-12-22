@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseCards } from "@/lib/cards/import";
 import { emptyMemory, review } from "@/lib/srs/scheduler";
 import { SRS, type Rating } from "@/lib/srs/types";
 import type { CardsRequest } from "@/lib/srs/wire";
@@ -123,7 +124,8 @@ const words = (count: number, prefix = "w") => Array.from({ length: count }, (_,
 async function deck(over: Partial<decks.DeckInput> = {}, source = words(6)): Promise<string> {
   teacher();
   const id = await decks.saveDeck(null, { courseId: "c1", title: "Words", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100, ...over }, AT);
-  await decks.importCards(id, source, AT);
+  // The way every deck manager adds cards; importing a list is for senior teachers and admins.
+  await decks.addCards(id, parseCards(source).cards, AT);
   await decks.setDeckStatus(id, "published", AT);
   return id;
 }
