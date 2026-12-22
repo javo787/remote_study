@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { rememberUid } from "@/features/cards/offline/identity";
+import { arriveOnDevice } from "@/features/cards/offline/leave";
 import type { Role } from "@/types";
 
 /** Where the browser remembers that someone is signed in on this device; read by HeaderAuth on the public pages. */
@@ -19,7 +19,8 @@ export function RoleHint({ role, uid }: { role: Role; uid: string }) {
     } catch {
       /* storage blocked: the public header then just shows the sign-in buttons */
     }
-    rememberUid(uid);
+    // Somebody else may have been signed in here and left without signing out: their cards do not stay.
+    void arriveOnDevice(uid);
   }, [role, uid]);
   return null;
 }

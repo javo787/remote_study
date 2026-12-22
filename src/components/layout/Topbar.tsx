@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Dropdown, DropdownLabel, DropdownSeparator, dropdownItemClass } from "@/components/ui/Dropdown";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { cn } from "@/lib/cn";
-import { forgetUid } from "@/features/cards/offline/identity";
+import { leaveDevice } from "@/features/cards/offline/leave";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import type { FirebaseWebConfig } from "@/lib/firebase-config";
 import { HOME_BY_ROLE } from "@/lib/rbac";
@@ -77,7 +77,7 @@ export function Topbar({
             {t.topbar.visitSite}
           </Link>
           <DropdownSeparator />
-          <form action={logoutAction} onSubmit={() => forgetUid()}>
+          <form action={logoutAction} onSubmit={() => void leaveDevice()}>
             <button type="submit" role="menuitem" className={cn(dropdownItemClass, "hover:!text-[var(--bad)]")}>
               <LogOut aria-hidden="true" />
               {t.common.logout}
