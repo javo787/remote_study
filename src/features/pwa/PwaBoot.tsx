@@ -10,7 +10,8 @@ export function PwaBoot() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     const register = () => {
-      navigator.serviceWorker.register("/firebase-messaging-sw.js").catch(() => {});
+      // `updateViaCache: "none"`: the scripts it imports (/pwa-sw.js, /cards-sync.js) are checked for changes like the worker itself.
+      navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache: "none" }).catch(() => {});
     };
     if (document.readyState === "complete") register();
     else {

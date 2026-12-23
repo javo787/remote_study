@@ -8,6 +8,7 @@ const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
   "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "hubs", "materials",
+  "decks", "cards", "cardStates", "reviewLogs", "studyDays",
 ];
 
 /** Our own string `id` is the key; Mongo's ObjectId `_id` is never exposed. */
@@ -37,7 +38,7 @@ class MongoCol<T> implements Col<T> {
   }
 
   async update(filter: Filter, change: Change, o: { many?: boolean } = {}) {
-    if (!change.$set && !change.$unset && !change.$push) return 0;
+    if (!change.$set && !change.$unset && !change.$push && !change.$inc) return 0;
     const res = o.many ? await this.c.updateMany(filter, change as Document) : await this.c.updateOne(filter, change as Document);
     return res.matchedCount;
   }
@@ -118,6 +119,21 @@ export async function ensureIndexes(db: Db) {
     idx("attendance", { sessionId: 1, studentId: 1 }, { unique: true }),
     idx("attendance", { courseId: 1, studentId: 1 }),
     idx("materials", { courseIds: 1, status: 1 }),
+    idx("decks", { courseId: 1, status: 1 }),
+    idx("cards", { deckId: 1, position: 1 }),
+    // One memory per student and card; the second index serves "what is due for this student in these decks".
+    idx("cardStates", { studentId: 1, cardId: 1 }, { unique: true }),
+    idx("cardStates", { studentId: 1, deckId: 1, state: 1, due: 1 }),
+    // The teacher's screens: everybody's due cards in a course, everybody's memory of one deck.
+    idx("cardStates", { courseId: 1, state: 1, due: 1 }),
+    idx("cardStates", { deckId: 1, studentId: 1 }),
+    idx("cardStates", { cardId: 1 }),
+    // The raw answer log is only history: it expires, the per-day totals below are what the dashboards read.
+    idx("reviewLogs", { studentId: 1, at: -1 }),
+    idx("reviewLogs", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+    idx("studyDays", { studentId: 1, day: -1 }),
+    idx("studyDays", { courseId: 1, day: -1 }),
+    idx("studyDays", { expireAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

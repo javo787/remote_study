@@ -1,5 +1,6 @@
 import type { AttemptItem, OpenGrade, TestQuestion } from "@/lib/exam/engine";
 import type { MaterialKind } from "@/lib/library";
+import type { AnswerMode, CardMemory, Rating, StateCode } from "@/lib/srs/types";
 import type { Locale, Role } from "@/types";
 
 /**
@@ -385,7 +386,9 @@ export type NotificationKind =
   | "teacher-rejected"
   | "work-graded"
   | "work-returned"
-  | "material-new";
+  | "material-new"
+  | "deck-new"
+  | "cards-remind";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,
@@ -524,6 +527,103 @@ export interface MaterialRecord {
   openedBy?: string[];
 }
 
+/* -------------------------------------------------------------------------- */
+/* Flashcards with spaced repetition                                          */
+/* -------------------------------------------------------------------------- */
+
+/** A draft is being written, a published deck is what students study, an archived one is kept with its results. */
+export type DeckStatus = "draft" | "published" | "archived";
+
+/** A set of cards a teacher or a mentor wrote for one course. */
+export interface DeckRecord {
+  id: string;
+  courseId: string;
+  title: string;
+  description?: string;
+  status: DeckStatus;
+  /** "flip": the student turns the card over and rates themselves. "type": they must type the answer and the server checks it. */
+  answerMode: AnswerMode;
+  /** How many cards a student meets for the first time each day. */
+  newPerDay: number;
+  /** How many repeats of known cards a student does at most each day. */
+  reviewsPerDay: number;
+  /** Kept equal to the number of cards after every change, so lists do not count. */
+  cardCount: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
+export interface CardRecord {
+  id: string;
+  deckId: string;
+  front: string;
+  back: string;
+  /** A note shown with the answer: an example sentence, a rule, a source. */
+  extra?: string;
+  /** New cards are introduced in this order: the order the teacher wrote them. */
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What FSRS remembers about one card for one student. It exists from the first time the student answers the card. */
+export interface CardStateRecord extends CardMemory {
+  /** `${studentId}:${cardId}` */
+  id: string;
+  studentId: string;
+  cardId: string;
+  deckId: string;
+  courseId: string;
+  firstSeenAt: string;
+  /** The browser's key for the last answer written, so an answer it sends twice on a bad connection counts once. */
+  lastKey?: string;
+}
+
+/** One answer. History only (it expires); the dashboards read `StudyDayRecord`. */
+export interface ReviewLogRecord {
+  id: string;
+  studentId: string;
+  cardId: string;
+  deckId: string;
+  courseId: string;
+  rating: Rating;
+  /** The card's state before this answer. */
+  state: StateCode;
+  durationMs: number;
+  at: string;
+  expireAt: Date;
+}
+
+/** What one student did in one deck on one study day. The numbers every progress screen is built from. */
+export interface StudyDayRecord {
+  /** `${studentId}:${deckId}:${day}` */
+  id: string;
+  studentId: string;
+  deckId: string;
+  courseId: string;
+  /** Study day, "YYYY-MM-DD" (see lib/srs/day.ts). */
+  day: string;
+  /** Cards met for the first time. */
+  newCards: number;
+  /** Answers on cards that were new or on a learning step. */
+  learns: number;
+  /** Answers on cards that were due for repetition. */
+  reviews: number;
+  /** Answers of "Again" (or a wrong typed answer). */
+  again: number;
+  /** Answers given faster than anyone can read the card. */
+  rushed: number;
+  /** Time spent on cards, in ms (each card capped). */
+  ms: number;
+  /** The student's whole queue was empty after the last answer of the day. */
+  cleared: boolean;
+  firstAt: string;
+  lastAt: string;
+  expireAt: Date;
+}
+
 /** Collection name → record type. The single source of truth for the data store. */
 export interface Records {
   users: UserRecord;
@@ -551,6 +651,11 @@ export interface Records {
   attempts: AttemptRecord;
   joinCodes: JoinCodeRecord;
   materials: MaterialRecord;
+  decks: DeckRecord;
+  cards: CardRecord;
+  cardStates: CardStateRecord;
+  reviewLogs: ReviewLogRecord;
+  studyDays: StudyDayRecord;
 }
 
 export const lessonCount = (c: Pick<Course, "modules">) =>

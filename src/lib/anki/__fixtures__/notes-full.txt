@@ -1,0 +1,26 @@
+#separator:tab
+#html:true
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:8
+ft1V^/=`~?	Basic	English::Verbs	go	went, gone			
+B7+xA8/p~A	Basic	English::Verbs	<b>see</b>	saw<br>seen			
+tGb7HzX7SI	Basic	English::Verbs	take &amp; bring	took &lt; brought &nbsp;(irregular)			
+rv[w,~YhRa	Basic	English::Verbs	<div>give</div>	<div>gave</div><div>given</div>			
+i^i!mFosT_	Basic	English::Verbs	heart	"<img src=""heart.jpg""> the organ"			
+e!R2ivO=;F	Basic	English::Verbs	hello	a greeting [sound:hello.mp3]			
+w!Cg{VZNDY	Basic	English::Verbs	only an image	"<img src=""heart.jpg"">"			
+FozTLs~0{x	Basic	English::Verbs	go	went, gone			
+LLVv<qco?G	Basic	English::Verbs	empty back				
+j7L9)_-WZ|	Basic	English::Verbs	long one	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx			
+zO]a+iK+y&	Basic	English::Verbs	list	<ul><li>one</li><li>two</li></ul>			
+qBr6i%a[K@	Basic	English::Verbs	tajik: салом	привет — hello			
+eq+k{3;HMw	Basic (and reversed card)	English::Nouns	dog	a pet that barks			
+"yY@A#-ZnJ("	Basic (and reversed card)	English::Nouns	cat	a pet that purrs			
+PCA[vCZR]H	Basic (optional reversed card)	English::Nouns	house	a building to live in	y		
+Ga_;(`3U;l	Basic (optional reversed card)	English::Nouns	tree	a tall plant			
+xzT8CEv2-=	Basic (type in the answer)	English::Spelling	Spell the colour of grass	green			
+LDpiC2j0N&	Vocabulary	English::Words	ubiquitous	found everywhere	Phones are ubiquitous.		
+q05UO7[={5	Vocabulary	English::Words	brief	short		[sound:hello.mp3]	
+y/nt1TIX;z	Basic	English::Verbs::Phrasal	give up	stop trying			

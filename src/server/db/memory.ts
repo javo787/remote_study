@@ -7,6 +7,7 @@ const NAMES: ReadonlyArray<keyof Records> = [
   "users", "categories", "courses", "enrollments", "sessions", "assignments", "submissions", "reviews",
   "certificates", "transactions", "payouts", "conversations", "messages", "saved", "lessonLog", "settings",
   "notifications", "pushTokens", "activity", "tests", "attempts", "joinCodes", "attendance", "hubs", "materials",
+  "decks", "cards", "cardStates", "reviewLogs", "studyDays",
 ];
 
 type Row = Record<string, unknown>;
@@ -48,6 +49,7 @@ const UNIQUE: Partial<Record<keyof Records, string[][]>> = {
   attempts: [["id"], ["testId", "studentId", "no"]],
   joinCodes: [["id"], ["courseId"]],
   attendance: [["id"], ["sessionId", "studentId"]],
+  cardStates: [["id"], ["studentId", "cardId"]],
 };
 
 class MemoryCol<T> implements Col<T> {
@@ -111,6 +113,10 @@ class MemoryCol<T> implements Col<T> {
       for (const [k, v] of Object.entries(change.$push ?? {})) {
         const [obj, key] = locate(row, k);
         obj[key] = [...((obj[key] as unknown[] | undefined) ?? []), structuredClone(v)];
+      }
+      for (const [k, v] of Object.entries(change.$inc ?? {})) {
+        const [obj, key] = locate(row, k);
+        obj[key] = ((obj[key] as number | undefined) ?? 0) + v;
       }
     }
     return targets.length;

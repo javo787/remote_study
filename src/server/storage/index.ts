@@ -9,6 +9,14 @@ import { AwsClient, AwsV4Signer } from "aws4fetch";
  * signed addresses, so a 100 MB book costs the web server neither memory nor its monthly traffic.
  */
 
+/** A file as the bucket lists it. */
+export interface StoredFile {
+  key: string;
+  size: number;
+  /** Milliseconds since 1970. */
+  modified: number;
+}
+
 export interface Storage {
   /** Address the browser may PUT exactly this file to: the size and the headers are part of the signature. */
   uploadUrl(key: string, headers: Record<string, string>): Promise<string>;
@@ -17,6 +25,10 @@ export interface Storage {
   /** `null` when there is no such file. */
   size(key: string): Promise<number | null>;
   firstBytes(key: string, count: number): Promise<Uint8Array>;
+  /** The bytes from `start` to `end`, both included (fewer when the file ends first). The file is never fetched whole. */
+  read(key: string, start: number, end: number): Promise<Uint8Array>;
+  /** Files whose key starts with `prefix`: the first `limit` of them (at most 1000), in key order. */
+  list(prefix: string, limit?: number): Promise<StoredFile[]>;
   remove(key: string): Promise<void>;
   /** Whether a browser on `origin` is allowed to upload (the bucket's CORS rule). */
   allowsUploadFrom(origin: string): Promise<boolean>;
@@ -46,6 +58,27 @@ export function storageConfig(env: Record<string, string | undefined> = process.
   // The bucket's own settings page shows the address with the bucket at its end; accept that form too.
   const withoutBucket = endpoint.endsWith(`.com/${bucket}`) ? endpoint.slice(0, -(bucket.length + 1)) : endpoint;
   return { endpoint: withoutBucket, bucket, region, accessKeyId, secretAccessKey };
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unescapeXml = (text: string) =>
+  text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (_, dec: string, hex: string, name: string) => {
+    if (name) return XML_ENTITIES[name.toLowerCase()]!;
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : "";
+  });
+
+/** The `<Contents>` of a ListObjectsV2 answer. Written by hand: the answer is flat and its four tags are all that is read. */
+export function filesIn(xml: string): StoredFile[] {
+  const files: StoredFile[] = [];
+  for (const [, block] of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const tag = (name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(block!)?.[1];
+    const key = tag("Key");
+    const size = Number(tag("Size"));
+    const modified = Date.parse(tag("LastModified") ?? "");
+    if (key !== undefined && Number.isFinite(size) && Number.isFinite(modified)) files.push({ key: unescapeXml(key), size, modified });
+  }
+  return files;
 }
 
 export function s3Storage(config: StorageConfig, now: () => number = Date.now): Storage {
@@ -96,6 +129,22 @@ export function s3Storage(config: StorageConfig, now: () => number = Date.now): 
     async firstBytes(key, count) {
       const res = await call(objectUrl(key), { method: "GET", headers: { range: `bytes=0-${count - 1}` } }, [200, 206]);
       return new Uint8Array(await res.arrayBuffer()).subarray(0, count);
+    },
+
+    async read(key, start, end) {
+      const res = await call(objectUrl(key), { method: "GET", headers: { range: `bytes=${start}-${end}` } }, [200, 206]);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // A server that ignores the range sends the whole file; the piece asked for is cut out of it.
+      return res.status === 206 ? bytes : bytes.subarray(start, end + 1);
+    },
+
+    async list(prefix, limit = 1000) {
+      const url = new URL(bucketUrl);
+      url.searchParams.set("list-type", "2");
+      url.searchParams.set("prefix", prefix);
+      url.searchParams.set("max-keys", String(Math.min(1000, Math.max(1, Math.floor(limit)))));
+      const xml = await (await call(url.toString(), { method: "GET" }, [200])).text();
+      return filesIn(xml);
     },
 
     async remove(key) {
