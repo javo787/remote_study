@@ -1,7 +1,8 @@
 import { cardKey, type ParsedCard } from "@/lib/cards/import";
 import { DECK_LIMITS } from "@/lib/srs/types";
+import { parseStyles, type Styles } from "./css";
 import { hiddenByCloze, renderTemplate, type RenderContext } from "./template";
-import { htmlToText } from "./text";
+import { htmlToText, type Reading } from "./text";
 import type { AnkiCard, AnkiCollection, AnkiNote, AnkiNotetype } from "./package";
 
 /**
@@ -72,7 +73,10 @@ interface Built {
   sounds: number;
 }
 
-function build(card: AnkiCard, note: AnkiNote, type: AnkiNotetype, deckName: string): Built | null {
+/** Unique, in order. */
+const unique = (pieces: string[]) => pieces.filter((piece, i) => piece && pieces.indexOf(piece) === i);
+
+function build(card: AnkiCard, note: AnkiNote, type: AnkiNotetype, deckName: string, reading: Reading): Built | null {
   // A cloze note type has one template; the card's number says which cloze it is about.
   const template = type.cloze ? type.templates[0] : type.templates[card.ord];
   if (!template) return null;
@@ -97,10 +101,13 @@ function build(card: AnkiCard, note: AnkiNote, type: AnkiNotetype, deckName: str
   // Without the line, the back is the template again with the question left out of it.
   const answerHtml = split ? answeredHtml.slice(split.index + split[0].length) : renderTemplate(template.back, context("back", { FrontSide: "" }));
 
-  const question = htmlToText(questionHtml);
-  const answer = htmlToText(answerHtml);
-  // A hint is a clue Anki keeps behind a link; here it becomes the note, unless the back says it already.
+  const question = htmlToText(questionHtml, reading);
+  const answer = htmlToText(answerHtml, reading);
+  // A hint is a clue Anki keeps behind a link, and a closed `<details>` is one kept behind a tap; here both become
+  // the note, unless the card already says it.
   const hints = asked.found.hints.map((hint) => htmlToText(hint).text).filter((hint) => hint && !answer.text.includes(hint));
+  const tucked = [...(question.details ?? []), ...(answer.details ?? [])].filter((piece) => !answer.text.includes(piece) && !question.text.includes(piece));
+  const clues = unique([...hints, ...tucked]);
 
   if (type.cloze) {
     const hidden = hiddenByCloze(asked.found.cloze, card.ord + 1).map((part) => htmlToText(part).text).filter(Boolean);
@@ -108,7 +115,7 @@ function build(card: AnkiCard, note: AnkiNote, type: AnkiNotetype, deckName: str
       front: question.text,
       back: hidden.join("; "),
       // The whole text with the answer in place, and whatever else the back shows (Anki's "Back Extra").
-      extra: [answer.text, ...hints].filter(Boolean).join("\n"),
+      extra: unique([answer.text, ...clues]).join("\n"),
       images: Math.max(question.images, answer.images),
       sounds: Math.max(question.sounds, answer.sounds),
     };
@@ -116,7 +123,7 @@ function build(card: AnkiCard, note: AnkiNote, type: AnkiNotetype, deckName: str
   return {
     front: question.text,
     back: answer.text,
-    extra: hints.join("\n"),
+    extra: clues.join("\n"),
     images: question.images + answer.images,
     sounds: question.sounds + answer.sounds,
   };
@@ -135,12 +142,17 @@ export function convertCollection(collection: AnkiCollection, deckId: string | n
   for (const note of collection.notes(new Set(selected.map((card) => card.nid)))) notes.set(note.id, note);
 
   const seen = new Set<string>();
+  // The CSS of a note type is read once; `budget` keeps a file made to be slow to read from being so.
+  const styles = new Map<string, Styles>();
+  const budget = { left: 200_000 };
   // A note's pictures and sounds are counted once, however many cards it makes (the most that any of them shows).
   const noteMedia = new Map<string, { images: number; sounds: number }>();
   for (const card of selected) {
     const note = notes.get(card.nid);
     const type = note && collection.notetypes.get(note.type);
-    const built = note && type ? build(card, note, type, collection.decks.get(card.deck)?.name ?? "") : null;
+    if (type && !styles.has(type.id)) styles.set(type.id, parseStyles(type.css));
+    const reading: Reading | null = type ? { styles: styles.get(type.id)!, body: ["card", `card${card.ord + 1}`], budget } : null;
+    const built = note && type && reading ? build(card, note, type, collection.decks.get(card.deck)?.name ?? "", reading) : null;
     if (!note || !built) {
       left.unsupported++;
       continue;

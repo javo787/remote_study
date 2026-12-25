@@ -87,6 +87,13 @@ for (const name of ["latest", "legacy"]) {
       );
     });
 
+    it("reads the CSS of every note type", async () => {
+      const types = [...(await open(name)).notetypes.values()];
+      expect(types.length).toBeGreaterThan(4);
+      // Anki gives every note type a stylesheet that starts with the `.card` rule.
+      for (const type of types) expect(type.css, type.name).toContain(".card");
+    });
+
     it("turns every card of the file into a card, the way Anki would show it", async () => {
       const result = convertCollection(await open(name), null);
       expect(result.cards).toEqual(EVERYTHING);

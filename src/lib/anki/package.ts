@@ -19,6 +19,8 @@ export interface AnkiNotetype {
   cloze: boolean;
   fields: string[];
   templates: { name: string; front: string; back: string }[];
+  /** The CSS its cards are styled with; part of what decides which words a card shows (see `css.ts`). */
+  css: string;
 }
 
 export interface AnkiDeck {
@@ -72,7 +74,8 @@ function json(source: string): Record<string, unknown> {
 function readTables(db: SqliteFile): { notetypes: Map<string, AnkiNotetype>; decks: Map<string, AnkiDeck> } {
   const notetypes = new Map<string, AnkiNotetype>();
   for (const row of db.rows("notetypes")) {
-    notetypes.set(id(row.id), { id: id(row.id), name: text(row.name), cloze: pbNumber(blob(row.config), 1) === 1, fields: [], templates: [] });
+    const config = blob(row.config);
+    notetypes.set(id(row.id), { id: id(row.id), name: text(row.name), cloze: pbNumber(config, 1) === 1, fields: [], templates: [], css: pbText(config, 3) });
   }
   const fields = [...db.rows("fields")].sort((a, b) => Number(a.ord) - Number(b.ord));
   for (const row of fields) notetypes.get(id(row.ntid))?.fields.push(text(row.name));
@@ -102,6 +105,7 @@ function readJson(db: SqliteFile): { notetypes: Map<string, AnkiNotetype>; decks
       cloze: model.type === 1,
       fields: list(model.flds).map((f) => String(f.name ?? "")),
       templates: list(model.tmpls).map((t) => ({ name: String(t.name ?? ""), front: String(t.qfmt ?? ""), back: String(t.afmt ?? "") })),
+      css: String(model.css ?? ""),
     });
   }
   const decks = new Map<string, AnkiDeck>();
