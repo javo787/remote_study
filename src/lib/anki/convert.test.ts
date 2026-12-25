@@ -22,6 +22,7 @@ const basic = (extra: Partial<AnkiNotetype["templates"][number]> = {}): AnkiNote
   cloze: false,
   fields: ["Front", "Back"],
   templates: [{ name: "Card 1", front: "{{Front}}", back: "{{FrontSide}}<hr id=answer>{{Back}}", ...extra }],
+  css: "",
 });
 
 const cloze: AnkiNotetype = {
@@ -30,6 +31,7 @@ const cloze: AnkiNotetype = {
   cloze: true,
   fields: ["Text", "Back Extra"],
   templates: [{ name: "Cloze", front: "{{cloze:Text}}", back: "{{cloze:Text}}<br>\n{{Back Extra}}" }],
+  css: "",
 };
 
 const one = (type: AnkiNotetype, fields: string[], ord = 0, deck = "1") => collection({ types: [type], notes: [{ id: "n1", type: type.id, fields }], cards: [{ nid: "n1", deck, ord }] });
@@ -132,6 +134,7 @@ describe("convertCollection", () => {
         { name: "A", front: "{{Front}}", back: "{{FrontSide}}<hr id=answer>{{Back}}" },
         { name: "B", front: "{{Back}}", back: "{{FrontSide}}<hr id=answer>{{Front}}" },
       ],
+      css: "",
     };
     const c = collection({
       types: [type],
@@ -187,3 +190,88 @@ describe("convertCollection", () => {
     expect(convertCollection(c, "2").cards).toHaveLength(5);
   });
 });
+
+describe("convertCollection with a note type that has styles of its own", () => {
+  // A template that prints the group twice and hides a different half each time, with the rule behind a tap.
+  const css = ".badge .gr{display:none} .ruletext .gl{display:none} .row{display:flex} .gap{display:inline-block;border-bottom:2px dashed #94a3b8}";
+  const head = '<details class="rule"><summary class="badge">{{Group}}</summary><div class="ruletext">{{Group}}</div></details>';
+  const verb: AnkiNotetype = {
+    id: "t7",
+    name: "Verb",
+    cloze: false,
+    fields: ["Word", "Meaning", "Group", "Ich", "Du", "Sentence", "Blank", "Rule"],
+    css,
+    templates: [
+      { name: "Word", front: `${head}<div>{{Word}}</div>`, back: '{{FrontSide}}<hr class="sep"><div>{{Meaning}}</div>' },
+      {
+        name: "Forms",
+        front: `${head}<div>{{Word}}</div><div class="task">ich · du</div>`,
+        back: '{{FrontSide}}<hr class="sep"><div class="row"><span>ich</span><span>{{Ich}}</span></div><div class="row"><span>du</span><span>{{Du}}</span></div>',
+      },
+      { name: "Gap", front: `${head}<div>{{Blank}}</div>`, back: '{{FrontSide}}<hr class="sep"><div>{{Sentence}}</div>{{#Rule}}<div class="note">{{Rule}}</div>{{/Rule}}' },
+    ],
+  };
+  const group = '<span class="gl">1 · Regular</span><span class="gr">The stem does not change.</span>';
+  const fields = ["machen", "qilmoq", group, "mache", "machst", "Ich mache es.", 'Ich <span class="gap"></span> es.', ""];
+  const three = (type: AnkiNotetype, values: string[]) =>
+    collection({ types: [type], notes: [{ id: "n1", type: type.id, fields: values }], cards: [0, 1, 2].map((ord) => ({ nid: "n1", deck: "1", ord })) });
+
+  it("shows what the card shows: the question is the word, the rule and its title are the note", () => {
+    expect(cards(three(verb, fields)).cards).toEqual([
+      { front: "machen", back: "qilmoq", extra: "1 · Regular\nThe stem does not change." },
+      { front: "machen\nich · du", back: "ich mache\ndu machst", extra: "1 · Regular\nThe stem does not change." },
+      { front: "Ich ____ es.", back: "Ich mache es.", extra: "1 · Regular\nThe stem does not change." },
+    ]);
+  });
+
+  it("does not say again in the note what the back of the card says", () => {
+    const c = cards(three(verb, [...fields.slice(0, 7), "The stem does not change."]));
+    // The rule is on the back of the card with the gap, so there only its title is left to add.
+    expect(c.cards[2]).toEqual({ front: "Ich ____ es.", back: "Ich mache es.\nThe stem does not change.", extra: "1 · Regular" });
+    expect(c.cards[0]!.extra).toBe("1 · Regular\nThe stem does not change.");
+  });
+
+  it("makes a card of a note type that has the same fields but no styles the way the HTML says", () => {
+    const plain: AnkiNotetype = { ...verb, css: "" };
+    const c = cards(three(plain, fields)).cards;
+    // Nothing is hidden, nothing is a gap, and the rows run together; the clue is still behind its tap.
+    expect(c[0]!.front).toBe("machen");
+    expect(c[1]!.back).toBe("ichmache\ndumachst");
+    expect(c[2]!.front).toBe("Ich es.");
+    expect(c[0]!.extra).toBe("1 · RegularThe stem does not change.");
+  });
+
+  it("reads the styles of each note type for itself", () => {
+    const hides: AnkiNotetype = { ...basic(), id: "a", name: "Hides", css: ".x{display:none}", templates: [{ name: "c", front: "{{Front}}", back: "{{FrontSide}}<hr id=answer>{{Back}}" }] };
+    const shows: AnkiNotetype = { ...hides, id: "b", name: "Shows", css: "" };
+    const c = collection({
+      types: [hides, shows],
+      notes: [
+        { id: "n1", type: "a", fields: ['q<span class="x">1</span>', "a"] },
+        { id: "n2", type: "b", fields: ['q<span class="x">2</span>', "a"] },
+      ],
+      cards: [{ nid: "n1", deck: "1", ord: 0 }, { nid: "n2", deck: "1", ord: 0 }],
+    });
+    expect(cards(c).cards.map((card) => card.front)).toEqual(["q", "q2"]);
+  });
+
+  it("takes the number of the template into the page, as Anki does", () => {
+    const type: AnkiNotetype = { ...basic(), css: ".card2 .x{display:none}", templates: [{ name: "1", front: "{{Front}}<span class=x>!</span>", back: "{{Back}}" }, { name: "2", front: "{{Back}}<span class=x>!</span>", back: "{{Front}}" }] };
+    const c = collection({ types: [type], notes: [{ id: "n1", type: "t1", fields: ["f", "b"] }], cards: [{ nid: "n1", deck: "1", ord: 0 }, { nid: "n1", deck: "1", ord: 1 }] });
+    expect(cards(c).cards).toEqual([{ front: "f!", back: "b" }, { front: "b", back: "f" }]);
+  });
+
+  it("gives up looking at the styles of a file that is made to be slow, and still converts it", () => {
+    const started = Date.now();
+    const many = Array.from({ length: 300 }, (_, i) => `<span class="x">${i}</span>`.repeat(200));
+    const type: AnkiNotetype = { ...basic(), css: ".x{display:none}" };
+    const c = collection({
+      types: [type],
+      notes: many.map((front, i) => ({ id: `n${i}`, type: "t1", fields: [`q${i}${front}`, "a"] })),
+      cards: many.map((_, i) => ({ nid: `n${i}`, deck: "1", ord: 0 })),
+    });
+    expect(cards(c).cards).toHaveLength(300);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+});
+
