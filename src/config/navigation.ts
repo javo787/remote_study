@@ -209,6 +209,8 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
         { id: "approvals", label: "approvals", href: "/admin/courses/approvals", icon: "approvals" },
         { id: "certificates", label: "certificates", href: "/admin/certificates", icon: "certificates" },
         { id: "library", label: "library", href: "/admin/library", icon: "library" },
+        // Admins reuse the instructor's deck pages (they may open any course's decks), so the link leaves /admin.
+        { id: "cards", label: "cards", href: "/teacher/cards", icon: "cards" },
       ],
     },
     {
