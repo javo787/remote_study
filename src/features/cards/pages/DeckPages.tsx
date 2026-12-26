@@ -13,7 +13,9 @@ import type { Locale } from "@/types";
 import { CardsEditor } from "../manage/CardsEditor";
 import { CopyDeck, DeleteDeck } from "../manage/DeckControls";
 import { DeckForm } from "../manage/DeckForm";
+import { DeckPreview } from "../manage/DeckPreview";
 import { RemindButton } from "../manage/RemindButton";
+import { takePreview } from "../preview";
 import type { Area } from "../schema";
 import { DeckHead } from "./DeckHead";
 import { ProgressBoard, SummaryTiles } from "./ProgressBoard";
@@ -91,6 +93,38 @@ export async function DeckCardsPage({ locale, area, deckId }: { locale: Locale; 
         imports={imports}
         cards={cards.map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) }))}
       />
+    </>
+  );
+}
+
+/** The deck as a student sees it, card by card. Nothing is kept: it is for looking at what was written. */
+export async function DeckPreviewPage({ locale, area, deckId }: { locale: Locale; area: Area; deckId: string }) {
+  const t = getDictionary(locale).cards;
+  const [head, all] = await orNotFound(Promise.all([getDeckHead(deckId), listCards(deckId)]));
+  const { shown, total } = takePreview(all);
+  return (
+    <>
+      <DeckHead locale={locale} area={area} head={head} />
+      {head.status !== "published" && (
+        <Alert tone="info" className="mb-5">
+          {t.manage.draftNote}
+        </Alert>
+      )}
+      {total === 0 ? (
+        <RimCard>
+          <EmptyState icon={<Layers />} title={t.preview.empty.title}>
+            {t.preview.empty.body}
+          </EmptyState>
+        </RimCard>
+      ) : (
+        <DeckPreview
+          deckId={head.id}
+          deckTitle={head.title}
+          mode={head.answerMode}
+          total={total}
+          cards={shown.map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) }))}
+        />
+      )}
     </>
   );
 }
