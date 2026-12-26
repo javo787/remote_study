@@ -22,16 +22,16 @@ export interface Verdict {
   extra?: string;
 }
 
-const RATING_TONE: Record<Rating, string> = {
+export const RATING_TONE: Record<Rating, string> = {
   1: "bg-[var(--st-bad-bg)] text-[var(--st-bad-fg)] ring-[var(--st-bad-fg)]/20",
   2: "bg-[var(--st-warn-bg)] text-[var(--st-warn-fg)] ring-[var(--st-warn-fg)]/20",
   3: "bg-[var(--st-ok-bg)] text-[var(--st-ok-fg)] ring-[var(--st-ok-fg)]/20",
   4: "bg-[var(--st-info-bg)] text-[var(--st-info-fg)] ring-[var(--st-info-fg)]/20",
 };
-const RATING_KEY = { 1: "again", 2: "hard", 3: "good", 4: "easy" } as const;
+export const RATING_KEY = { 1: "again", 2: "hard", 3: "good", 4: "easy" } as const;
 
 /** The card itself: the question, the answer, and what the student can do with them. */
-function Face({ card, answer, children }: { card: QueueCard; answer?: ReactNode; children?: ReactNode }) {
+export function Face({ card, answer, children }: { card: QueueCard; answer?: ReactNode; children?: ReactNode }) {
   return (
     <RimCard pad="lg" className="flex min-h-[38dvh] flex-1 flex-col justify-center text-center lg:min-h-[26rem] lg:flex-none">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{card.deckTitle}</p>
@@ -47,11 +47,11 @@ function Face({ card, answer, children }: { card: QueueCard; answer?: ReactNode;
   );
 }
 
-const Answer = ({ children }: { children: ReactNode }) => <p className="whitespace-pre-wrap break-words text-xl font-medium text-brand-ink sm:text-2xl">{children}</p>;
-const Note = ({ children }: { children: ReactNode }) => <p className="mt-4 whitespace-pre-wrap break-words text-sm text-muted">{children}</p>;
+export const Answer = ({ children }: { children: ReactNode }) => <p className="whitespace-pre-wrap break-words text-xl font-medium text-brand-ink sm:text-2xl">{children}</p>;
+export const Note = ({ children }: { children: ReactNode }) => <p className="mt-4 whitespace-pre-wrap break-words text-sm text-muted">{children}</p>;
 
 /** The bar at the bottom of the screen, where a thumb is. */
-function Dock({ children }: { children: ReactNode }) {
+export function Dock({ children }: { children: ReactNode }) {
   return <div className="sticky bottom-0 -mx-4 mt-4 bg-gradient-to-t from-background from-70% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:px-6">{children}</div>;
 }
 

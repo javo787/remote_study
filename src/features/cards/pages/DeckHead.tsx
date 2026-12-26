@@ -11,7 +11,7 @@ import type { Area } from "../schema";
 
 export type DeckHeadData = Awaited<ReturnType<typeof getDeckHead>>;
 
-/** The top of every page of one deck: where it is, what it is, whether students see it, and the three tabs. */
+/** The top of every page of one deck: where it is, what it is, whether students see it, and the four tabs. */
 export function DeckHead({ locale, area, head }: { locale: Locale; area: Area; head: DeckHeadData }) {
   const t = getDictionary(locale).cards;
   const base = withLocale(locale, `/${area}/cards`);
@@ -50,6 +50,7 @@ export function DeckHead({ locale, area, head }: { locale: Locale; area: Area; h
         items={[
           { href: own, label: t.manage.tabs.progress, exact: true },
           { href: `${own}/cards`, label: t.manage.tabs.cards },
+          { href: `${own}/preview`, label: t.manage.tabs.preview },
           { href: `${own}/settings`, label: t.manage.tabs.settings },
         ]}
       />
