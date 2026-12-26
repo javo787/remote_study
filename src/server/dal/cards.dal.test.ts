@@ -377,6 +377,75 @@ describe("writing decks", () => {
 });
 
 /* -------------------------------------------------------------------------- */
+/* A course that was sent back                                                */
+/* -------------------------------------------------------------------------- */
+
+describe("a course that was sent back to its teacher", () => {
+  const input = (over: Partial<decks.DeckInput> = {}): decks.DeckInput => ({ courseId: "c1", title: "Words", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100, ...over });
+  const setStatus = async (id: string, status: string) => {
+    const { courses } = await getStore();
+    await courses.update({ id }, { $set: { status } } as never);
+  };
+  const ids = async () => (await decks.listCardCourseOptions()).map((c) => c.id);
+
+  it("is not offered for a new deck or a copy, to anybody who writes decks", async () => {
+    await setStatus("c1", "rejected");
+    teacher();
+    expect(await ids()).toEqual([]);
+    mentor();
+    expect(await ids()).toEqual([]);
+    as("admin", "admin");
+    expect(await ids()).toEqual(["c2"]);
+    await setStatus("c1", "archived");
+    expect(await ids()).toEqual(["c2"]);
+  });
+
+  it("is still offered while it is a draft, waits for a decision or is open: decks are prepared before a course starts", async () => {
+    for (const status of ["draft", "pending", "published"]) {
+      await setStatus("c1", status);
+      teacher();
+      expect(await ids(), status).toEqual(["c1"]);
+    }
+  });
+
+  it("takes no new deck and no copy even when the page is bypassed, and says why", async () => {
+    const id = await deck();
+    await setStatus("c1", "rejected");
+    for (const who of [teacher, mentor, () => as("admin", "admin")]) {
+      who();
+      await expect(decks.saveDeck(null, input())).rejects.toMatchObject({ code: "courseClosed" });
+      await expect(decks.copyDeck(id, "c1", AT)).rejects.toMatchObject({ code: "courseClosed" });
+    }
+    await setStatus("c1", "archived");
+    teacher();
+    await expect(decks.saveDeck(null, input())).rejects.toMatchObject({ code: "courseClosed" });
+    expect(await (await getStore()).decks.count({})).toBe(1);
+  });
+
+  it("does not tell somebody else's course from a missing one by its status", async () => {
+    await setStatus("c2", "rejected");
+    teacher(); // c2 is teacher2's
+    await expect(decks.saveDeck(null, input({ courseId: "c2" }))).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(decks.saveDeck(null, input({ courseId: "nope" }))).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("leaves the decks that are already on it where they are, and still lets them be copied out", async () => {
+    const id = await deck();
+    await setStatus("c1", "rejected");
+    teacher();
+    expect((await decks.listManagedDecks()).map((d) => d.id)).toEqual([id]);
+    await expect(decks.saveDeck(id, input({ title: "Words 2" }))).resolves.toBe(id);
+    expect(await decks.getDeckHead(id)).toMatchObject({ title: "Words 2", courseId: "c1" });
+    await expect(fill(id, "extra | card")).resolves.toMatchObject({ added: 1 });
+    await decks.setDeckStatus(id, "draft", AT);
+
+    as("admin", "admin");
+    const copy = await decks.copyDeck(id, "c2", AT);
+    expect(await decks.getDeckHead(copy)).toMatchObject({ courseId: "c2", status: "draft", cards: 7 });
+  });
+});
+
+/* -------------------------------------------------------------------------- */
 /* The queue                                                                  */
 /* -------------------------------------------------------------------------- */
 

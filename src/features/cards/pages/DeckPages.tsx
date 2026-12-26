@@ -98,8 +98,9 @@ export async function DeckCardsPage({ locale, area, deckId }: { locale: Locale; 
 /** Settings: the course, the way students answer, the daily limits; and the copy and delete buttons. */
 export async function DeckSettingsPage({ locale, area, deckId }: { locale: Locale; area: Area; deckId: string }) {
   const [head, edit, courses] = await orNotFound(Promise.all([getDeckHead(deckId), getDeckForEdit(deckId), listCardCourseOptions()]));
-  // A course that has since been archived is no longer on the list, but the deck still belongs to it.
-  const options = courses.some((c) => c.id === head.courseId) ? courses : [{ id: head.courseId, title: head.courseTitle }, ...courses];
+  // A course that has since been archived or sent back to its teacher is no longer on the list, but the deck still belongs to it.
+  const own = courses.some((c) => c.id === head.courseId);
+  const options = own ? courses : [{ id: head.courseId, title: head.courseTitle }, ...courses];
   const { input } = edit;
   return (
     <>
@@ -119,7 +120,8 @@ export async function DeckSettingsPage({ locale, area, deckId }: { locale: Local
         }}
       />
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <CopyDeck area={area} deckId={deckId} courses={options} courseId={head.courseId} />
+        {/* A copy goes only where decks are taken; its own course may not be one of them. */}
+        {courses.length > 0 && <CopyDeck area={area} deckId={deckId} courses={courses} courseId={own ? head.courseId : courses[0]!.id} />}
         <DeleteDeck area={area} deckId={deckId} title={head.title} />
       </div>
     </>

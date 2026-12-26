@@ -7,7 +7,7 @@ import { getStore, newId, patch } from "@/server/db";
 import type { CardRecord, DeckStatus } from "@/server/db/schema";
 import { NotFoundError } from "@/server/errors";
 import { notifyUsers } from "@/server/notify";
-import { CardsError, assertCourse, iso, managedCourses, ownDeck } from "./cards.core";
+import { CardsError, assertCourse, assertOpenCourse, iso, managedCourses, openCourses, ownDeck } from "./cards.core";
 
 /**
  * Card decks: what a teacher or a mentor writes for a course. Students never reach these functions (they need
@@ -24,9 +24,10 @@ const clean = <T extends object>(value: T): T => Object.fromEntries(Object.entri
 /* Decks                                                                      */
 /* -------------------------------------------------------------------------- */
 
+/** Where a new deck, or a copy of one, can go. A course that was sent back to its teacher is not on the list. */
 export async function listCardCourseOptions(): Promise<Array<{ id: string; title: string }>> {
   const user = await assertPermission("cards:manage");
-  return (await managedCourses(user)).map((c) => ({ id: c.id, title: c.title }));
+  return (await openCourses(user)).map((c) => ({ id: c.id, title: c.title }));
 }
 
 export interface ManagedDeckRow {
@@ -87,7 +88,8 @@ export interface DeckInput {
 export async function saveDeck(deckId: string | null, input: DeckInput, now = new Date()): Promise<string> {
   const user = await assertPermission("cards:manage");
   const existing = deckId ? (await ownDeck(deckId, "cards:manage")).deck : null;
-  await assertCourse(user, input.courseId);
+  // A deck that is already written stays editable wherever it is; a new one goes only where decks are taken.
+  await (existing ? assertCourse : assertOpenCourse)(user, input.courseId);
   // Students' progress is filed under the course: a deck stays where it was written (copy it to use it elsewhere).
   if (existing && existing.courseId !== input.courseId) throw new CardsError("locked");
 
@@ -158,7 +160,7 @@ export async function deleteDeck(deckId: string): Promise<void> {
 /** A draft copy of the deck, with all its cards, for another course (or the same one). Nobody's progress is copied. */
 export async function copyDeck(deckId: string, courseId: string, now = new Date()): Promise<string> {
   const { user, deck } = await ownDeck(deckId, "cards:manage");
-  await assertCourse(user, courseId);
+  await assertOpenCourse(user, courseId);
   const { decks, cards } = await getStore();
   const id = newId("dk");
   const source = await cards.find({ deckId }, { sort: { position: 1 } });

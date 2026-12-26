@@ -2100,6 +2100,7 @@ export const uz: DeepPartial<Dictionary> = {
       emptyImport: "Karta topilmadi. Har bir kartani alohida qatorga yozing: savol | javob | izoh (izoh ixtiyoriy).",
       wrongMode: "Bu toʻplamda javoblarni server tekshiradi. Javobni yozing.",
       locked: "Oʻquvchilar bu toʻplamni boshlab yuborgan, shuning uchun uni boshqa kursga koʻchirib boʻlmaydi. Nusxa oling.",
+      courseClosed: "Bu kursga toʻplam qoʻshib boʻlmaydi: kurs rad etilgan yoki arxivda. Boshqa kursni tanlang.",
       wrongUser: "Bu javoblar boshqa akkauntga tegishli.",
       noStorage: "Fayllar ombori ulanmagan, shuning uchun Anki paketlarini yuklab boʻlmaydi. Administratorga murojaat qiling yoki matn faylidan foydalaning.",
       badType: "Anki paketini tanlang: .apkg yoki .colpkg bilan tugaydigan fayl.",
