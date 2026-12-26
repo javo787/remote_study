@@ -1710,6 +1710,7 @@ export const en = {
       emptyImport: "No card was found. Write one card per line: question | answer | note (the note is optional).",
       wrongMode: "This deck checks typed answers on the server. Type your answer.",
       locked: "Students have already started this deck, so it cannot move to another course. Make a copy instead.",
+      courseClosed: "A deck cannot be added to this course: it was sent back to its teacher or is archived. Pick another course.",
       wrongUser: "These answers belong to another account.",
       noStorage: "File storage is not connected, so Anki packages cannot be uploaded. Ask the administrator, or use a text file.",
       badType: "Choose an Anki package: a file ending in .apkg or .colpkg.",
