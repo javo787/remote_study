@@ -1,6 +1,6 @@
 "use client";
 
-import { Package, Pencil, Trash2, Upload } from "lucide-react";
+import { Package, Pencil, Search, Trash2, Upload } from "lucide-react";
 import { useDeferredValue, useMemo, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import { Alert } from "@/components/ui/Alert";
@@ -16,6 +16,7 @@ import type { ImportOptions } from "@/server/dal/anki.dal";
 import type { ActionResult } from "@/types";
 import { addCardAction, deleteCardAction, importCardsAction, updateCardAction } from "../actions";
 import type { Area } from "../schema";
+import { findCards, indexCards } from "../search";
 import { useErrorText } from "../useErrorText";
 import { PackagePanel, usePackageImport } from "./ImportPackage";
 
@@ -58,7 +59,11 @@ function Status({ note, error }: { note: string | null; error: string | null }) 
   );
 }
 
-export function CardsEditor({ area, deckId, cards, imports }: { area: Area; deckId: string; cards: CardRow[]; imports: ImportOptions }) {
+/** Below this many cards the whole list is seen at a glance; from here on a search box earns its place. */
+const SEARCH_FROM = 8;
+const SEARCH_MAX = 100;
+
+export function CardsEditor({ area, deckId, cards, imports, initialQuery = "" }: { area: Area; deckId: string; cards: CardRow[]; imports: ImportOptions; initialQuery?: string }) {
   const { t } = useI18n();
   const e = t.cards.editor;
   const full = cards.length >= DECK_LIMITS.cardsPerDeck;
@@ -69,23 +74,62 @@ export function CardsEditor({ area, deckId, cards, imports }: { area: Area; deck
         {imports.allowed && <ImportCards area={area} deckId={deckId} full={full} packages={imports.packages} />}
       </div>
       {!imports.allowed && <p className="max-w-2xl text-[13px] text-muted">{e.importLocked}</p>}
-
-      <RimCard pad="none">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-6">
-          <h2 className="text-base font-semibold text-ink">{e.list}</h2>
-          <Badge tone={full ? "warn" : "neutral"}>{fmt(e.limit, { n: cards.length, max: DECK_LIMITS.cardsPerDeck })}</Badge>
-        </div>
-        {cards.length === 0 ? (
-          <p className="border-t border-line/70 px-5 py-10 text-center text-sm text-muted sm:px-6">{e.empty}</p>
-        ) : (
-          <ol className="divide-y divide-line/70 border-t border-line/70">
-            {cards.map((card, index) => (
-              <CardItem key={card.id} area={area} deckId={deckId} card={card} number={index + 1} />
-            ))}
-          </ol>
-        )}
-      </RimCard>
+      <CardList area={area} deckId={deckId} cards={cards} full={full} initialQuery={initialQuery} />
     </div>
+  );
+}
+
+/** The cards of the deck, with a search box once there are enough of them to need one. Each keeps its number in the deck. */
+function CardList({ area, deckId, cards, full, initialQuery }: { area: Area; deckId: string; cards: CardRow[]; full: boolean; initialQuery: string }) {
+  const { t } = useI18n();
+  const e = t.cards.editor;
+  const index = useMemo(() => indexCards(cards), [cards]);
+  const [query, setQuery] = useState(initialQuery);
+  const asked = useDeferredValue(query);
+  const hits = useMemo(() => findCards(index, asked), [index, asked]);
+  const searching = asked.trim() !== "";
+
+  return (
+    <RimCard pad="none" id="card-list" className="scroll-mt-24">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-6">
+        <h2 className="text-base font-semibold text-ink">{e.list}</h2>
+        <Badge tone={full ? "warn" : "neutral"}>{fmt(e.limit, { n: cards.length, max: DECK_LIMITS.cardsPerDeck })}</Badge>
+      </div>
+      {(cards.length >= SEARCH_FROM || initialQuery !== "") && (
+        <div className="border-t border-line/70 px-5 pt-3 pb-2 sm:px-6">
+          <Input
+            type="search"
+            icon={<Search />}
+            value={query}
+            onChange={(ev) => setQuery(ev.target.value)}
+            placeholder={e.searchPlaceholder}
+            aria-label={e.search}
+            maxLength={SEARCH_MAX}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p role="status" className="mt-2 min-h-4 text-xs text-muted">
+            {searching && hits.length > 0 ? fmt(e.searchFound, { n: hits.length, total: cards.length }) : ""}
+          </p>
+        </div>
+      )}
+      {cards.length === 0 ? (
+        <p className="border-t border-line/70 px-5 py-10 text-center text-sm text-muted sm:px-6">{e.empty}</p>
+      ) : hits.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 border-t border-line/70 px-5 py-10 text-center sm:px-6">
+          <p className="text-sm text-muted">{e.searchNone}</p>
+          <Button size="sm" variant="ghost" onClick={() => setQuery("")}>
+            {e.searchClear}
+          </Button>
+        </div>
+      ) : (
+        <ol className="divide-y divide-line/70 border-t border-line/70">
+          {hits.map(({ card, number }) => (
+            <CardItem key={card.id} area={area} deckId={deckId} card={card} number={number} />
+          ))}
+        </ol>
+      )}
+    </RimCard>
   );
 }
 
