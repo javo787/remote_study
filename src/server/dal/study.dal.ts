@@ -114,6 +114,15 @@ async function history(studentId: string, today: string) {
   return { byDay, streak };
 }
 
+/**
+ * One student's streak the way their own screen counts it (all courses, careful answers only), and whether today
+ * already keeps it. For the reminder job only: it checks nobody's permission, so it must never be reachable from a request.
+ */
+export async function streakOfStudent(studentId: string, at = new Date()): Promise<{ days: number; keptToday: boolean }> {
+  const { streak } = await history(studentId, studyDay(at));
+  return { days: streak.days, keptToday: streak.todayCounts };
+}
+
 export interface StudyDeckRow {
   id: string;
   title: string;

@@ -470,6 +470,7 @@ export const uz: DeepPartial<Dictionary> = {
       },
       "deck-new": { title: "Yangi kartochkalar", body: "{course}: {title}" },
       "cards-remind": { title: "Takrorlash vaqti", body: "Bugun {count} ta kartochka kutmoqda. O‘n daqiqa yetarli." },
+      "cards-streak": { title: "Ketma-ketlik xavf ostida", body: "Allaqachon {days} kun ketma-ket. Bugun {count} ta kartochka kutmoqda. O‘n daqiqa yetarli." },
     },
   },
   pwa: {

@@ -263,23 +263,60 @@ export interface RemindOutcome {
 }
 
 /**
+ * The two wordings of a card reminder. The teacher's button and the daily job (server/cards-reminders.ts) share one
+ * rule, once per study day for each student whichever of them got there first, so both look for both.
+ */
+export const CARD_REMINDERS = ["cards-remind", "cards-streak"] as const;
+
+/** Who was sent a card reminder since this study day began, out of `studentIds`. */
+export async function remindedToday(studentIds: readonly string[], at: Date): Promise<Set<string>> {
+  if (!studentIds.length) return new Set();
+  const { notifications } = await getStore();
+  const dayStart = iso(zonedToInstant(studyDay(at), SRS.rolloverHour, 0));
+  const found = await notifications.find({ kind: { $in: [...CARD_REMINDERS] }, userId: { $in: [...studentIds] }, createdAt: { $gte: dayStart } }, { fields: ["userId"] });
+  return new Set(found.map((n) => n.userId));
+}
+
+/**
+ * How many cards are waiting today for each student, over all the courses they are on: the same number their own
+ * screen adds up to, and the one the reminder names. Students with nothing left are not in the map.
+ *
+ * For the reminder job only. It checks nobody's permission, so it must never be reachable from a request.
+ */
+export async function studentsWithCardsWaiting(at = new Date()): Promise<Map<string, number>> {
+  const { decks } = await getStore();
+  const published = await decks.find({ status: "published" });
+  const byCourse = new Map<string, DeckRecord[]>();
+  for (const d of published) {
+    const list = byCourse.get(d.courseId);
+    if (list) list.push(d);
+    else byCourse.set(d.courseId, [d]);
+  }
+
+  const waiting = new Map<string, number>();
+  for (const [courseId, list] of byCourse) {
+    for (const row of await buildRows(courseId, list, at)) {
+      if (row.left > 0) waiting.set(row.studentId, (waiting.get(row.studentId) ?? 0) + row.left);
+    }
+  }
+  return waiting;
+}
+
+/**
  * Sends a reminder to every student who has cards waiting today and has not finished them, once per study day each,
  * so the button can be pressed again by a colleague without pestering anybody.
  */
 export async function remindStudents(courseId: string, at = new Date()): Promise<RemindOutcome> {
   const user = await assertPermission("cards:progress");
   await assertCourse(user, courseId);
-  const { decks, notifications } = await getStore();
+  const { decks } = await getStore();
   const published = await decks.find({ courseId, status: "published" });
   if (!published.length) return { sent: 0, skipped: 0 };
 
   const waiting = (await buildRows(courseId, published, at)).filter((r) => r.left > 0);
   if (!waiting.length) return { sent: 0, skipped: 0 };
 
-  const dayStart = iso(zonedToInstant(studyDay(at), SRS.rolloverHour, 0));
-  const already = new Set(
-    (await notifications.find({ kind: "cards-remind", userId: { $in: waiting.map((r) => r.studentId) }, createdAt: { $gte: dayStart } }, { fields: ["userId"] })).map((n) => n.userId),
-  );
+  const already = await remindedToday(waiting.map((r) => r.studentId), at);
   const todo = waiting.filter((r) => !already.has(r.studentId));
   for (const r of todo) notifyUsers([r.studentId], { kind: "cards-remind", params: { count: String(r.left) }, url: "/dashboard/cards" });
   return { sent: todo.length, skipped: waiting.length - todo.length };

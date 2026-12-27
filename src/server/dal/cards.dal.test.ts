@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseCards } from "@/lib/cards/import";
 import { emptyMemory, review } from "@/lib/srs/scheduler";
+import { totalOf } from "@/lib/srs/tally";
 import { SRS, type OfflineAnswer, type Rating } from "@/lib/srs/types";
 import type { Role } from "@/types";
 
@@ -21,6 +22,7 @@ vi.mock("@/server/auth", () => ({
 const notifyUsers = vi.hoisted(() => vi.fn());
 vi.mock("@/server/notify", () => ({ notifyUsers }));
 
+import { sendCardReminders } from "@/server/cards-reminders";
 import { getStore, type Store } from "@/server/db";
 import { getMongoClient } from "@/server/db/connect";
 import { openMemoryStore } from "@/server/db/memory";
@@ -901,6 +903,173 @@ describe("reminders", () => {
     await deck({}, words(2));
     as("teacher2", "teacher");
     await expect(progress.remindStudents("c1", AT)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("the daily reminder", () => {
+  const HOUR = 60 * MIN;
+  /** 16:00 in Dushanbe on the study day of AT: the hour the reminders open. */
+  const FOUR = later(2 * HOUR);
+
+  /** One run of the job, at this moment. The test clock dates the notifications it stores. */
+  const send = (at: Date, over: Parameters<typeof sendCardReminders>[1] = {}) => {
+    clock = at;
+    return sendCardReminders(+at, over);
+  };
+  type Call = [string[], { kind: string; params?: Record<string, string>; url: string }];
+  /** The reminders the job sent (not the "new deck" notice that publishing the deck sent): who got each, the wording and the numbers. */
+  const pushes = () =>
+    (notifyUsers.mock.calls as Call[]).filter(([, n]) => n.kind.startsWith("cards-")).map(([ids, n]) => ({ ids: [...ids].sort(), kind: n.kind, params: n.params }));
+
+  it("sends nothing outside its hours", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    // Noon, school time, ten minutes past the hour, the middle of the hour, nine in the evening, midnight.
+    for (const at of [later(-2 * HOUR), AT, later(2 * HOUR + 10 * MIN), later(2 * HOUR + 35 * MIN), later(7 * HOUR), later(10 * HOUR)]) {
+      expect(await send(at), at.toISOString()).toBe(0);
+    }
+    expect(pushes()).toEqual([]);
+  });
+
+  it("reminds the students who have cards waiting, the whole class in one go", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    expect(await send(FOUR)).toBe(2); // s1 and s2; s3 is on a course with no cards
+    expect(pushes()).toEqual([{ ids: ["s1", "s2"], kind: "cards-remind", params: { count: "3" } }]);
+    expect((notifyUsers.mock.calls as Call[]).find(([, n]) => n.kind === "cards-remind")?.[1].url).toBe("/dashboard/cards");
+  });
+
+  it("names the number each student's own screen shows, over all their courses", async () => {
+    await deck({ newPerDay: 3 }, words(3)); // c1: s1, s2
+    const { enrollments } = await getStore();
+    await enrollments.insert({ id: "e9", courseId: "c2", studentId: "s1", lessonsDone: 0, enrolledAt: AT.toISOString() });
+    as("teacher2", "teacher");
+    const second = await decks.saveDeck(null, { courseId: "c2", title: "Verbs", answerMode: "flip", newPerDay: 10, reviewsPerDay: 100 }, AT);
+    await fill(second, words(4, "v"));
+    await decks.setDeckStatus(second, "published", AT);
+
+    expect(await send(FOUR)).toBe(3);
+    expect(pushes()).toEqual(
+      expect.arrayContaining([
+        { ids: ["s1"], kind: "cards-remind", params: { count: "7" } },
+        { ids: ["s2"], kind: "cards-remind", params: { count: "3" } },
+        { ids: ["s3"], kind: "cards-remind", params: { count: "4" } },
+      ]),
+    );
+    student("s1");
+    expect(totalOf((await study.getStudyOverview(FOUR)).left)).toBe(7);
+  });
+
+  it("leaves alone a student who has already studied enough today", async () => {
+    await deck({ newPerDay: 10 }, words(30));
+    await work(SRS.streakMinAnswers, AT, { who: "s1" });
+    // s1 still has cards waiting, so it is the streak that keeps them out of the reminder, not an empty queue.
+    expect((await progress.studentsWithCardsWaiting(FOUR)).get("s1")).toBeGreaterThan(0);
+
+    expect(await send(FOUR)).toBe(1);
+    expect(pushes()).toEqual([{ ids: ["s2"], kind: "cards-remind", params: { count: "10" } }]);
+  });
+
+  it("leaves alone a student who has finished", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    await work(3, AT, { rating: 4, who: "s1" });
+    expect(await send(FOUR)).toBe(1);
+    expect(pushes()).toEqual([{ ids: ["s2"], kind: "cards-remind", params: { count: "3" } }]);
+  });
+
+  it("leaves alone an account that is suspended", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    await (await getStore()).users.update({ id: "s2" }, { $set: { status: "suspended" } });
+    expect(await send(FOUR)).toBe(1);
+    expect(pushes()).toEqual([{ ids: ["s1"], kind: "cards-remind", params: { count: "3" } }]);
+  });
+
+  it("says nothing about a deck that is not published", async () => {
+    await deck({ newPerDay: 3 }, words(3), false);
+    expect(await send(FOUR)).toBe(0);
+    expect(pushes()).toEqual([]);
+  });
+
+  it("tells a student with a streak that it is at risk, and the others plainly", async () => {
+    await deck({ newPerDay: 10 }, words(60));
+    await work(10, AT, { who: "s1" });
+    await work(10, later(DAY), { who: "s1" });
+    const at = later(2 * DAY + 2 * HOUR); // the third day, four in the afternoon, nothing studied yet today
+
+    student("s1");
+    const overview = await study.getStudyOverview(at);
+    expect(overview.streak).toEqual({ days: 2, todayCounts: false });
+
+    expect(await send(at)).toBe(2);
+    const sent = pushes();
+    expect(sent).toHaveLength(2);
+    expect(sent).toContainEqual({ ids: ["s1"], kind: "cards-streak", params: { count: String(totalOf(overview.left)), days: "2" } });
+    expect(sent).toContainEqual({ ids: ["s2"], kind: "cards-remind", params: { count: "10" } });
+    expect(totalOf(overview.left)).toBeGreaterThan(0);
+
+    // The teacher's button knows about both wordings.
+    await flush();
+    teacher();
+    expect(await progress.remindStudents("c1", at)).toEqual({ sent: 0, skipped: 2 });
+  });
+
+  it("does not remind a student for a streak of a single day", async () => {
+    await deck({ newPerDay: 10 }, words(60));
+    await work(10, AT, { who: "s1" });
+    const at = later(DAY + 2 * HOUR);
+    expect(await send(at)).toBe(2);
+    expect(pushes().flatMap((p) => p.ids).sort()).toEqual(["s1", "s2"]);
+    expect(pushes().every((p) => p.kind === "cards-remind")).toBe(true);
+  });
+
+  it("reminds once a day: the next run finds nobody, and neither does the teacher's button", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    expect(await send(FOUR)).toBe(2);
+    await flush();
+    expect(await send(later(2 * HOUR + 5 * MIN))).toBe(0);
+    expect(await send(later(3 * HOUR))).toBe(0);
+    await flush();
+    teacher();
+    expect(await progress.remindStudents("c1", later(3 * HOUR + MIN))).toEqual({ sent: 0, skipped: 2 });
+    expect(pushes()).toHaveLength(1);
+  });
+
+  it("does not repeat what the teacher's button has already sent that day", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    clock = later(HOUR);
+    teacher();
+    expect(await progress.remindStudents("c1", later(HOUR))).toEqual({ sent: 2, skipped: 0 });
+    await flush();
+    notifyUsers.mockClear();
+
+    expect(await send(FOUR)).toBe(0);
+    expect(pushes()).toEqual([]);
+  });
+
+  it("starts afresh on the next study day", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    expect(await send(FOUR)).toBe(2);
+    await flush();
+    expect(await send(later(DAY + 2 * HOUR))).toBe(2);
+  });
+
+  it("reminds a few at a time when it is told to, and the next run carries on", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    expect(await send(FOUR, { perRun: 1 })).toBe(1);
+    await flush();
+    expect(await send(later(2 * HOUR + 5 * MIN), { perRun: 1 })).toBe(1);
+    await flush();
+    expect(await send(later(3 * HOUR), { perRun: 1 })).toBe(0);
+    expect(pushes().flatMap((p) => p.ids).sort()).toEqual(["s1", "s2"]);
+  });
+
+  it("opens at the hour in CARDS_REMIND_HOUR", async () => {
+    await deck({ newPerDay: 3 }, words(3));
+    vi.stubEnv("CARDS_REMIND_HOUR", "18");
+    try {
+      expect(await send(FOUR)).toBe(0);
+      expect(await send(later(4 * HOUR))).toBe(2); // 18:00
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

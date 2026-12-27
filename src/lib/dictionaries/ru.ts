@@ -397,6 +397,7 @@ export const ru: DeepPartial<Dictionary> = {
       "material-new": { title: "Новое в библиотеке", body: "{course}: {title}" },
       "deck-new": { title: "Новые карточки", body: "{course}: {title}" },
       "cards-remind": { title: "Пора повторить", body: "Сегодня вас ждут карточки: {count}. Хватит десяти минут." },
+      "cards-streak": { title: "Серия под угрозой", body: "Уже {days} дн. подряд — не прерывайте. Сегодня ждут карточки: {count}. Хватит десяти минут." },
     },
   },
   pwa: {

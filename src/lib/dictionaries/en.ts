@@ -408,6 +408,7 @@ export const en = {
       "material-new": { title: "New in the library", body: "{course}: {title}" },
       "deck-new": { title: "New flashcards", body: "{course}: {title}" },
       "cards-remind": { title: "Time to practise", body: "{count} cards are waiting for you today. Ten minutes is enough." },
+      "cards-streak": { title: "Your streak is at risk", body: "{days} days in a row so far. {count} cards are waiting today; ten minutes is enough." },
     },
   },
   /** "Install the app" offer (bottom sheet after registration, card in settings). */

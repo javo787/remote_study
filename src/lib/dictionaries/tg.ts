@@ -470,6 +470,7 @@ export const tg: DeepPartial<Dictionary> = {
       },
       "deck-new": { title: "Карточкаҳои нав", body: "{course}: {title}" },
       "cards-remind": { title: "Вақти такрор", body: "Имрӯз {count} карточка интизор аст. Даҳ дақиқа кифоя аст." },
+      "cards-streak": { title: "Силсила дар хатар аст", body: "Аллакай {days} рӯз пайдарпай. Имрӯз {count} карточка интизор аст. Даҳ дақиқа кифоя аст." },
     },
   },
   pwa: {

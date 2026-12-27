@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { sendCardReminders } from "@/server/cards-reminders";
 import { cleanUploads } from "@/server/cleanup";
 import { sendDueReminders } from "@/server/reminders";
 import { sendWeeklyReports } from "@/server/parent-report";
@@ -23,6 +24,12 @@ export async function GET(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     after(() => cleanUploads().catch((err) => console.error("[cron/cleanup] failed", err)));
+    // The daily card reminder scans every course with cards, so it is sent after the reply too: it must not hold up the class reminders.
+    after(() =>
+      sendCardReminders()
+        .then((sent) => void (sent && console.info(`[cron/cards] reminded ${sent} students`)))
+        .catch((err) => console.error("[cron/cards] failed", err)),
+    );
     // Sent after the reply: WhatsApp pauses would make an external scheduler time out.
   after(async () => {
     await sendGuardianAlerts();
