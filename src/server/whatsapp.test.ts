@@ -73,3 +73,75 @@ it("tells parents a late child was there, an excused lesson is not a miss, and n
   expect(text).toContain("19.12: по уважительной причине");
   expect(text).not.toContain("не был(а)");
 });
+
+/** One student's day on one deck, as the store keeps it. */
+const studyDay = (studentId: string, day: string, over: Record<string, unknown>) =>
+  ({ id: `${studentId}:d_wa:${day}`, studentId, deckId: "d_wa", courseId: "c_cards", day, newCards: 0, learns: 0, reviews: 0, again: 0, rushed: 0, ms: 0, cleared: false, firstAt: `${day}T08:00:00Z`, lastAt: `${day}T08:10:00Z`, ...over }) as never;
+const MIN = 60_000;
+
+it("tells parents how the week went with flashcards, even when nothing else happened that week", async () => {
+  const db = await getStore();
+  await db.decks.insert({ id: "d_wa", courseId: "c_cards", title: "Термины", status: "published" } as never);
+  await db.users.insert({ id: "u_cards", role: "student", name: "Дилшод Назаров", email: "d@x.test", guardians: [{ phone: "992933333333" }] } as never);
+  await db.enrollments.insert({ id: "e_cards", courseId: "c_cards", studentId: "u_cards", lessonsDone: 0, enrolledAt: "2026-12-01T00:00:00Z" } as never);
+  await db.studyDays.insert(
+    studyDay("u_cards", "2026-12-20", { learns: 6, reviews: 6, ms: 5 * MIN }), // today, Sunday: enough
+    studyDay("u_cards", "2026-12-18", { reviews: 10, ms: 4 * MIN }), // enough
+    studyDay("u_cards", "2026-12-17", { reviews: 9, ms: 2 * MIN }), // a card short: not a day, but its minutes are real
+    studyDay("u_cards", "2026-12-10", { reviews: 40, ms: 10 * MIN }), // last week's
+  );
+
+  sent.length = 0;
+  ai = "Хорошей недели!";
+  expect(await sendWeeklyReports()).toBe(1);
+  const text = sent.at(-1)!.text;
+  expect(sent.at(-1)!.number).toBe("992933333333");
+  expect(text).toContain("Карточки / Карточкаҳо: 2 из 7 дней, 11 мин");
+  expect(text).not.toContain("Уроки");
+});
+
+it("does not write to a parent only to say that the cards were not touched, but says so in a report that goes out anyway", async () => {
+  const db = await getStore();
+  await db.users.insert({ id: "u_idle", role: "student", name: "Рустам Азизов", email: "r@x.test", guardians: [{ phone: "992944444444" }] } as never);
+  await db.enrollments.insert({ id: "e_idle", courseId: "c_cards", studentId: "u_idle", lessonsDone: 0, enrolledAt: "2026-12-01T00:00:00Z" } as never);
+
+  sent.length = 0;
+  ai = "Хорошей недели!";
+  expect(await sendWeeklyReports()).toBe(0);
+  expect(sent).toEqual([]);
+
+  await db.sessions.insert({ id: "s_idle", courseId: "c_cards", startsAt: "2026-12-19T09:00:00Z", status: "ended" } as never);
+  await db.attendance.insert({ id: "a_idle", sessionId: "s_idle", courseId: "c_cards", studentId: "u_idle", status: "present", markedAt: "2026-12-19T10:00:00.000Z" } as never);
+  expect(await sendWeeklyReports()).toBe(1);
+  const text = sent.at(-1)!.text;
+  expect(text).toContain("Уроки / Дарсҳо: 1 из 1");
+  expect(text).toContain("Карточки / Карточкаҳо: 0 из 7 дней");
+  expect(text).not.toMatch(/мин/);
+});
+
+it("leaves flashcards out of the report of a child who has no deck", async () => {
+  const db = await getStore();
+  await db.users.insert({ id: "u_nodeck", role: "student", name: "Мадина Қосимова", email: "m@x.test", guardians: [{ phone: "992955555555" }] } as never);
+  await db.enrollments.insert({ id: "e_nodeck", courseId: "c_plain", studentId: "u_nodeck", lessonsDone: 0, enrolledAt: "2026-12-01T00:00:00Z" } as never);
+  await db.sessions.insert({ id: "s_nodeck", courseId: "c_plain", startsAt: "2026-12-19T09:00:00Z", status: "ended" } as never);
+  await db.attendance.insert({ id: "a_nodeck", sessionId: "s_nodeck", courseId: "c_plain", studentId: "u_nodeck", status: "present", markedAt: "2026-12-19T10:00:00.000Z" } as never);
+
+  sent.length = 0;
+  ai = "Хорошей недели!";
+  expect(await sendWeeklyReports()).toBe(1);
+  const text = sent.at(-1)!.text;
+  expect(text).toContain("Уроки / Дарсҳо: 1 из 1");
+  expect(text).not.toContain("Карточки");
+});
+
+it("lets the assistant answer a parent about the cards, from the same numbers", async () => {
+  sent.length = 0;
+  ai = "Занимался 2 дня из 7, вместе 11 минут.";
+  await answerParent("992933333333", "Занимается ли сын карточками?");
+  expect(sent[0]!.number).toBe("992933333333");
+  expect(sent[0]!.text).toBe("Занимался 2 дня из 7, вместе 11 минут");
+  sent.length = 0;
+  ai = "Занимался 5 дней из 7.";
+  await answerParent("992933333333", "А сколько дней?");
+  expect(sent[0]!.number).toBe("992000000009"); // 5 is not in the facts: a person answers instead
+});

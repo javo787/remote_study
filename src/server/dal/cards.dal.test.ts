@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseCards } from "@/lib/cards/import";
 import { emptyMemory, review } from "@/lib/srs/scheduler";
 import { SRS, type OfflineAnswer, type Rating } from "@/lib/srs/types";
+import { cardsWeek } from "@/lib/srs/week";
 import type { Role } from "@/types";
 
 // Who is "signed in" for the next call.
@@ -1187,5 +1188,24 @@ describe("a device that keeps the cards", () => {
     expect(row).toMatchObject({ answersToday: 10, status: "started" });
     const deckRows = await progress.getDeckProgress(id, later(2 * HOUR));
     expect(deckRows.rows.find((r) => r.studentId === "s1")).toMatchObject({ seen: 10 });
+  });
+});
+
+describe("the week told to parents", () => {
+  it("counts the same days as the student's own week, and adds up the minutes", async () => {
+    await deck({ newPerDay: 40 }, words(40));
+    await work(12, AT, { who: "s1", durationMs: 5000 }); // enough
+    await work(6, later(DAY), { who: "s1", durationMs: 5000 }); // not enough
+    await work(10, later(2 * DAY), { who: "s1", durationMs: 5000 }); // exactly enough
+    const at = later(2 * DAY + 2 * 60 * MIN);
+
+    student("s1");
+    const overview = await study.getStudyOverview(at);
+    const records = await (await getStore()).studyDays.find({ studentId: "s1" });
+    const week = cardsWeek(records, at);
+
+    expect(overview.week.filter((d) => d.kept).map((d) => d.day)).toHaveLength(2);
+    expect(week.days).toBe(overview.week.filter((d) => d.kept).length);
+    expect(week.minutes).toBe(2); // 28 answers of five seconds: 140 seconds
   });
 });
