@@ -470,6 +470,7 @@ export const tg: DeepPartial<Dictionary> = {
       },
       "deck-new": { title: "Карточкаҳои нав", body: "{course}: {title}" },
       "cards-remind": { title: "Вақти такрор", body: "Имрӯз {count} карточка интизор аст. Даҳ дақиқа кифоя аст." },
+      "cards-streak": { title: "Силсила дар хатар аст", body: "Аллакай {days} рӯз пайдарпай. Имрӯз {count} карточка интизор аст. Даҳ дақиқа кифоя аст." },
     },
   },
   pwa: {
@@ -2241,6 +2242,7 @@ export const tg: DeepPartial<Dictionary> = {
       forgotten: "Фаромӯшӣ: {n}",
       studentsForgot: "Хонандагон: {n}",
       noHardest: "Ҳоло касе чизеро фаромӯш накардааст.",
+      fixCard: "Таҳрири корт",
       never: "Ҳеҷ гоҳ",
       classTitle: "Пешравии синф",
       classSubtitle: "Ҳамаи хонандагони курси «{course}» аз рӯи ҳамаи маҷмӯаҳои нашршуда.",
@@ -2294,6 +2296,11 @@ export const tg: DeepPartial<Dictionary> = {
       saved: "Корт захира шуд.",
       removed: "Корт нест карда шуд.",
       limit: "{n} аз {max}",
+      search: "Ҷустуҷӯ дар маҷмӯа",
+      searchPlaceholder: "Калима аз савол, ҷавоб ё эзоҳ",
+      searchFound: "Ёфт шуд: {n} аз {total}",
+      searchNone: "Чизе ёфт нашуд. Калимаи дигарро санҷед.",
+      searchClear: "Тоза кардани ҷустуҷӯ",
     },
     settings: {
       course: "Курс",

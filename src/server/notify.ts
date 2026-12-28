@@ -24,6 +24,9 @@ const DELIVERY: Partial<Record<NotificationKind, { ttl: number; urgency: "high" 
   "session-reminder": { ttl: 20 * 60, urgency: "high" },
   "session-cancelled": { ttl: 6 * 3600, urgency: "high" },
   message: { ttl: 24 * 3600, urgency: "high" },
+  // Sent for an evening of study: a phone that wakes up the next morning should not buzz about yesterday's cards.
+  "cards-remind": { ttl: 4 * 3600, urgency: "normal" },
+  "cards-streak": { ttl: 4 * 3600, urgency: "normal" },
 };
 const DEFAULT_DELIVERY = { ttl: 24 * 3600, urgency: "normal" } as const;
 const DEAD_TOKEN_CODES = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token"]);

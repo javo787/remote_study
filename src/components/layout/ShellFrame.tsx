@@ -20,6 +20,17 @@ export function useShell() {
 
 const STORAGE_KEY = "learnio.sidebar.collapsed";
 
+/** The element the address fragment (`#card-list`) points at, if this page has it. */
+function fragmentTarget(): HTMLElement | null {
+  const id = window.location.hash.slice(1);
+  if (!id) return null;
+  try {
+    return document.getElementById(decodeURIComponent(id));
+  } catch {
+    return null; // a malformed %-escape in the address
+  }
+}
+
 /**
  * The fixed, rounded application frame. State lives in data-attributes so the sidebar and
  * labels collapse with pure CSS and server-rendered children never need to re-render.
@@ -37,10 +48,13 @@ export function ShellFrame({ sidebar, children }: { sidebar: ReactNode; children
     }
   }, []);
 
-  // Close the drawer and reset scroll whenever the route changes.
+  // Close the drawer and reset scroll whenever the route changes, unless the address points at a place on the page
+  // (a link like /cards?q=word#card-list): then that is where the page opens.
   useEffect(() => {
     setMobileOpen(false);
-    document.getElementById("main-content")?.scrollTo({ top: 0 });
+    const target = fragmentTarget();
+    if (target) target.scrollIntoView();
+    else document.getElementById("main-content")?.scrollTo({ top: 0 });
   }, [pathname]);
 
   const toggleCollapsed = useCallback(() => {

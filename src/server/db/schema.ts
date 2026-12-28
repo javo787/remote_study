@@ -388,7 +388,8 @@ export type NotificationKind =
   | "work-returned"
   | "material-new"
   | "deck-new"
-  | "cards-remind";
+  | "cards-remind"
+  | "cards-streak";
 
 /**
  * In-app notification. Text is NOT stored: the UI renders `kind` + `params` in the viewer's language,

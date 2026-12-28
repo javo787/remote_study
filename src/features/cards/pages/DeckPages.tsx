@@ -1,10 +1,11 @@
-import { Layers } from "lucide-react";
+import { Layers, Pencil } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import Link from "@/components/ui/Link";
 import { PageHeader, SectionTitle } from "@/components/ui/PageHeader";
 import { RimCard } from "@/components/ui/RimCard";
-import { fmt, getDictionary } from "@/lib/i18n";
+import { fmt, getDictionary, withLocale } from "@/lib/i18n";
 import { DECK_LIMITS } from "@/lib/srs/types";
 import { importOptions } from "@/server/dal/anki.dal";
 import { getDeckForEdit, getDeckHead, listCardCourseOptions, listCards } from "@/server/dal/decks.dal";
@@ -17,6 +18,7 @@ import { DeckPreview } from "../manage/DeckPreview";
 import { RemindButton } from "../manage/RemindButton";
 import { takePreview } from "../preview";
 import type { Area } from "../schema";
+import { queryFor } from "../search";
 import { DeckHead } from "./DeckHead";
 import { ProgressBoard, SummaryTiles } from "./ProgressBoard";
 import { orNotFound } from "./shared";
@@ -67,9 +69,17 @@ export async function DeckProgressPage({ locale, area, deckId }: { locale: Local
                     <p className="whitespace-pre-line break-words text-sm font-medium text-ink">{c.front}</p>
                     <p className="mt-0.5 whitespace-pre-line break-words text-[13px] text-muted">{c.back}</p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone="bad">{fmt(p.forgotten, { n: c.lapses })}</Badge>
                     <Badge>{fmt(p.studentsForgot, { n: c.students })}</Badge>
+                    <Link
+                      href={`${withLocale(locale, `/${area}/cards/${head.id}/cards`)}?q=${encodeURIComponent(queryFor(c.front))}#card-list`}
+                      aria-label={`${p.fixCard}: ${c.front}`}
+                      className="ms-1 inline-flex items-center gap-1 rounded-md text-xs font-semibold text-brand-ink hover:underline"
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      {p.fixCard}
+                    </Link>
                   </div>
                 </li>
               ))}
@@ -81,8 +91,11 @@ export async function DeckProgressPage({ locale, area, deckId }: { locale: Local
   );
 }
 
-/** Cards: write them one by one; senior teachers and admins can also bring in a whole list or an Anki package. */
-export async function DeckCardsPage({ locale, area, deckId }: { locale: Locale; area: Area; deckId: string }) {
+/**
+ * Cards: write them one by one; senior teachers and admins can also bring in a whole list or an Anki package. With `query`
+ * the list opens narrowed to the cards that contain it (a link from "the hardest cards" brings a teacher straight to one).
+ */
+export async function DeckCardsPage({ locale, area, deckId, query }: { locale: Locale; area: Area; deckId: string; query?: string }) {
   const [head, cards, imports] = await orNotFound(Promise.all([getDeckHead(deckId), listCards(deckId), importOptions()]));
   return (
     <>
@@ -91,6 +104,7 @@ export async function DeckCardsPage({ locale, area, deckId }: { locale: Locale; 
         area={area}
         deckId={deckId}
         imports={imports}
+        initialQuery={query?.trim().slice(0, 100) ?? ""}
         cards={cards.map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) }))}
       />
     </>

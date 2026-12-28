@@ -408,6 +408,7 @@ export const en = {
       "material-new": { title: "New in the library", body: "{course}: {title}" },
       "deck-new": { title: "New flashcards", body: "{course}: {title}" },
       "cards-remind": { title: "Time to practise", body: "{count} cards are waiting for you today. Ten minutes is enough." },
+      "cards-streak": { title: "Your streak is at risk", body: "{days} days in a row so far. {count} cards are waiting today; ten minutes is enough." },
     },
   },
   /** "Install the app" offer (bottom sheet after registration, card in settings). */
@@ -1851,6 +1852,7 @@ export const en = {
       forgotten: "Forgotten: {n}",
       studentsForgot: "Students: {n}",
       noHardest: "No card has been forgotten yet.",
+      fixCard: "Edit this card",
       never: "Never",
       classTitle: "Class progress",
       classSubtitle: "Everyone on {course}, across all published decks.",
@@ -1904,6 +1906,11 @@ export const en = {
       saved: "Card saved.",
       removed: "Card deleted.",
       limit: "{n} of {max}",
+      search: "Search this deck",
+      searchPlaceholder: "A word from the question, answer or note",
+      searchFound: "Found {n} of {total}",
+      searchNone: "Nothing found. Try another word.",
+      searchClear: "Clear search",
     },
     settings: {
       course: "Course",

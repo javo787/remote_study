@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, Bell, CalendarClock, CalendarX2, CircleCheck, CircleX, ClipboardList, FileCheck2, Layers, Library, MessageSquare, PlayCircle, UserCheck, UserPlus, UserX } from "lucide-react";
+import { AlarmClock, Bell, CalendarClock, CalendarX2, CircleCheck, CircleX, ClipboardList, FileCheck2, Flame, Layers, Library, MessageSquare, PlayCircle, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/layout/Providers";
 import Link from "@/components/ui/Link";
@@ -34,6 +34,7 @@ const ICON: Record<NotificationDto["kind"], ReactNode> = {
   "material-new": <Library />,
   "deck-new": <Layers />,
   "cards-remind": <Layers />,
+  "cards-streak": <Flame />,
 };
 
 const POLL_MS = 60_000;

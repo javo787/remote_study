@@ -470,6 +470,7 @@ export const uz: DeepPartial<Dictionary> = {
       },
       "deck-new": { title: "Yangi kartochkalar", body: "{course}: {title}" },
       "cards-remind": { title: "Takrorlash vaqti", body: "Bugun {count} ta kartochka kutmoqda. O‘n daqiqa yetarli." },
+      "cards-streak": { title: "Ketma-ketlik xavf ostida", body: "Allaqachon {days} kun ketma-ket. Bugun {count} ta kartochka kutmoqda. O‘n daqiqa yetarli." },
     },
   },
   pwa: {
@@ -2241,6 +2242,7 @@ export const uz: DeepPartial<Dictionary> = {
       forgotten: "Unutilgan: {n}",
       studentsForgot: "Oʻquvchilar: {n}",
       noHardest: "Hozircha hech kim hech narsani unutmagan.",
+      fixCard: "Kartani tahrirlash",
       never: "Hech qachon",
       classTitle: "Sinf natijalari",
       classSubtitle: "«{course}» kursining barcha oʻquvchilari, eʼlon qilingan barcha toʻplamlar boʻyicha.",
@@ -2294,6 +2296,11 @@ export const uz: DeepPartial<Dictionary> = {
       saved: "Karta saqlandi.",
       removed: "Karta oʻchirildi.",
       limit: "{n} / {max}",
+      search: "Toʻplamdan qidirish",
+      searchPlaceholder: "Savol, javob yoki izohdagi soʻz",
+      searchFound: "Topildi: {n} / {total}",
+      searchNone: "Hech narsa topilmadi. Boshqa soʻzni sinab koʻring.",
+      searchClear: "Qidiruvni tozalash",
     },
     settings: {
       course: "Kurs",

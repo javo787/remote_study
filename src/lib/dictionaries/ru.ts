@@ -397,6 +397,7 @@ export const ru: DeepPartial<Dictionary> = {
       "material-new": { title: "Новое в библиотеке", body: "{course}: {title}" },
       "deck-new": { title: "Новые карточки", body: "{course}: {title}" },
       "cards-remind": { title: "Пора повторить", body: "Сегодня вас ждут карточки: {count}. Хватит десяти минут." },
+      "cards-streak": { title: "Серия под угрозой", body: "Уже {days} дн. подряд — не прерывайте. Сегодня ждут карточки: {count}. Хватит десяти минут." },
     },
   },
   pwa: {
@@ -1794,6 +1795,7 @@ export const ru: DeepPartial<Dictionary> = {
       forgotten: "Забыто раз: {n}",
       studentsForgot: "Учеников: {n}",
       noHardest: "Пока никто ничего не забыл.",
+      fixCard: "Править карточку",
       never: "Никогда",
       classTitle: "Успехи класса",
       classSubtitle: "Все ученики курса «{course}» по всем опубликованным колодам.",
@@ -1847,6 +1849,11 @@ export const ru: DeepPartial<Dictionary> = {
       saved: "Карточка сохранена.",
       removed: "Карточка удалена.",
       limit: "{n} из {max}",
+      search: "Поиск по колоде",
+      searchPlaceholder: "Слово из вопроса, ответа или заметки",
+      searchFound: "Найдено: {n} из {total}",
+      searchNone: "Ничего не найдено. Попробуйте другое слово.",
+      searchClear: "Сбросить поиск",
     },
     settings: {
       course: "Курс",
