@@ -1,10 +1,26 @@
 import "server-only";
 import { dushanbeDay, noFinalDot, onlyKnownNumbers } from "@/lib/guardian-code";
+import { recentStudyDays } from "@/lib/srs/day";
+import { cardsWeek, WEEK_DAYS } from "@/lib/srs/week";
 import { askGemini } from "@/server/ai";
 import { getStore } from "@/server/db";
 import { sendWhatsApp } from "@/server/whatsapp";
 
 const WEEK = 7 * 86_400_000;
+
+/**
+ * The week with flashcards: how many of the last seven study days were real practice (the rule of the student's own
+ * streak) and how many minutes it took. Null when the student has no deck to study and did not touch one, so that a
+ * parent is not told about something that does not exist for their child.
+ */
+async function cardsFacts(studentId: string, courseIds: string[], now: Date): Promise<{ line: string; studied: boolean } | null> {
+  const { decks, studyDays } = await getStore();
+  const from = recentStudyDays(WEEK_DAYS, now)[0]!;
+  const week = cardsWeek(await studyDays.find({ studentId, day: { $gte: from } }, { fields: ["day", "learns", "reviews", "rushed", "ms", "cleared"] }), now);
+  const studied = week.days > 0 || week.minutes > 0;
+  if (!studied && !(courseIds.length && (await decks.count({ courseId: { $in: courseIds }, status: "published" })))) return null;
+  return { studied, line: `Карточки / Карточкаҳо: ${week.days} из ${WEEK_DAYS} дней${week.minutes ? `, ${week.minutes} мин` : ""}` };
+}
 
 /** The last seven days of one student, counted by code (never by the AI). Null when there is nothing to tell. */
 async function weekFacts(studentId: string, now: Date): Promise<string | null> {
@@ -15,7 +31,8 @@ async function weekFacts(studentId: string, now: Date): Promise<string | null> {
   const due = await assignments.find({ courseId: { $in: courseIds }, dueAt: { $gte: from, $lte: now.toISOString() } });
   const done = await submissions.find({ studentId, assignmentId: { $in: due.map((a) => a.id) } });
   const tests = (await attempts.find({ studentId, status: "finished", finishedAt: { $gte: from } })).filter((t) => t.scored && !t.pending && t.total > 0);
-  if (!marks.length && !due.length && !tests.length) return null;
+  const cards = await cardsFacts(studentId, courseIds, now);
+  if (!marks.length && !due.length && !tests.length && !cards?.studied) return null;
   const lines: string[] = [];
   if (marks.length) {
     // A late child was in the room; an excused lesson (illness) is neither a plus nor a minus, as on the mentor's screen.
@@ -27,6 +44,7 @@ async function weekFacts(studentId: string, now: Date): Promise<string | null> {
   }
   if (due.length) lines.push(`Задания в срок этой недели, сдано / Вазифаҳо: ${done.length} из ${due.length}`);
   if (tests.length) lines.push(`Тесты / Санҷишҳо: ${tests.length}, средний результат ${Math.round((tests.reduce((s, t) => s + t.score / t.total, 0) / tests.length) * 100)}%`);
+  if (cards) lines.push(cards.line);
   return lines.join("\n");
 }
 
