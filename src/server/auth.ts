@@ -12,6 +12,7 @@ import type { UserRecord } from "@/server/db/schema";
 import { localAuthEnabled } from "@/server/firebase-config";
 import { resolveFirebaseSignIn } from "@/server/firebase-auth";
 import { verifyPassword } from "@/server/password";
+import { actorStore } from "@/server/actor";
 import { ForbiddenError, UnauthorizedError } from "@/server/errors";
 
 const credentialsSchema = z.object({
@@ -106,7 +107,7 @@ function toSessionUser(u: UserRecord): SessionUser {
  * The signed-in user, re-read from the data store on every request so a role change or
  * suspension takes effect immediately instead of waiting for the JWT to expire.
  */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+const userOfSession = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
@@ -115,6 +116,9 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!user || user.status !== "active") return null;
   return toSessionUser(user);
 });
+
+/** The mobile app's user when its route set one (already checked there), otherwise the cookie session's. */
+export const getCurrentUser = async (): Promise<SessionUser | null> => actorStore.getStore() ?? userOfSession();
 
 /** For layouts/pages: redirects to the login page when there is no valid session. */
 export const verifySession = cache(async (locale: Locale): Promise<SessionUser> => {

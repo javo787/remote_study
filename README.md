@@ -26,6 +26,7 @@ npm run dev                  # http://localhost:3000  → редирект на 
 
 ## Структура
 
+- `mobile/` — приложение для учеников (Expo, Android и iOS), см. [mobile/README.md](mobile/README.md); его API — `src/app/api/mobile/v1`
 - `src/app/[locale]/(public)` — лендинг, каталог курсов, преподаватели, вход/регистрация/сброс пароля
 - `src/app/[locale]/(portal)/dashboard` — студент: обзор, курсы (live/recorded), календарь, сохранённое, сертификаты, сообщения, настройки
 - `src/app/[locale]/(portal)/senior` — старший учитель (назначает админ): команда учителей и менторов, перепродажа уроков группам, видимость в списке преподавателей

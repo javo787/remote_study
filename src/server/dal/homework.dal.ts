@@ -111,6 +111,20 @@ export async function getMyAssignment(assignmentId: string, now = Date.now()): P
   };
 }
 
+/** Every assignment with what the student handed in: what the mobile app keeps to show without a connection. */
+export async function listMyAssignmentDetails(now = Date.now()): Promise<MyAssignmentDetail[]> {
+  const list = await listMyAssignments(now);
+  if (!list.length) return [];
+  const user = await currentStudent();
+  const { submissions } = await getStore();
+  const subs = await submissions.find({ studentId: user.id, assignmentId: { $in: list.map((a) => a.id) } });
+  const subOf = new Map(subs.map((s) => [s.assignmentId, s]));
+  return list.map((dto) => {
+    const sub = subOf.get(dto.id);
+    return { ...dto, answer: sub?.answer, link: sub?.link, images: sub?.images ?? [], feedback: sub?.feedback, canSubmit: !dto.closed && dto.status !== "graded" };
+  });
+}
+
 /** Turns work in, or replaces what was turned in (until it is graded). The deadline only decides the "late" flag. */
 export async function submitWork(assignmentId: string, input: { answer?: string; link?: string; images?: string[] }, now = Date.now()): Promise<void> {
   const user = await currentStudent();

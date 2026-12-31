@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/lib/date": ["./src/shims/date.ts"],
+      "@/*": ["../src/*"],
+      "ts-fsrs": ["./node_modules/ts-fsrs"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["app/**/*", "src/**/*"]
+}

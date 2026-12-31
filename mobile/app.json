@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Anvil Academy",
+    "slug": "anvil-academy",
+    "scheme": "anvilacademy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tj.anvilacademy.student",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "tj.anvilacademy.student",
+      "adaptiveIcon": {
+        "backgroundColor": "#ff6a3d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 160, "backgroundColor": "#f7f8fb" }],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Anvil Academy uses the camera to photograph your homework.",
+          "photosPermission": "Anvil Academy lets you attach photos of your homework.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

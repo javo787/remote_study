@@ -2,6 +2,7 @@ import "server-only";
 import { addDays } from "@/lib/date";
 import { isCorrectAnswer } from "@/lib/srs/answer";
 import { recentStudyDays, studyDay } from "@/lib/srs/day";
+import type { StudyLibrary } from "@/lib/srs/library";
 import { replayTimes } from "@/lib/srs/replay";
 import { emptyMemory, isDue, previewIntervals, review } from "@/lib/srs/scheduler";
 import { keepsStreak, streakOf, type DayTotals } from "@/lib/srs/streak";
@@ -277,6 +278,41 @@ export async function loadQueue(input: { deckId?: string; exclude?: readonly str
     });
   }
   return { cards: queue, remaining, answeredToday, ...whose };
+}
+
+/* -------------------------------------------------------------------------- */
+/* The whole library, for a device that works offline for days                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every card of the student's "flip" decks with their memory of it, so the mobile app can cut a new day's queue by
+ * itself (lib/srs/library.ts). "type" decks stay out: their answers never leave the server before the student has tried.
+ */
+export async function getStudyLibrary(at = new Date()): Promise<StudyLibrary> {
+  const user = await assertPermission("cards:study");
+  const decks = (await myDecks(user.id)).filter((d) => d.answerMode === "flip");
+  const library: StudyLibrary = { uid: user.id, serverNow: +at, day: studyDay(at), decks: [] };
+  if (!decks.length) return library;
+  const { cards, cardStates, studyDays } = await getStore();
+  const ids = decks.map((d) => d.id);
+  const [content, memory, days] = await Promise.all([
+    cards.find({ deckId: { $in: ids } }, { sort: { position: 1 }, fields: ["id", "deckId", "front", "back", "extra"] }),
+    cardStates.find({ studentId: user.id, deckId: { $in: ids } }),
+    studyDays.find({ studentId: user.id, day: studyDay(at), deckId: { $in: ids } }),
+  ]);
+  library.decks = decks.map((deck) => {
+    const today = days.find((d) => d.deckId === deck.id);
+    return {
+      id: deck.id,
+      title: deck.title,
+      newPerDay: deck.newPerDay,
+      reviewsPerDay: deck.reviewsPerDay,
+      today: { newCards: today?.newCards ?? 0, reviews: today?.reviews ?? 0, answered: attentive(today) },
+      cards: content.filter((c) => c.deckId === deck.id).map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) })),
+      states: Object.fromEntries(memory.filter((m) => m.deckId === deck.id).map((m) => [m.cardId, memoryOf(m)])),
+    };
+  });
+  return library;
 }
 
 /* -------------------------------------------------------------------------- */
