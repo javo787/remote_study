@@ -18,6 +18,8 @@ export type FirebaseSignIn =
 const adminEmails = () =>
   new Set((process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
 
+type NoAccount = { ok: false; reason: "noAccount" };
+
 const cleanName = (raw: string | undefined) => raw?.replace(/\s+/g, " ").trim().slice(0, 120) || undefined;
 
 /**
@@ -28,8 +30,12 @@ const cleanName = (raw: string | undefined) => raw?.replace(/\s+/g, " ").trim().
  *   2. same email, address verified by Firebase → link the existing account to this uid
  *   3. same email, NOT verified / already linked → refuse (otherwise anyone could claim someone else's address)
  *   4. no such user                              → create one (always a student: teaching is applied for and granted by an admin)
+ *
+ * With `create: false` step 4 answers `noAccount` instead: the mobile app signs people in, it does not register them.
  */
-export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise<FirebaseSignIn> {
+export function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise<FirebaseSignIn>;
+export function resolveFirebaseSignIn(input: FirebaseSignInInput, options: { create: false }): Promise<FirebaseSignIn | NoAccount>;
+export async function resolveFirebaseSignIn(input: FirebaseSignInInput, options?: { create: false }): Promise<FirebaseSignIn | NoAccount> {
   const decoded = await verifyFirebaseToken(input.idToken);
   if (!decoded) return { ok: false, reason: "invalidToken" };
   const email = decoded.email?.trim().toLowerCase();
@@ -47,6 +53,8 @@ export async function resolveFirebaseSignIn(input: FirebaseSignInInput): Promise
       if (!verified || byEmail.firebaseUid) return { ok: false, reason: "emailTaken" };
       await users.update({ id: byEmail.id }, patch({ firebaseUid: decoded.uid, verified: true }));
       user = { ...byEmail, firebaseUid: decoded.uid, verified: true };
+    } else if (options?.create === false) {
+      return { ok: false, reason: "noAccount" };
     } else {
       const created: UserRecord = {
         id: newId("u"),

@@ -15,6 +15,7 @@ import type { NextRequest } from "next/server";
 import { POST as cardsRoute } from "@/app/api/mobile/v1/cards/route";
 import { GET as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
 import { POST as homeworkRoute } from "@/app/api/mobile/v1/homework/[id]/route";
+import { POST as sessionRoute } from "@/app/api/mobile/v1/session/route";
 import { GET as syncRoute } from "@/app/api/mobile/v1/sync/route";
 import { applyAnswer, planDay, type StudyLibrary } from "@/lib/srs/library";
 import type { OfflineAnswer, QueueResponse, Rating, SyncResponse } from "@/lib/srs/types";
@@ -78,6 +79,21 @@ describe("who gets in", () => {
     const { json } = await call(syncRoute, "tok:s1");
     expect(JSON.stringify(json)).toContain("Lesson");
     expect(JSON.stringify(json)).not.toContain("meet.google.com");
+  });
+});
+
+describe("signing in", () => {
+  it("finds a registered student, also by the verified email of an account not yet linked", async () => {
+    expect(await call(sessionRoute, "tok:s1", {})).toMatchObject({ status: 200, json: { user: { id: "s1" } } });
+    await (await getStore()).users.insert({ id: "u2", name: "u2", email: "other@x.test", role: "student", verified: false, status: "active", joinedAt: new Date(AT).toISOString(), hue: 0 });
+    expect(await call(sessionRoute, "tok:other", {})).toMatchObject({ status: 200, json: { user: { id: "u2" } } });
+  });
+
+  it("does not register anybody", async () => {
+    const { users } = await getStore();
+    const before = await users.count({});
+    expect(await call(sessionRoute, "tok:stranger", {})).toMatchObject({ status: 403, json: { code: "noAccount" } });
+    expect(await users.count({})).toBe(before);
   });
 });
 

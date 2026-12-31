@@ -1,6 +1,6 @@
 import { randomUUID } from "expo-crypto";
 import * as Network from "expo-network";
-import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as firebaseSignOut, type Auth } from "firebase/auth";
+import { deleteUser, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as firebaseSignOut, type Auth } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, AppState } from "react-native";
 import { getDictionary, isLocale, type Dictionary } from "@/lib/i18n";
@@ -16,6 +16,7 @@ import { syncAll } from "../core/sync";
 import { strings, type Strings } from "../strings";
 import { files } from "./files";
 import { firebaseAuth, idToken, type FirebaseConfig } from "./firebase";
+import { forgetGoogle, signInWithApple, signInWithGoogle } from "./social";
 import { openStorage } from "./sqlite-storage";
 
 /** The site the app belongs to. Set in eas.json; change it there when the domain changes. */
@@ -30,7 +31,7 @@ export interface Me {
 }
 
 /** Why the last attempt to sign in did not work: a key of `Strings.signInErrors`. */
-export type SignInError = "invalid" | "offline" | "suspended" | "notStudent" | "emailTaken" | "tooMany" | "server";
+export type SignInError = "invalid" | "offline" | "suspended" | "notStudent" | "emailTaken" | "noAccount" | "social" | "tooMany" | "server";
 
 type Status = "loading" | "needsInternet" | "signedOut" | "ready";
 
@@ -59,6 +60,7 @@ interface App extends State {
   s: Strings;
   storage: Storage | null;
   signIn(email: string, password: string): Promise<void>;
+  signInWith(provider: "google" | "apple"): Promise<void>;
   resetPassword(email: string): Promise<boolean>;
   signOut(): void;
   retry(): void;
@@ -98,12 +100,19 @@ function deviceLocale(): Locale {
 
 function signInError(error: unknown): SignInError {
   if (error instanceof Offline) return "offline";
-  if (error instanceof ApiError) return error.code === "suspended" || error.code === "notStudent" || error.code === "emailTaken" ? error.code : "server";
+  if (error instanceof ApiError) return error.code === "suspended" || error.code === "notStudent" || error.code === "emailTaken" || error.code === "noAccount" ? error.code : "server";
   const code = (error as { code?: string }).code ?? "";
   if (code === "auth/network-request-failed") return "offline";
   if (code === "auth/too-many-requests") return "tooMany";
   if (code === "auth/user-disabled") return "suspended";
+  if (code === "auth/account-exists-with-different-credential") return "emailTaken";
   return code.startsWith("auth/") ? "invalid" : "server";
+}
+
+/** The same for Google and Apple, where "wrong password" would make no sense. */
+function socialError(error: unknown): SignInError {
+  const known = signInError(error);
+  return known === "invalid" || known === "server" ? "social" : known;
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -219,6 +228,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             await db.write(`app:me:${user.uid}`, me);
           } catch (error) {
             set({ signInError: signInError(error) });
+            // A Google or Apple account that has just been made here and belongs to nobody is not left behind.
+            const brandNew = user.metadata.creationTime === user.metadata.lastSignInTime;
+            if (error instanceof ApiError && error.code === "noAccount" && brandNew) await deleteUser(user).catch(() => {});
+            forgetGoogle();
             await firebaseSignOut(firebase);
             return;
           }
@@ -271,6 +284,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           set({ signInError: signInError(error) });
         }
       },
+      async signInWith(provider) {
+        set({ signInError: null });
+        try {
+          await (provider === "google" ? signInWithGoogle : signInWithApple)(auth.current!);
+        } catch (error) {
+          console.warn("[sign-in]", error);
+          set({ signInError: socialError(error) });
+        }
+      },
       async resetPassword(email) {
         try {
           await sendPasswordResetEmail(auth.current!, email.trim());
@@ -281,7 +303,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut() {
-        const leave = () => void firebaseSignOut(auth.current!);
+        const leave = () => {
+          forgetGoogle();
+          void firebaseSignOut(auth.current!);
+        };
         if (!state.pendingAnswers && !state.drafts.length) return leave();
         // Nothing is thrown away: it waits on this phone for the same student.
         Alert.alert(t.common.logout, s.signOutPending, [{ text: t.common.cancel, style: "cancel" }, { text: t.common.logout, onPress: leave }]);
