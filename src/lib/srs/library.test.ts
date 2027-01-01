@@ -10,7 +10,8 @@ const library = (newPerDay = 2): StudyLibrary => ({
   uid: "s1",
   serverNow: AT,
   day: "2026-03-02",
-  decks: [{ id: "d1", title: "Words", newPerDay, reviewsPerDay: 100, today: { newCards: 0, reviews: 0, answered: 0 }, states: {}, cards: ["a", "b", "c", "d"].map((id) => ({ id, front: id, back: `${id}!` })) }],
+  cursor: "2026-03-02T08:59:30.000Z",
+  decks: [{ id: "d1", version: "v1", title: "Words", newPerDay, reviewsPerDay: 100, today: { newCards: 0, reviews: 0, answered: 0 }, states: {}, cards: ["a", "b", "c", "d"].map((id) => ({ id, front: id, back: `${id}!` })) }],
 });
 
 const answer = (cardId: string, at: number, rating: OfflineAnswer["rating"] = 4): OfflineAnswer => ({ key: `${cardId}-${at}`, cardId, rating, durationMs: 4000, at });

@@ -42,10 +42,11 @@ export interface Turn {
 }
 
 export function nextTurn(library: StudyLibrary, now: number, deckId?: string): Turn {
-  const scope = deckId ? { ...library, decks: library.decks.filter((d) => d.id === deckId) } : library;
-  const held = hold(planDay(scope, now).cards, now);
+  const all = planDay(library, now);
+  const scope = deckId ? planDay({ ...library, decks: library.decks.filter((d) => d.id === deckId) }, now) : all;
+  const held = hold(scope.cards, now);
   const index = nextSlot(held, now);
-  return { card: held[index]?.card ?? null, left: countsOf(held), answeredToday: planDay(library, now).answeredToday };
+  return { card: held[index]?.card ?? null, left: countsOf(held), answeredToday: all.answeredToday };
 }
 
 /** The student rated a card. Keeps the answer and moves the card in `library` (changed in place). */

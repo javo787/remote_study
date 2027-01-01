@@ -579,6 +579,8 @@ export interface CardStateRecord extends CardMemory {
   firstSeenAt: string;
   /** The browser's key for the last answer written, so an answer it sends twice on a bad connection counts once. */
   lastKey?: string;
+  /** When this row was last written (not when the answer was given): the mobile app asks for what changed since. */
+  changedAt?: string;
 }
 
 /** One answer. History only (it expires); the dashboards read `StudyDayRecord`. */

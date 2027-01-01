@@ -5,14 +5,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState } from "react-native";
 import { getDictionary, isLocale, type Dictionary } from "@/lib/i18n";
 import type { MobileSnapshot } from "@/lib/mobile";
-import type { StudyLibrary } from "@/lib/srs/library";
+import { applyAnswer, type StudyLibrary } from "@/lib/srs/library";
 import type { Rating } from "@/lib/srs/types";
 import type { Locale } from "@/types";
 import { ApiError, createApi, Offline, SignedOut, type Api } from "../core/api";
 import { listDrafts, type Draft } from "../core/homework";
 import { keys, type Storage } from "../core/storage";
 import { answerCard, loadLibrary, readClock, unsentAnswers } from "../core/study";
-import { syncAll } from "../core/sync";
+import { pushAll, syncAll } from "../core/sync";
 import { strings, type Strings } from "../strings";
 import { files } from "./files";
 import { firebaseAuth, idToken, type FirebaseConfig } from "./firebase";
@@ -21,8 +21,15 @@ import { openStorage } from "./sqlite-storage";
 
 /** The site the app belongs to. Set in eas.json; change it there when the domain changes. */
 const SITE = (process.env.EXPO_PUBLIC_SITE_URL ?? "https://anvilacademy.run.place").replace(/\/+$/, "");
-/** How soon after an answer it is sent: often enough for the teacher to follow, rarely enough for a weak line. */
-const SEND_AFTER_MS = 4000;
+/* Sending is cheap and fetching is not, so answers go up during a session and changes come down at its end. */
+/** Answers are sent when the student pauses this long, or after this many. */
+const PUSH_AFTER_MS = 20_000;
+const PUSH_EVERY = 20;
+/** Coming back to the app sooner than this only sends: little can have changed on the server. */
+const PULL_AFTER_MS = 60_000;
+
+/** "push" sends what the student did; "all" also fetches what changed. */
+type Mode = "push" | "all";
 
 export interface Me {
   id: string;
@@ -126,19 +133,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const api = useRef<Api | null>(null);
   const uid = useRef<string | null>(null);
   const running = useRef<Promise<void> | null>(null);
-  const again = useRef(false);
+  const queued = useRef<Mode | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulledAt = useRef(0);
+  const unsent = useRef(0);
+  // The library in memory: answering a card changes it in place of reading it from the phone's storage again.
+  const held = useRef<StudyLibrary | null>(null);
+  const answers = useRef(0);
 
   const refreshFrom = useCallback(
     async (db: Storage, id: string) => {
-      const [snapshot, library, drafts, clock, pending] = await Promise.all([
-        db.read<MobileSnapshot>(keys.snapshot(id)),
-        loadLibrary(db, id),
-        listDrafts(db, id),
-        readClock(db, id),
-        unsentAnswers(db, id),
-      ]);
-      if (uid.current === id) set({ snapshot, library, drafts, skew: clock.skew, pendingAnswers: pending.length });
+      // A card answered while this reads may be missing from what was read: then read again.
+      for (let stale = true; stale; ) {
+        const before = answers.current;
+        const [snapshot, library, drafts, clock, pending] = await Promise.all([
+          db.read<MobileSnapshot>(keys.snapshot(id)),
+          loadLibrary(db, id),
+          listDrafts(db, id),
+          readClock(db, id),
+          unsentAnswers(db, id),
+        ]);
+        stale = before !== answers.current;
+        if (!stale && uid.current === id) {
+          held.current = library;
+          set({ snapshot, library, drafts, skew: clock.skew, pendingAnswers: pending.length });
+        }
+      }
     },
     [set],
   );
@@ -147,47 +167,76 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (storage && uid.current) await refreshFrom(storage, uid.current);
   }, [storage, refreshFrom]);
 
-  /** One sync at a time; whatever is asked for while it runs is done by one more round after it. */
-  const sync = useCallback((): Promise<void> => {
-    const db = storage;
-    const id = uid.current;
-    const client = api.current;
-    if (!db || !id || !client) return Promise.resolve();
-    if (running.current) {
-      again.current = true;
-      return running.current;
-    }
-    set({ syncing: true });
-    running.current = (async () => {
-      try {
-        do {
-          again.current = false;
-          await syncAll({ storage: db, uid: id, api: client, files });
-        } while (again.current);
-        set({ offline: false, failed: false });
-      } catch (error) {
-        if (error instanceof Offline) set({ offline: true, failed: false });
-        else if (error instanceof SignedOut) await firebaseSignOut(auth.current!);
-        else if (error instanceof ApiError && (error.code === "suspended" || error.code === "notStudent")) {
-          set({ signInError: error.code });
-          await firebaseSignOut(auth.current!);
-        } else {
-          console.warn("[sync]", error);
-          set({ offline: false, failed: true });
-        }
-      } finally {
-        running.current = null;
-        await refreshFrom(db, id);
-        set({ syncing: false });
+  /** One run at a time; whatever is asked for while it runs is done by one more round after it. */
+  const run = useCallback(
+    (mode: Mode): Promise<void> => {
+      const db = storage;
+      const id = uid.current;
+      const client = api.current;
+      if (!db || !id || !client) return Promise.resolve();
+      if (mode === "all") set({ syncing: true });
+      if (running.current) {
+        queued.current = queued.current === "all" ? "all" : mode;
+        return running.current;
       }
-    })();
-    return running.current;
-  }, [storage, set, refreshFrom]);
+      running.current = (async () => {
+        const deps = { storage: db, uid: id, api: client, files };
+        let reread = false;
+        let reached = false;
+        try {
+          for (let next: Mode | null = mode; next; next = queued.current) {
+            queued.current = null;
+            unsent.current = 0;
+            if (next === "push") {
+              const sent = await pushAll(deps);
+              if (sent.homework) reread = true;
+              if (sent.homework || sent.answers) reached = true;
+            } else {
+              reread = reached = true;
+              // Noted at the start, so a second reason to sync arriving meanwhile does not fetch again.
+              pulledAt.current = Date.now();
+              await syncAll(deps);
+            }
+          }
+          // With nothing to send, nothing was learnt about the connection.
+          if (reached) set({ offline: false, failed: false });
+        } catch (error) {
+          // The next chance does everything.
+          pulledAt.current = 0;
+          if (error instanceof Offline) set({ offline: true, failed: false });
+          else if (error instanceof SignedOut) await firebaseSignOut(auth.current!);
+          else if (error instanceof ApiError && (error.code === "suspended" || error.code === "notStudent")) {
+            set({ signInError: error.code });
+            await firebaseSignOut(auth.current!);
+          } else {
+            console.warn("[sync]", error);
+            set({ offline: false, failed: true });
+          }
+        } finally {
+          running.current = null;
+          queued.current = null;
+          // After sending only answers, what is on screen is still right: no need to read the cards again.
+          if (reread) await refreshFrom(db, id);
+          else {
+            const [pending, drafts] = await Promise.all([unsentAnswers(db, id), listDrafts(db, id)]);
+            if (uid.current === id) set({ pendingAnswers: pending.length, drafts });
+          }
+          set({ syncing: false });
+        }
+      })();
+      return running.current;
+    },
+    [storage, set, refreshFrom],
+  );
 
-  const syncSoon = useCallback(() => {
+  const sync = useCallback(() => run("all"), [run]);
+  const catchUp = useCallback(() => run(Date.now() - pulledAt.current < PULL_AFTER_MS ? "push" : "all"), [run]);
+
+  const pushSoon = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void sync(), SEND_AFTER_MS);
-  }, [sync]);
+    if (++unsent.current >= PUSH_EVERY) void run("push");
+    else timer.current = setTimeout(() => void run("push"), PUSH_AFTER_MS);
+  }, [run]);
 
   // Open the phone's storage and the sign-in. The first launch needs a connection; later ones do not.
   useEffect(() => {
@@ -217,6 +266,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stop = onAuthStateChanged(firebase, async (user) => {
         if (!user) {
           uid.current = null;
+          held.current = null;
           setState((s) => ({ ...EMPTY, status: "signedOut", signInError: s.signInError }));
           return;
         }
@@ -237,6 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
         uid.current = me.id;
+        pulledAt.current = 0;
         await refreshFrom(db, me.id);
         set({ status: "ready", me, signInError: null });
       });
@@ -250,18 +301,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt, set, refreshFrom]);
 
-  // Sync when the student is signed in, when the app comes back to the screen and when the connection does.
+  // Sync when the student is signed in, when the app comes back to the screen and when the connection does; send what
+  // waits when the app is put away.
   useEffect(() => {
     if (state.status !== "ready") return;
-    void sync();
-    const shown = AppState.addEventListener("change", (next) => next === "active" && void sync());
-    const network = Network.addNetworkStateListener((e) => e.isInternetReachable && void sync());
+    void catchUp();
+    const shown = AppState.addEventListener("change", (next) => {
+      if (next === "active") void catchUp();
+      else if (next === "background") void run("push");
+    });
+    const network = Network.addNetworkStateListener((e) => e.isInternetReachable && void catchUp());
     return () => {
       shown.remove();
       network.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [state.status, state.me?.id, sync]);
+  }, [state.status, state.me?.id, run, catchUp]);
 
   const app = useMemo<App>(() => {
     const t = getDictionary(locale);
@@ -317,12 +372,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async rate(cardId, rating, durationMs) {
         const id = uid.current;
         if (!storage || !id) return;
-        // Read afresh: a sync may have brought a newer library since the card was shown.
-        const library = await loadLibrary(storage, id);
+        const library = held.current;
         if (!library) return;
-        await answerCard(storage, id, library, { cardId, rating, durationMs, key: randomUUID(), deviceNow: Date.now() });
-        await refreshFrom(storage, id);
-        syncSoon();
+        const answer = await answerCard(storage, id, library, { cardId, rating, durationMs, key: randomUUID(), deviceNow: Date.now() });
+        if (!answer) return refreshFrom(storage, id);
+        answers.current += 1;
+        // A sync may have brought a newer library while the answer was being kept.
+        const latest = held.current;
+        if (!latest || uid.current !== id) return;
+        if (latest !== library) applyAnswer(latest, answer);
+        held.current = { ...latest };
+        setState((s) => ({ ...s, library: held.current, pendingAnswers: s.pendingAnswers + 1 }));
+        pushSoon();
       },
       async join(code) {
         const joined = await api.current!.post<{ courseTitle: string }>("/join", { code });
@@ -330,7 +391,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return joined.courseTitle;
       },
     };
-  }, [state, locale, storage, set, sync, refresh, refreshFrom, syncSoon]);
+  }, [state, locale, storage, set, sync, refresh, refreshFrom, pushSoon]);
 
   return <Context.Provider value={app}>{children}</Context.Provider>;
 }

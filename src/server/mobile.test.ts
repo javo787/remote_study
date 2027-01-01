@@ -13,13 +13,15 @@ vi.mock("@/server/firebase-admin", () => ({
 
 import type { NextRequest } from "next/server";
 import { POST as cardsRoute } from "@/app/api/mobile/v1/cards/route";
-import { GET as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
+import { POST as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
 import { POST as homeworkRoute } from "@/app/api/mobile/v1/homework/[id]/route";
 import { POST as sessionRoute } from "@/app/api/mobile/v1/session/route";
 import { GET as syncRoute } from "@/app/api/mobile/v1/sync/route";
-import { applyAnswer, planDay, type StudyLibrary } from "@/lib/srs/library";
+import { applyAnswer, mergeLibrary, planDay, requestFor, type LibraryDelta, type StudyLibrary } from "@/lib/srs/library";
 import type { OfflineAnswer, QueueResponse, Rating, SyncResponse } from "@/lib/srs/types";
+import { actorStore } from "@/server/actor";
 import { getCurrentUser } from "@/server/auth";
+import { addCards, deleteCard, setDeckStatus, updateCard } from "@/server/dal/decks.dal";
 import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 
@@ -98,7 +100,7 @@ describe("signing in", () => {
 });
 
 describe("cards offline for days", () => {
-  const library = async () => (await call<StudyLibrary>(libraryRoute, "tok:s1")).json;
+  const library = async () => (await call<StudyLibrary>(libraryRoute, "tok:s1", {})).json;
   const queue = async () => (await call<QueueResponse>(cardsRoute, "tok:s1", { op: "queue", limit: 300 })).json;
   const shape = (cards: QueueResponse["cards"]) => cards.map((c) => [c.cardId, c.kind]);
 
@@ -125,6 +127,54 @@ describe("cards offline for days", () => {
       expect(planDay(device, later).answeredToday).toBe(server.answeredToday);
       expect((await library()).decks[0]!.states).toEqual(device.decks[0]!.states);
     }
+  });
+});
+
+describe("only what changed comes down", () => {
+  const ask = async (stored: StudyLibrary | null) => (await call<LibraryDelta>(libraryRoute, "tok:s1", requestFor(stored))).json;
+  const asTeacher = <T>(work: () => Promise<T>) => actorStore.run({ id: "teacher", name: "teacher", email: "teacher@x.test", role: "teacher", hue: 0 }, work);
+  const minutes = (n: number) => vi.setSystemTime(Date.now() + n * 60_000);
+  const answerOnWeb = (cardId: string) => call(cardsRoute, "tok:s1", { op: "sync", uid: "s1", answers: [{ key: `web-${cardId}`, cardId, rating: 4, durationMs: 4000, at: Date.now() }] });
+
+  it("sends nothing of a deck that has not changed", async () => {
+    const stored = mergeLibrary(null, await ask(null))!;
+    minutes(5);
+    const delta = await ask(stored);
+    expect(delta.decks).toHaveLength(1);
+    expect(delta.decks[0]).toMatchObject({ cards: [], states: {} });
+    expect(delta.decks[0]).not.toHaveProperty("order");
+    expect(mergeLibrary(stored, delta)!.decks).toEqual(stored.decks);
+  });
+
+  it("keeps the device the same as a fresh download through edits, new and deleted cards and answers elsewhere", async () => {
+    let stored = mergeLibrary(null, await ask(null))!;
+    const changes: Array<[() => Promise<unknown>, { cards: number; states: number }]> = [
+      [() => asTeacher(() => updateCard("d1", "k2", { front: "fixed", back: "b2" })), { cards: 1, states: 0 }],
+      [() => asTeacher(() => addCards("d1", [{ front: "new", back: "card" }])), { cards: 1, states: 0 }],
+      [() => answerOnWeb("k1"), { cards: 0, states: 1 }],
+      [() => asTeacher(() => deleteCard("d1", "k3")), { cards: 0, states: 0 }],
+    ];
+    for (const [change, sent] of changes) {
+      minutes(5);
+      await change();
+      minutes(5);
+      const delta = await ask(stored);
+      expect({ cards: delta.decks[0]!.cards.length, states: Object.keys(delta.decks[0]!.states).length }).toEqual(sent);
+      stored = mergeLibrary(stored, delta)!;
+      expect(stored.decks).toEqual((await ask(null)).decks.map(({ order: _, ...deck }) => deck));
+    }
+    expect(stored.decks[0]!.cards.map((c) => c.front).slice(0, 3)).toEqual(["f1", "fixed", "f4"]);
+  });
+
+  it("drops a deck the teacher takes back, and sends it whole when it returns", async () => {
+    let stored = mergeLibrary(null, await ask(null))!;
+    minutes(5);
+    await asTeacher(() => setDeckStatus("d1", "draft"));
+    stored = mergeLibrary(stored, await ask(stored))!;
+    expect(stored.decks).toEqual([]);
+    await asTeacher(() => setDeckStatus("d1", "published"));
+    minutes(5);
+    expect(mergeLibrary(stored, await ask(stored))!.decks[0]!.cards).toHaveLength(12);
   });
 });
 

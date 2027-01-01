@@ -124,6 +124,8 @@ export async function ensureIndexes(db: Db) {
     // One memory per student and card; the second index serves "what is due for this student in these decks".
     idx("cardStates", { studentId: 1, cardId: 1 }, { unique: true }),
     idx("cardStates", { studentId: 1, deckId: 1, state: 1, due: 1 }),
+    // The mobile app asks for what was written since its last sync.
+    idx("cardStates", { studentId: 1, changedAt: 1 }),
     // The teacher's screens: everybody's due cards in a course, everybody's memory of one deck.
     idx("cardStates", { courseId: 1, state: 1, due: 1 }),
     idx("cardStates", { deckId: 1, studentId: 1 }),

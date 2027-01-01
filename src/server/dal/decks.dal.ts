@@ -302,6 +302,8 @@ export async function updateCard(deckId: string, cardId: string, input: CardInpu
   if (!c.front || !c.back || tooLong(c)) throw new CardsError("emptyImport");
   const { cards } = await getStore();
   await cards.update({ id: cardId }, patch({ front: c.front, back: c.back, extra: c.extra, updatedAt: iso(now) }));
+  // The deck's version too: phones then fetch the edited card.
+  await syncCount(deckId, now);
 }
 
 export async function deleteCard(deckId: string, cardId: string, now = new Date()): Promise<void> {

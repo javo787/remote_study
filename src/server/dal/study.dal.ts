@@ -2,7 +2,7 @@ import "server-only";
 import { addDays } from "@/lib/date";
 import { isCorrectAnswer } from "@/lib/srs/answer";
 import { recentStudyDays, studyDay } from "@/lib/srs/day";
-import type { StudyLibrary } from "@/lib/srs/library";
+import type { LibraryDelta, LibraryRequest } from "@/lib/srs/library";
 import { replayTimes } from "@/lib/srs/replay";
 import { emptyMemory, isDue, previewIntervals, review } from "@/lib/srs/scheduler";
 import { keepsStreak, streakOf, type DayTotals } from "@/lib/srs/streak";
@@ -284,31 +284,49 @@ export async function loadQueue(input: { deckId?: string; exclude?: readonly str
 /* The whole library, for a device that works offline for days                */
 /* -------------------------------------------------------------------------- */
 
+/** An answer being written while the library is read is sent again next time. */
+const CURSOR_OVERLAP_MS = 30_000;
+
 /**
- * Every card of the student's "flip" decks with their memory of it, so the mobile app can cut a new day's queue by
- * itself (lib/srs/library.ts). "type" decks stay out: their answers never leave the server before the student has tried.
+ * The student's "flip" decks for a device that cuts each day's queue by itself (lib/srs/library.ts). Only what the
+ * device lacks is read and sent: nothing of an unchanged deck but its counts, and the memory of cards answered since
+ * the last time. "type" decks stay out: their answers never leave the server before the student has tried.
  */
-export async function getStudyLibrary(at = new Date()): Promise<StudyLibrary> {
+export async function getStudyLibrary(ask: LibraryRequest = {}, at = new Date()): Promise<LibraryDelta> {
   const user = await assertPermission("cards:study");
   const decks = (await myDecks(user.id)).filter((d) => d.answerMode === "flip");
-  const library: StudyLibrary = { uid: user.id, serverNow: +at, day: studyDay(at), decks: [] };
+  const library: LibraryDelta = { uid: user.id, serverNow: +at, day: studyDay(at), cursor: iso(new Date(+at - CURSOR_OVERLAP_MS)), decks: [] };
   if (!decks.length) return library;
+
+  const since = ask.since && !Number.isNaN(Date.parse(ask.since)) ? iso(new Date(ask.since)) : undefined;
+  const held = (deck: DeckView) => (since ? ask.have?.[deck.id] : undefined);
+  const ids = (list: DeckView[]) => list.map((d) => d.id);
+  const lacked = ids(decks.filter((d) => held(d) === undefined));
+  const known = ids(decks.filter((d) => held(d) !== undefined));
+  const changed = ids(decks.filter((d) => held(d) !== d.updatedAt));
+
   const { cards, cardStates, studyDays } = await getStore();
-  const ids = decks.map((d) => d.id);
-  const [content, memory, days] = await Promise.all([
-    cards.find({ deckId: { $in: ids } }, { sort: { position: 1 }, fields: ["id", "deckId", "front", "back", "extra"] }),
-    cardStates.find({ studentId: user.id, deckId: { $in: ids } }),
-    studyDays.find({ studentId: user.id, day: studyDay(at), deckId: { $in: ids } }),
+  const [content, all, recent, days] = await Promise.all([
+    changed.length ? cards.find({ deckId: { $in: changed } }, { sort: { position: 1 }, fields: ["id", "deckId", "front", "back", "extra", "updatedAt"] }) : [],
+    lacked.length ? cardStates.find({ studentId: user.id, deckId: { $in: lacked } }) : [],
+    known.length ? cardStates.find({ studentId: user.id, deckId: { $in: known }, changedAt: { $gte: since } }) : [],
+    studyDays.find({ studentId: user.id, day: studyDay(at), deckId: { $in: ids(decks) } }),
   ]);
+  const memory = [...all, ...recent];
+
   library.decks = decks.map((deck) => {
     const today = days.find((d) => d.deckId === deck.id);
+    const mine = content.filter((c) => c.deckId === deck.id);
+    const fresh = held(deck) === undefined;
     return {
       id: deck.id,
       title: deck.title,
+      version: deck.updatedAt,
       newPerDay: deck.newPerDay,
       reviewsPerDay: deck.reviewsPerDay,
       today: { newCards: today?.newCards ?? 0, reviews: today?.reviews ?? 0, answered: attentive(today) },
-      cards: content.filter((c) => c.deckId === deck.id).map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) })),
+      ...(changed.includes(deck.id) ? { order: mine.map((c) => c.id) } : {}),
+      cards: mine.filter((c) => fresh || c.updatedAt >= since!).map((c) => ({ id: c.id, front: c.front, back: c.back, ...(c.extra ? { extra: c.extra } : {}) })),
       states: Object.fromEntries(memory.filter((m) => m.deckId === deck.id).map((m) => [m.cardId, memoryOf(m)])),
     };
   });
@@ -413,10 +431,10 @@ async function write(studentId: string, deck: DeckRecord, card: CardRecord, rati
   };
 
   if (existing) {
-    if (!(await cardStates.update({ id, reps: existing.reps }, { $set: { ...after, lastKey: key } }))) return lost();
+    if (!(await cardStates.update({ id, reps: existing.reps }, { $set: { ...after, lastKey: key, changedAt: iso(new Date()) } }))) return lost();
   } else {
     try {
-      await cardStates.insert({ id, studentId, cardId: card.id, deckId: deck.id, courseId: deck.courseId, firstSeenAt: iso(at), ...after, lastKey: key });
+      await cardStates.insert({ id, studentId, cardId: card.id, deckId: deck.id, courseId: deck.courseId, firstSeenAt: iso(at), ...after, lastKey: key, changedAt: iso(new Date()) });
     } catch (error) {
       if (isDuplicateKey(error)) return lost();
       throw error;

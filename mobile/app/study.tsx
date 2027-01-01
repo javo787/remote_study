@@ -9,12 +9,16 @@ import { Button, Card, Screen, T, useColors } from "../src/ui/components";
 
 export default function Study() {
   const { deck } = useLocalSearchParams<{ deck?: string }>();
-  const { library, skew, rate, t } = useApp();
+  const { library, skew, rate, sync, t } = useApp();
   const c = useColors();
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const since = useRef(Date.now());
+  const answered = useRef(false);
+
+  // Leaving the session is the moment to bring the phone and the server together.
+  useEffect(() => () => void (answered.current && sync()), [sync]);
 
   // The card changes when the student answers, not when a sync brings news while they are looking at it.
   const turn = useMemo(() => (library ? nextTurn(library, Date.now() + skew, deck) : null), [step, !library, deck]);
@@ -28,6 +32,7 @@ export default function Study() {
   async function answer(rating: Rating) {
     if (!card || busy) return;
     setBusy(true);
+    answered.current = true;
     await rate(card.cardId, rating, Date.now() - since.current);
     setStep((n) => n + 1);
     setBusy(false);

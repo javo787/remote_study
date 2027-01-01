@@ -9,10 +9,11 @@ vi.mock("@/server/firebase-admin", () => ({ verifyFirebaseToken: async (t: strin
 
 import type { NextRequest } from "next/server";
 import type { MobileSnapshot } from "@/lib/mobile";
+import type { LibraryDelta, StudyLibrary } from "@/lib/srs/library";
 import { getStore } from "@/server/db";
 import { openMemoryStore } from "@/server/db/memory";
 import { POST as cardsRoute } from "@/app/api/mobile/v1/cards/route";
-import { GET as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
+import { POST as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
 import { POST as homeworkRoute } from "@/app/api/mobile/v1/homework/[id]/route";
 import { POST as photoRoute } from "@/app/api/mobile/v1/homework/photo/route";
 import { GET as syncRoute } from "@/app/api/mobile/v1/sync/route";
@@ -20,7 +21,7 @@ import { createApi, Offline } from "../src/core/api";
 import { readDraft, type Draft, type Files } from "../src/core/homework";
 import { keys, MemoryStorage } from "../src/core/storage";
 import { answerCard, loadLibrary, nextTurn, unsentAnswers } from "../src/core/study";
-import { syncAll } from "../src/core/sync";
+import { pushAll, syncAll } from "../src/core/sync";
 
 const AT = Date.parse("2026-03-02T09:00:00Z");
 const DAY = 86_400_000;
@@ -117,6 +118,68 @@ describe("a week without internet", () => {
     expect(nextTurn((await loadLibrary(storage, "s1"))!, Date.now()).card).toBeNull();
     await sync();
     expect(await storage.list(keys.answers("s1"))).toEqual([]);
+  });
+});
+
+describe("traffic", () => {
+  let paths: string[];
+  let deltas: LibraryDelta[];
+  const watched: typeof fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname.replace("/api/mobile/v1", "");
+    paths.push(path);
+    const res = await server(input, init);
+    if (path === "/cards/library") deltas.push((await res.clone().json()) as LibraryDelta);
+    return res;
+  };
+  const deps = () => ({ storage, uid: "s1", api: createApi({ base: "https://x.test", token: async () => "s1", fetch: watched }), files });
+  const sent = () => deltas.at(-1)!.decks.map((d) => ({ cards: d.cards.length, states: Object.keys(d.states).length }));
+
+  beforeEach(() => {
+    paths = [];
+    deltas = [];
+  });
+
+  it("downloads the cards once, then only what changed", async () => {
+    await syncAll(deps());
+    expect(sent()).toEqual([{ cards: 12, states: 0 }]);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await study();
+    await syncAll(deps());
+    expect(sent()).toEqual([{ cards: 0, states: 3 }]);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await syncAll(deps());
+    // The server looks back 30 seconds past the last sync, in case a write was still on its way: these come once more.
+    expect(sent()).toEqual([{ cards: 0, states: 3 }]);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await syncAll(deps());
+    expect(sent()).toEqual([{ cards: 0, states: 0 }]);
+    expect(nextTurn((await loadLibrary(storage, "s1"))!, Date.now()).card).toBeNull();
+  });
+
+  it("sends answers without fetching anything, and asks nothing when there is nothing to send", async () => {
+    await syncAll(deps());
+    await study();
+    paths = [];
+    expect(await pushAll(deps())).toEqual({ answers: 3, homework: 0 });
+    expect(paths).toEqual(["/cards"]);
+    paths = [];
+    expect(await pushAll(deps())).toEqual({ answers: 0, homework: 0 });
+    expect(paths).toEqual([]);
+    // What was sent stays applied until the server's own copy arrives.
+    expect(nextTurn((await loadLibrary(storage, "s1"))!, Date.now()).card).toBeNull();
+  });
+
+  it("takes everything again when the stored cards do not fit the changes", async () => {
+    await syncAll(deps());
+    const stored = (await storage.read<StudyLibrary>(keys.library("s1")))!;
+    stored.decks[0]!.cards.splice(4, 1);
+    stored.decks[0]!.version = "damaged";
+    await storage.write(keys.library("s1"), stored);
+    deltas = [];
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await syncAll(deps());
+    expect(deltas).toHaveLength(2);
+    expect((await storage.read<StudyLibrary>(keys.library("s1")))!.decks[0]!.cards).toHaveLength(12);
   });
 });
 
