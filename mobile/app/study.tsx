@@ -53,8 +53,20 @@ export default function Study() {
   const colors: Record<Rating, string> = { 1: c.bad, 2: c.brand, 3: c.ok, 4: c.info };
   const names: Record<Rating, string> = { 1: t.cards.rating.again, 2: t.cards.rating.hard, 3: t.cards.rating.good, 4: t.cards.rating.easy };
 
+  const buttons = shown ? (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {RATINGS.map((r) => (
+        <View key={r} style={{ flex: 1 }}>
+          <Button kind="plain" label={names[r]} note={formatInterval(card.intervals[r - 1]!, t.cards.units)} color={colors[r]} disabled={busy} onPress={() => void answer(r)} />
+        </View>
+      ))}
+    </View>
+  ) : (
+    <Button label={t.cards.study.show} onPress={() => setShown(true)} />
+  );
+
   return (
-    <Screen pull={false}>
+    <Screen pull={false} footer={buttons}>
       <T size="small" tone="muted" center>
         {card.deckTitle} · {turn.left.new + turn.left.learning + turn.left.review}
       </T>
@@ -77,17 +89,6 @@ export default function Study() {
           ) : null}
         </View>
       </Card>
-      {shown ? (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {RATINGS.map((r) => (
-            <View key={r} style={{ flex: 1 }}>
-              <Button kind="plain" label={names[r]} note={formatInterval(card.intervals[r - 1]!, t.cards.units)} color={colors[r]} disabled={busy} onPress={() => void answer(r)} />
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Button label={t.cards.study.show} onPress={() => setShown(true)} />
-      )}
     </Screen>
   );
 }

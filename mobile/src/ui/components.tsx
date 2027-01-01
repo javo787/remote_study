@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type TextInputProps } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "../data/app";
 
 /** The site's colours: the orange accent on a quiet background. */
@@ -8,13 +9,13 @@ const dark: typeof light = { bg: "#0f1117", card: "#181b24", ink: "#f1f2f6", mut
 
 export const useColors = () => (useColorScheme() === "dark" ? dark : light);
 
-/** A scrolling screen; pulling it down syncs. */
-export function Screen({ children, pull = true }: { children: ReactNode; pull?: boolean }) {
+/** A scrolling screen; pulling it down syncs. A footer stays at the bottom, under the thumb, while the rest scrolls. */
+export function Screen({ children, pull = true, footer }: { children: ReactNode; pull?: boolean; footer?: ReactNode }) {
   const c = useColors();
   const { sync, syncing } = useApp();
-  return (
+  const body = (
     <ScrollView
-      style={{ backgroundColor: c.bg }}
+      style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -22,6 +23,13 @@ export function Screen({ children, pull = true }: { children: ReactNode; pull?: 
     >
       {children}
     </ScrollView>
+  );
+  if (!footer) return body;
+  return (
+    <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      {body}
+      <View style={styles.footer}>{footer}</View>
+    </SafeAreaView>
   );
 }
 
@@ -108,6 +116,7 @@ export function SyncLine() {
 
 const styles = StyleSheet.create({
   screen: { padding: 16, gap: 12, paddingBottom: 40 },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
   button: { minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6 },
   buttonText: { fontSize: 15, fontWeight: "700", textAlign: "center" },
