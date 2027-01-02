@@ -36,6 +36,13 @@ export function deliveryUrl(kind: UploadKind, userId: string, publicId: string) 
   return `https://res.cloudinary.com/${c.cloud}/${kind === "video" ? "video" : "image"}/upload/${t}/${publicId}${kind === "video" ? ".mp4" : ""}`;
 }
 
+/** The same rule for a profile photo: only the delivery URL of a file in that person's own folder. */
+export function ownAvatarUrl(userId: string, url: string): string | undefined {
+  const c = config();
+  const m = c && url.match(new RegExp(`^https://res\\.cloudinary\\.com/${c.cloud}/image/upload/[\\w,]+/(anvil/avatar/[\\w-]+/[\\w-]+)$`));
+  return m && deliveryUrl("avatar", userId, m[1]!) === url ? url : undefined;
+}
+
 /**
  * A photo a student attached to their work: accepted only if it is exactly the delivery URL of a file in that
  * student's own folder, so nobody can attach a stranger's picture, an address on another site or a script.

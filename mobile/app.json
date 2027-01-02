@@ -39,8 +39,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Anvil Academy uses the camera to photograph your homework.",
-          "photosPermission": "Anvil Academy lets you attach photos of your homework.",
+          "cameraPermission": "Anvil Academy uses the camera to photograph your homework and your profile picture.",
+          "photosPermission": "Anvil Academy lets you attach photos of your homework and choose a profile picture.",
           "microphonePermission": false
         }
       ]

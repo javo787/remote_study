@@ -2,19 +2,20 @@ import { randomUUID } from "expo-crypto";
 import * as Network from "expo-network";
 import { deleteUser, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as firebaseSignOut, type Auth } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, AppState } from "react-native";
+import { Alert, Appearance, AppState } from "react-native";
 import { getDictionary, isLocale, type Dictionary } from "@/lib/i18n";
-import type { MobileSnapshot } from "@/lib/mobile";
+import type { MobileSnapshot, MobileUser } from "@/lib/mobile";
 import { applyAnswer, type StudyLibrary } from "@/lib/srs/library";
 import type { Rating } from "@/lib/srs/types";
 import type { Locale } from "@/types";
 import { ApiError, createApi, Offline, SignedOut, type Api } from "../core/api";
 import { listDrafts, type Draft } from "../core/homework";
+import { saveProfile, uploadAvatar } from "../core/profile";
 import { keys, type Storage } from "../core/storage";
 import { answerCard, loadLibrary, readClock, unsentAnswers } from "../core/study";
 import { pushAll, syncAll } from "../core/sync";
 import { strings, type Strings } from "../strings";
-import { files } from "./files";
+import { files, pickAvatar } from "./files";
 import { firebaseAuth, idToken, type FirebaseConfig } from "./firebase";
 import { forgetGoogle, signInWithApple, signInWithGoogle } from "./social";
 import { openStorage } from "./sqlite-storage";
@@ -37,6 +38,21 @@ export interface Me {
   email: string;
 }
 
+export type Theme = "system" | "light" | "dark";
+export const THEMES: readonly Theme[] = ["system", "light", "dark"];
+
+/** "system" gives the choice back to the phone. (The web preview has no such call.) */
+const showTheme = (theme: Theme) => Appearance.setColorScheme?.(theme === "system" ? "unspecified" : theme);
+
+/** Why a change to the profile did not go through: a key of `Strings.profile.errors`. */
+export type ProfileError = "offline" | "noStorage" | "tooMany" | "server";
+
+export function profileError(error: unknown): ProfileError {
+  if (error instanceof Offline) return "offline";
+  if (error instanceof ApiError) return error.code === "noStorage" ? "noStorage" : error.code === "rateLimited" ? "tooMany" : "server";
+  return "server";
+}
+
 /** Why the last attempt to sign in did not work: a key of `Strings.signInErrors`. */
 export type SignInError = "invalid" | "offline" | "suspended" | "notStudent" | "emailTaken" | "noAccount" | "social" | "tooMany" | "server";
 
@@ -56,9 +72,20 @@ interface State {
   /** The last sync reached the server but did not go through. */
   failed: boolean;
   signInError: SignInError | null;
+  /** The account has a password (Google and Apple accounts do not). */
+  hasPassword: boolean;
 }
 
 interface App extends State {
+  /** The student as last heard from the server. */
+  user: MobileUser | null;
+  theme: Theme;
+  setTheme(theme: Theme): void;
+  siteUrl: string;
+  /** These three need a connection and throw when they cannot be done (see `profileError`). */
+  saveDetails(change: { name?: string; phone?: string }): Promise<void>;
+  changePhoto(from: "camera" | "library"): Promise<"done" | "cancelled" | "denied">;
+  removePhoto(): Promise<void>;
   locale: Locale;
   setLocale(locale: Locale): void;
   /** The site's words. */
@@ -98,6 +125,7 @@ const EMPTY: State = {
   offline: false,
   failed: false,
   signInError: null,
+  hasPassword: false,
 };
 
 function deviceLocale(): Locale {
@@ -125,6 +153,7 @@ function socialError(error: unknown): SignInError {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
   const [locale, setLocaleState] = useState<Locale>(deviceLocale);
+  const [theme, setThemeState] = useState<Theme>("system");
   const [storage, setStorage] = useState<Storage | null>(null);
   const [attempt, setAttempt] = useState(0);
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
@@ -247,6 +276,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const db = await openStorage();
       const saved = await db.read<string>("app:locale");
       if (isLocale(saved)) setLocaleState(saved);
+      const look = await db.read<Theme>("app:theme");
+      if (look && THEMES.includes(look)) {
+        setThemeState(look);
+        showTheme(look);
+      }
 
       let config = await db.read<FirebaseConfig>("app:config");
       if (!config) {
@@ -289,7 +323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         uid.current = me.id;
         pulledAt.current = 0;
         await refreshFrom(db, me.id);
-        set({ status: "ready", me, signInError: null });
+        set({ status: "ready", me, signInError: null, hasPassword: user.providerData.some((p) => p.providerId === "password") });
       });
     })().catch((error) => {
       console.warn("[start]", error);
@@ -318,6 +352,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [state.status, state.me?.id, run, catchUp]);
 
+  /** Runs a change to the profile, shows it, and lets a sync confirm it. */
+  const changeProfile = useCallback(
+    async (work: (deps: { storage: Storage; uid: string; api: Api; files: typeof files }) => Promise<unknown>) => {
+      if (!storage || !uid.current || !api.current) return;
+      await work({ storage, uid: uid.current, api: api.current, files });
+      await refreshFrom(storage, uid.current);
+      // A sync that was already running may carry the old profile: one more round puts it right.
+      void sync();
+    },
+    [storage, refreshFrom, sync],
+  );
+
   const app = useMemo<App>(() => {
     const t = getDictionary(locale);
     const s = strings[locale];
@@ -327,6 +373,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       t,
       s,
       storage,
+      user: state.snapshot?.user ?? state.me,
+      theme,
+      setTheme(next) {
+        setThemeState(next);
+        showTheme(next);
+        void storage?.write("app:theme", next);
+      },
+      siteUrl: SITE,
+      saveDetails: (change) => changeProfile((deps) => saveProfile(deps, change)),
+      async changePhoto(from) {
+        const picked = await pickAvatar(from);
+        if (picked === "denied") return "denied";
+        if (!picked) return "cancelled";
+        await changeProfile((deps) => uploadAvatar(deps, picked));
+        return "done";
+      },
+      removePhoto: () => changeProfile((deps) => saveProfile(deps, { avatar: null })),
       setLocale(next) {
         setLocaleState(next);
         void storage?.write("app:locale", next);
@@ -362,9 +425,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           forgetGoogle();
           void firebaseSignOut(auth.current!);
         };
-        if (!state.pendingAnswers && !state.drafts.length) return leave();
-        // Nothing is thrown away: it waits on this phone for the same student.
-        Alert.alert(t.common.logout, s.signOutPending, [{ text: t.common.cancel, style: "cancel" }, { text: t.common.logout, onPress: leave }]);
+        // Nothing is thrown away: what has not been sent waits on this phone for the same student.
+        const question = state.pendingAnswers || state.drafts.length ? s.signOutPending : s.profile.signOutAsk;
+        Alert.alert(t.common.logout, question, [{ text: t.common.cancel, style: "cancel" }, { text: t.common.logout, style: "destructive", onPress: leave }]);
       },
       retry: () => setAttempt((n) => n + 1),
       sync,
@@ -391,7 +454,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return joined.courseTitle;
       },
     };
-  }, [state, locale, storage, set, sync, refresh, refreshFrom, pushSoon]);
+  }, [state, locale, theme, storage, set, sync, refresh, refreshFrom, pushSoon, changeProfile]);
 
   return <Context.Provider value={app}>{children}</Context.Provider>;
 }

@@ -16,11 +16,14 @@ import { POST as cardsRoute } from "@/app/api/mobile/v1/cards/route";
 import { POST as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
 import { POST as homeworkRoute } from "@/app/api/mobile/v1/homework/[id]/route";
 import { POST as photoRoute } from "@/app/api/mobile/v1/homework/photo/route";
+import { POST as avatarRoute } from "@/app/api/mobile/v1/profile/photo/route";
+import { POST as profileRoute } from "@/app/api/mobile/v1/profile/route";
 import { GET as syncRoute } from "@/app/api/mobile/v1/sync/route";
 import { createApi, Offline } from "../src/core/api";
 import { readDraft, type Draft, type Files } from "../src/core/homework";
 import { keys, MemoryStorage } from "../src/core/storage";
 import { answerCard, loadLibrary, nextTurn, unsentAnswers } from "../src/core/study";
+import { saveProfile, uploadAvatar } from "../src/core/profile";
 import { pushAll, syncAll } from "../src/core/sync";
 
 const AT = Date.parse("2026-03-02T09:00:00Z");
@@ -36,7 +39,7 @@ const server: typeof fetch = async (input, init) => {
   const homework = /^\/homework\/(?!photo$)(.+)$/.exec(path)?.[1];
   const route = homework
     ? homeworkRoute
-    : { "/cards": cardsRoute, "/cards/library": libraryRoute, "/sync": syncRoute, "/homework/photo": photoRoute }[path];
+    : { "/cards": cardsRoute, "/cards/library": libraryRoute, "/sync": syncRoute, "/homework/photo": photoRoute, "/profile": profileRoute, "/profile/photo": avatarRoute }[path];
   return (route as Route)(new Request(String(input), init) as NextRequest, { params: Promise.resolve({ id: homework } as never) });
 };
 
@@ -180,6 +183,37 @@ describe("traffic", () => {
     await syncAll(deps());
     expect(deltas).toHaveLength(2);
     expect((await storage.read<StudyLibrary>(keys.library("s1")))!.decks[0]!.cards).toHaveLength(12);
+  });
+});
+
+describe("profile", () => {
+  const deps = () => ({ storage, uid: "s1", api, files });
+  const kept = async () => (await storage.read<MobileSnapshot>(keys.snapshot("s1")))!.user;
+
+  it("shows a change at once, also after the next sync", async () => {
+    await sync();
+    await saveProfile(deps(), { name: "Фарзона Раҳимова", phone: "+992900000000" });
+    expect(await kept()).toMatchObject({ name: "Фарзона Раҳимова", phone: "+992900000000" });
+    await sync();
+    expect(await kept()).toMatchObject({ name: "Фарзона Раҳимова", phone: "+992900000000" });
+  });
+
+  it("sends the photo to storage and puts it on the profile", async () => {
+    await sync();
+    const user = await uploadAvatar(deps(), "file:///me.jpg");
+    expect(uploads).toEqual(["file:///me.jpg"]);
+    expect(discarded).toEqual(["file:///me.jpg"]);
+    expect(user.avatar).toMatch(/\/anvil\/avatar\/s1\//);
+    expect((await kept()).avatar).toBe(user.avatar);
+  });
+
+  it("changes nothing without a connection, and leaves no file behind", async () => {
+    await sync();
+    online = false;
+    await expect(uploadAvatar(deps(), "file:///me.jpg")).rejects.toBeInstanceOf(Offline);
+    await expect(saveProfile(deps(), { name: "Other Name" })).rejects.toBeInstanceOf(Offline);
+    expect(discarded).toEqual(["file:///me.jpg"]);
+    expect(await kept()).toEqual({ id: "s1", name: "s1", email: "s1@x.test" });
   });
 });
 

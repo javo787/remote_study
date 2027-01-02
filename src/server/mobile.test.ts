@@ -15,8 +15,11 @@ import type { NextRequest } from "next/server";
 import { POST as cardsRoute } from "@/app/api/mobile/v1/cards/route";
 import { POST as libraryRoute } from "@/app/api/mobile/v1/cards/library/route";
 import { POST as homeworkRoute } from "@/app/api/mobile/v1/homework/[id]/route";
+import { POST as avatarRoute } from "@/app/api/mobile/v1/profile/photo/route";
+import { POST as profileRoute } from "@/app/api/mobile/v1/profile/route";
 import { POST as sessionRoute } from "@/app/api/mobile/v1/session/route";
 import { GET as syncRoute } from "@/app/api/mobile/v1/sync/route";
+import type { MobileSnapshot, MobileUser, PhotoTicket } from "@/lib/mobile";
 import { applyAnswer, mergeLibrary, planDay, requestFor, type LibraryDelta, type StudyLibrary } from "@/lib/srs/library";
 import type { OfflineAnswer, QueueResponse, Rating, SyncResponse } from "@/lib/srs/types";
 import { actorStore } from "@/server/actor";
@@ -175,6 +178,46 @@ describe("only what changed comes down", () => {
     await asTeacher(() => setDeckStatus("d1", "published"));
     minutes(5);
     expect(mergeLibrary(stored, await ask(stored))!.decks[0]!.cards).toHaveLength(12);
+  });
+});
+
+describe("my profile", () => {
+  const save = (body: unknown) => call<{ user: MobileUser }>(profileRoute, "tok:s1", body);
+  const me = async () => (await call<MobileSnapshot>(syncRoute, "tok:s1")).json.user;
+
+  beforeEach(() => {
+    vi.stubEnv("CLOUDINARY_URL", "cloudinary://key:secret@demo");
+  });
+
+  it("changes only what was sent", async () => {
+    const { users } = await getStore();
+    await users.update({ id: "s1" }, { $set: { country: "Tajikistan", phone: "+992 900 00 00 00" } });
+    expect((await save({ name: "  Фарзона Раҳимова " })).json.user).toMatchObject({ name: "Фарзона Раҳимова", phone: "+992 900 00 00 00" });
+    expect((await save({ phone: "" })).json.user).not.toHaveProperty("phone");
+    expect(await users.findOne({ id: "s1" })).toMatchObject({ name: "Фарзона Раҳимова", country: "Tajikistan", role: "student", email: "s1@x.test" });
+    expect(await me()).toEqual({ id: "s1", name: "Фарзона Раҳимова", email: "s1@x.test" });
+  });
+
+  it("refuses a name that is too short, and nothing else can be set", async () => {
+    expect((await save({ name: "a" })).status).toBe(400);
+    await save({ role: "admin", email: "other@x.test" });
+    expect(await (await getStore()).users.findOne({ id: "s1" })).toMatchObject({ role: "student", email: "s1@x.test", name: "s1" });
+  });
+
+  it("takes a photo only from the student's own folder, and takes it away again", async () => {
+    const ticket = (await call<PhotoTicket>(avatarRoute, "tok:s1", {})).json;
+    expect(ticket.fields.public_id).toMatch(/^anvil\/avatar\/s1\//);
+    for (const foreign of ["https://example.com/me.jpg", ticket.delivery.replace("/s1/", "/s2/"), ticket.delivery.replace("/avatar/", "/work/")]) {
+      expect((await save({ avatar: foreign })).status).toBe(403);
+    }
+    expect((await save({ avatar: ticket.delivery })).json.user.avatar).toBe(ticket.delivery);
+    expect((await me()).avatar).toBe(ticket.delivery);
+    expect((await save({ avatar: null })).json.user).not.toHaveProperty("avatar");
+  });
+
+  it("says so when photo storage is not set up", async () => {
+    vi.stubEnv("CLOUDINARY_URL", "");
+    expect(await call(avatarRoute, "tok:s1", {})).toMatchObject({ status: 503, json: { code: "noStorage" } });
   });
 });
 

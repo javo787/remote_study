@@ -6,7 +6,7 @@ import { formatDateTime } from "../../src/shims/date";
 import { Button, Card, Screen, SyncLine, T } from "../../src/ui/components";
 
 export default function Today() {
-  const { me, snapshot, library, drafts, skew, t, s } = useApp();
+  const { user, snapshot, library, drafts, skew, t, s } = useApp();
   const now = Date.now() + skew;
   if (!snapshot) {
     return (
@@ -27,7 +27,7 @@ export default function Today() {
 
   return (
     <Screen>
-      <T size="title">{me?.name}</T>
+      <T size="title">{user?.name}</T>
       <SyncLine />
 
       <Card>

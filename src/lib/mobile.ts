@@ -29,9 +29,26 @@ export interface MobileLesson {
   durationMin: number;
 }
 
+/** The student as the profile screen shows them. */
+export interface MobileUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  /** Delivery URL of their photo. */
+  avatar?: string;
+}
+
+/** What a student changes about themselves. A field left out stays as it is; `avatar: null` takes the photo away. */
+export interface ProfileChange {
+  name?: string;
+  phone?: string;
+  avatar?: string | null;
+}
+
 export interface MobileSnapshot {
   serverNow: number;
-  user: { id: string; name: string; email: string };
+  user: MobileUser;
   courses: Array<{ id: string; title: string }>;
   schedule: MobileLesson[];
   assignments: MobileAssignment[];

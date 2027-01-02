@@ -27,6 +27,7 @@ function Gate() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="study" options={{ title: t.cards.title }} />
         <Stack.Screen name="homework/[id]" options={{ title: t.homework.title }} />
+        <Stack.Screen name="edit-profile" options={{ title: s.profile.details }} />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
